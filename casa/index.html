@@ -216,6 +216,8 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .tz-row.is-done .tz-title{text-decoration:line-through;color:var(--muted)}
 .tz-go{flex:none;color:var(--muted);font-size:1.4rem;line-height:1}
 .tz-why{font-size:.82rem;color:var(--ink);opacity:.85;line-height:1.35}.tz-why.late{color:var(--danger);opacity:1}
+.tz-last{font-size:.82rem;color:var(--ink);font-weight:600}.tz-also{font-size:.8rem;color:var(--muted);line-height:1.35}.tz-n{color:var(--c-tareas);font-weight:700;font-size:.8rem}
+.tz-sug-row{flex-wrap:wrap}.tz-sug-row .tz-main{flex:1 1 100%}.tz-sug-btns{width:100%;padding-left:0}.tz-sug-btns .day-btn{flex:1;min-height:42px;font-size:.92rem}
 .tz-pick{flex:none;min-height:40px;padding:0 14px;font-weight:700;white-space:nowrap}
 .tz-unpick{flex:none;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:.85rem;font-weight:600}
 .tz-picked{color:var(--c-tareas);font-weight:600}
@@ -832,32 +834,32 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 
 <!-- Fuera de Claude: configuración y sincronización propias -->
 <script src="config.js"></script>
-<script src="push.js?v=182"></script>
-<script src="sync.js?v=182"></script>
-<script src="receipts.js?v=182"></script>
-<script src="receipt-image.js?v=182"></script>
-<script src="receipt-layout.js?v=182"></script>
-<script src="receipt-ocr.js?v=182"></script>
-<script src="product-photo.js?v=182"></script>
-<script src="product-photo-ui.js?v=182"></script>
-<script src="shopping-recommendations.js?v=182"></script>
-<script src="household-insights.js?v=182"></script>
-<script src="document-files.js?v=182"></script>
-<script src="document-photo.js?v=182"></script>
-<script src="cleaning-pace.js?v=182"></script>
-<script src="cleaning-links.js?v=182"></script>
-<script src="home-model.js?v=182"></script>
-<script src="cocina.js?v=182"></script>
-<script src="cleaning-view.js?v=182"></script>
-<script src="home-ui.js?v=182"></script>
-<script src="household-ui.js?v=182"></script>
-<script src="receipt-extras.js?v=182"></script>
-<script src="house-plan.js?v=182"></script>
-<script src="house-plan-ui.js?v=182"></script>
-<script src="lidl-ui.js?v=182"></script>
-<script src="mama.js?v=182"></script>
-<script src="avisos.js?v=182"></script>
-<script src="tasks-ui.js?v=182"></script>
+<script src="push.js?v=183"></script>
+<script src="sync.js?v=183"></script>
+<script src="receipts.js?v=183"></script>
+<script src="receipt-image.js?v=183"></script>
+<script src="receipt-layout.js?v=183"></script>
+<script src="receipt-ocr.js?v=183"></script>
+<script src="product-photo.js?v=183"></script>
+<script src="product-photo-ui.js?v=183"></script>
+<script src="shopping-recommendations.js?v=183"></script>
+<script src="household-insights.js?v=183"></script>
+<script src="document-files.js?v=183"></script>
+<script src="document-photo.js?v=183"></script>
+<script src="cleaning-pace.js?v=183"></script>
+<script src="cleaning-links.js?v=183"></script>
+<script src="home-model.js?v=183"></script>
+<script src="cocina.js?v=183"></script>
+<script src="cleaning-view.js?v=183"></script>
+<script src="home-ui.js?v=183"></script>
+<script src="household-ui.js?v=183"></script>
+<script src="receipt-extras.js?v=183"></script>
+<script src="house-plan.js?v=183"></script>
+<script src="house-plan-ui.js?v=183"></script>
+<script src="lidl-ui.js?v=183"></script>
+<script src="mama.js?v=183"></script>
+<script src="avisos.js?v=183"></script>
+<script src="tasks-ui.js?v=183"></script>
 <script>
 /* ---------- utilidades ---------- */
 const $=s=>document.querySelector(s);
@@ -912,7 +914,7 @@ function toast(msg,undo,ms){
 }
 
 /* ---------- estado y guardado ---------- */
-const APP_VERSION=182;
+const APP_VERSION=183;
 const LS='casa-app-v1';
 function fresh(){return{v:1,updated:0,
   people:[{id:'yo',name:'Mari'},{id:'juanma',name:'Juanma'}],

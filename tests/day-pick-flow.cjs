@@ -11,15 +11,17 @@ await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',
   {...b,id:'cita',title:'Llamar al seguro',repeat:'none',date:t},
   {...b,id:'u',title:'Fuente de Ringo',urgent:true,date:a(-1)}];
  ui.view='tareas';ui.taskView='hoy';ui.personFilter='all';render()});
-const sugIds=()=>p.$$eval('.tz-sug-row [data-act=pickToday]',b=>b.map(x=>x.dataset.id));
+const sugIds=()=>p.$$eval('.tz-sug-row [data-act=sugDay][data-day=hoy]',b=>b.map(x=>x.dataset.ids));
 assert.deepEqual(await sugIds(),['horno','bano','sab'],'lo que más falta hace primero; nada lejano ni básico');
-assert.match(await p.locator('.tz-sug-row',{hasText:'Limpiar baño'}).innerText(),/Sin hacer desde hace 16 días · tocaba hace 9 días · cada semana/);
-assert.match(await p.locator('.tz-sug-row',{hasText:'Cambiar sábanas'}).innerText(),/toca /);
+assert.match(await p.locator('.tz-sug-row',{hasText:'Limpiar baño'}).innerText(),/🕒 Última vez: hace 16 días[\s\S]*Tocaba hace 9 días · cada semana/);
+assert.match(await p.locator('.tz-sug-row',{hasText:'Limpiar el horno'}).innerText(),/Última vez: sin registrar/);
+assert.equal(await p.locator('.tz-sug-row',{hasText:'Limpiar baño'}).locator('.day-btn').count(),2,'Hoy y Mañana');
+assert.match(await p.locator('.tz-sug-row',{hasText:'Cambiar sábanas'}).innerText(),/Toca /);
 const forToday=()=>p.$$eval('.tz-row:not(.tz-sug-row):not(.is-done) .tz-main',b=>b.map(x=>x.dataset.id));
 assert.deepEqual((await forToday()).sort(),['cita','k','u'].sort(),'sin elegir: solo lo fijo');
 // Elegir el baño y adelantar las sábanas
-await p.locator('[data-act=pickToday][data-id=bano]').click();
-await p.locator('[data-act=pickToday][data-id=sab]').click();
+await p.locator('.tz-sug-row [data-day=hoy][data-ids=bano]').click();
+await p.locator('.tz-sug-row [data-day=hoy][data-ids=sab]').click();
 assert.deepEqual(await sugIds(),['horno']);
 assert((await forToday()).includes('bano')&&(await forToday()).includes('sab'));
 assert.equal(await p.evaluate(()=>S.tasks.find(t=>t.id==='sab').date),await p.evaluate(()=>addDays(today(),2)),'elegir no cambia la fecha');
@@ -38,7 +40,7 @@ assert(!(await forToday()).includes('sab'),'hecha: ya no está pendiente');
 await p.locator('[data-act=unpickToday][data-id=bano]').click();
 assert.deepEqual(await sugIds(),['horno','bano']);
 // El reparto automático no se lleva lo elegido
-await p.locator('[data-act=pickToday][data-id=horno]').click();
+await p.locator('.tz-sug-row [data-day=hoy][data-ids=horno]').click();
 assert(await p.evaluate(()=>!priorityPlan().plan.some(r=>r.id==='horno')),'el reparto respeta lo elegido');
 // Avisos del móvil con lo elegido: el baño quitado y el horno elegido
 {const items=await p.evaluate(()=>{const c=avisosCtx();c.today=addDays(today(),0);return CasaAvisos.build(c).map(x=>x.tag+'|'+x.title+'|'+x.body)});
@@ -48,6 +50,17 @@ assert.deepEqual(await p.evaluate(()=>{const c=avisosCtx();return [c.picks,c.sof
 await p.evaluate(()=>{ui.view='hoy';render()});
 await p.goto(p.url().split('?')[0]+'?open=elegir');await p.waitForFunction(()=>typeof vCleaning==='function'&&ui.view==='tareas');
 assert.equal(await p.evaluate(()=>[ui.view,ui.taskView,location.search].join(',')),'tareas,hoy,');
+// Repetidas y solapadas: una sola sugerencia y se eligen juntas
+await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false,repeat:'weekly'};S.cook={...S.cook,lightDay:'',lightKeep:[],nextPicks:null};
+ S.tasks=[{...b,id:'f1',title:'Fregar piso arriba',date:a(-2)},{...b,id:'f2',title:'Fregar piso arriba',date:a(-1)},{...b,id:'lt',title:'Lavar toallas',date:a(-3),lastDone:a(-10)},{...b,id:'pl',title:'Sábanas y toallas: Poner la lavadora',date:a(-3)},{...b,id:'ct',title:'Cuartos de baño: Cambiar toallas mano',date:a(-3)},{...b,id:'dr',title:'Doblar y guardar la ropa limpia',date:a(-3)}];
+ ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.tzSugAll=false;render()});
+assert.deepEqual((await sugIds()).sort(),['dr','f1,f2','ct,lt,pl'].sort());
+if(process.env.SHOT4){await p.locator('.tz-sug-row').first().scrollIntoViewIfNeeded();await p.screenshot({path:process.env.SHOT4})}
+await p.locator('.tz-sug-row [data-day=manana][data-ids="ct,lt,pl"]').click();
+assert.deepEqual(await p.evaluate(()=>picksFor(addDays(today(),1)).sort()),['ct','lt','pl']);
+assert.equal(await p.locator('.tz-sug-row [data-day=manana][data-ids="ct,lt,pl"]').getAttribute('aria-pressed'),'true');
+await p.locator('.tz-sug-row [data-day=hoy][data-ids="f1,f2"]').click();
+assert.deepEqual(await p.evaluate(()=>dayPicks().sort()),['f1','f2']);
 // La otra pantalla (Tareas → 🧹 Limpieza → Mostrar «Para hoy») enseña lo mismo y no lista lo atrasado
 await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false};S.cook={...S.cook,lightDay:'',lightKeep:[]};
  S.tasks=[{...b,id:'foto',title:'Echar foto papeles altea',urgent:true,date:a(-3),time:'17:45'},{...b,id:'toallas',title:'Lavar toallas',repeat:'weekly',date:a(-3)},{...b,id:'inv',title:'Cuarto de invitados: ventilar y quitar el polvo',repeat:'custom',every:2,unit:'w',date:a(-3)}];

@@ -46,5 +46,23 @@
    return {task:t,late,since,period,score:late/period};
   }).sort((a,b)=>b.score-a.score||b.late-a.late||String(a.task.id).localeCompare(String(b.task.id)));
  }
- const api={suggest,cleaning,basic,protectedTask,earliest,repairs,plan,nextOn,capFor};root.CasaCleaningPace=api;if(typeof module!=='undefined')module.exports=api;
+ // Tareas repetidas o que se solapan (mismo nombre, misma tarea del plan, o la misma cosa: toallas, sábanas, lavadora…)
+ // se juntan en una sola sugerencia: la que más falta hace manda y las demás van con ella.
+ const OVERLAP=[['toalla'],['sabana','sabanas'],['lavadora','lavadoras','colada'],['secadora'],['nevera','frigorifico'],['horno'],['microondas'],['cortina','cortinas'],['colchon','colchones'],['alfombra','alfombras'],['edredon','nordico','funda','fundas'],['mampara'],['campana'],['lavavajillas']];
+ const words=t=>norm(t.title).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+ function overlapKeys(t){
+  const w=words(t),keys=new Set();
+  for(const g of OVERLAP)if(w.some(x=>g.some(k=>x===k||x===k+'s'||x.startsWith(k))))keys.add('k:'+g[0]);
+  const main=norm(String(t.title||'').split(':').pop()).replace(/[^a-z0-9]/g,'');if(main)keys.add('t:'+main);
+  if(t.planKey)keys.add('p:'+String(t.planKey).replace(/:\d+$/,''));
+  return [...keys];
+ }
+ function group(list){
+  const parent=list.map((_,i)=>i),find=i=>parent[i]===i?i:(parent[i]=find(parent[i])),by=new Map();
+  list.forEach((s,i)=>{for(const k of overlapKeys(s.task)){if(by.has(k))parent[find(i)]=find(by.get(k));else by.set(k,i)}});
+  const out=new Map();list.forEach((s,i)=>{const r=find(i);if(!out.has(r))out.set(r,[]);out.get(r).push(s)});
+  // El orden de la lista se conserva: cada grupo va donde va su tarea más urgente
+  return [...out.values()].map(items=>({lead:items[0],others:items.slice(1),items})).sort((a,b)=>list.indexOf(a.lead)-list.indexOf(b.lead));
+ }
+ const api={group,overlapKeys,suggest,cleaning,basic,protectedTask,earliest,repairs,plan,nextOn,capFor};root.CasaCleaningPace=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

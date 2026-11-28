@@ -1,8 +1,8 @@
 // Permite abrir la app sin conexión. Primero intenta la red (para recibir siempre
 // la última versión) y, si no hay, usa la copia guardada.
-const CACHE = 'casa-v182';
+const CACHE = 'casa-v183';
 const OCR_CACHE = 'casa-ocr-ppocrv4-1';
-const SHELL = ['cleaning-pace.js?v=182','cleaning-view.js?v=182','push.js?v=182','./', 'index.html', 'icons/icon.svg', 'config.js', 'sync.js?v=182', 'shopping-recommendations.js?v=182', 'household-insights.js?v=182', 'household-ui.js?v=182', 'document-files.js?v=182', 'document-photo.js?v=182', 'home-model.js?v=182', 'cleaning-links.js?v=182', 'home-ui.js?v=182', 'cocina.js?v=182', 'product-photo.js?v=182', 'product-photo-ui.js?v=182', 'receipts.js?v=182', 'receipt-image.js?v=182', 'receipt-layout.js?v=182', 'receipt-ocr.js?v=182', 'receipt-extras.js?v=182', 'house-plan.js?v=182', 'house-plan-ui.js?v=182', 'lidl-ui.js?v=182', 'mama.js?v=182', 'avisos.js?v=182', 'tasks-ui.js?v=182', 'lidl.json', 'mercadona.json', 'manifest.webmanifest',
+const SHELL = ['cleaning-pace.js?v=183','cleaning-view.js?v=183','push.js?v=183','./', 'index.html', 'icons/icon.svg', 'config.js', 'sync.js?v=183', 'shopping-recommendations.js?v=183', 'household-insights.js?v=183', 'household-ui.js?v=183', 'document-files.js?v=183', 'document-photo.js?v=183', 'home-model.js?v=183', 'cleaning-links.js?v=183', 'home-ui.js?v=183', 'cocina.js?v=183', 'product-photo.js?v=183', 'product-photo-ui.js?v=183', 'receipts.js?v=183', 'receipt-image.js?v=183', 'receipt-layout.js?v=183', 'receipt-ocr.js?v=183', 'receipt-extras.js?v=183', 'house-plan.js?v=183', 'house-plan-ui.js?v=183', 'lidl-ui.js?v=183', 'mama.js?v=183', 'avisos.js?v=183', 'tasks-ui.js?v=183', 'lidl.json', 'mercadona.json', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
