@@ -48,3 +48,33 @@ test('preferencias del móvil: tipos apagados y solo lo mío', () => {
   assert.match(A.timerBody('Lavadora de arriba'), /tender/);
   delete globalThis.localStorage;
 });
+test('limpieza elegida: sin acumular, elige por la mañana y lo que queda por la tarde', () => {
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const soft = (t) => /Limpiar/.test(t.title) && !t.urgent;
+  const tasks = [
+    { id: 'b', title: 'Limpiar baño', date: add(D, -9), repeat: 'weekly' },
+    { id: 'h', title: 'Limpiar horno', date: add(D, -20) },
+    { id: 's', title: 'Limpiar sábanas', date: D1 },
+    { id: 'c', title: 'Llamar al seguro', date: D },
+    { id: 'n', title: 'Pagar la luz', date: D1 },
+  ];
+  const sug = [{ task: tasks[1], since: null, late: 20 }, { task: tasks[0], since: 16, late: 9 }];
+  const base = { today: D, addDays: add, tasks, events: [], pets: [], minutes: () => 15, soft, suggest: () => sug };
+  // Sin elegir nada
+  let items = A.build({ ...base, picks: [] }), tag = (k) => items.find((x) => x.tag === k);
+  assert.equal(tag('casa-manana-' + D).body, '1 tareas · unos 15 min', 'lo atrasado no elegido no suma');
+  assert.match(tag('casa-elegir-' + D).body, /Lo que más falta hace: «Limpiar horno» \(tocaba hace 20 días\)/);
+  assert.equal(tag('casa-elegido-' + D), undefined, 'sin elegir no hay recordatorio de tarde');
+  assert.equal(tag('casa-noche-' + D).body, 'Pagar la luz', 'mañana toca: solo lo fijo');
+  assert.ok(tag('casa-elegir-' + D1), 'mañana también invita a elegir');
+  // Eligiendo el baño
+  items = A.build({ ...base, picks: ['b'] }); 
+  assert.equal(tag('casa-manana-' + D).body, '2 tareas · unos 30 min');
+  assert.equal(tag('casa-elegir-' + D).title, '🧹 Hoy has elegido');
+  assert.equal(tag('casa-elegir-' + D).body, 'Limpiar baño · unos 15 min');
+  const eve = tag('casa-elegido-' + D);
+  assert.ok(eve && local(eve.at) === '21:00' && eve.body === 'Limpiar baño');
+  // Ya hecho hoy: no se recuerda
+  items = A.build({ ...base, picks: ['b'], tasks: tasks.map((t) => t.id === 'b' ? { ...t, date: add(D, 7), lastDone: D } : t) });
+  assert.equal(tag('casa-elegido-' + D), undefined);
+});

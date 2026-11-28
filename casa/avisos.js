@@ -10,7 +10,7 @@
  const on=()=>{try{return localStorage.getItem(LSK)==='1'&&'Notification' in root&&Notification.permission==='granted'}catch(e){return false}};
  function hours(){try{return Object.assign({morning:'09:00',noon:'13:00',evening:'21:00'},JSON.parse(localStorage.getItem(hoursKey)||'{}'))}catch(e){return{morning:'09:00',noon:'13:00',evening:'21:00'}}}
  // Preferencias de este móvil (cada persona en el suyo): qué tipos de aviso y si solo lo suyo
- const prefsKey='casa-avisos-prefs',TYPES=['resumen','urgente','hora','citas','ringo','manana','timers','alarma','mensaje'];
+ const prefsKey='casa-avisos-prefs',TYPES=['resumen','elegir','elegido','urgente','hora','citas','ringo','manana','timers','alarma','mensaje'];
  function prefs(){const d={types:Object.fromEntries(TYPES.map(k=>[k,true])),mine:true,timersAll:true};try{const p=JSON.parse(localStorage.getItem(prefsKey)||'{}');return{...d,...p,types:{...d.types,...(p.types||{})}}}catch(e){return d}}
  // Texto del aviso al terminar un temporizador
  const timerBody=l=>/lavadora/i.test(l)?'Ya ha terminado. A tender antes de que coja olor.':/secadora/i.test(l)?'Ya ha terminado. Saca la ropa y dóblala ahora, que se arruga menos.':/lavavajillas/i.test(l)?'Ya ha terminado. Ábrelo para que se sequen los platos.':/horno/i.test(l)?'Ya está. Cuidado al sacarlo.':'Tiempo cumplido.';
@@ -22,13 +22,24 @@
   // «Solo lo mío»: las tareas de esta persona y las de los dos
   const mine=t=>!P.mine||!ctx.me||!t.who||t.who===ctx.me||t.who==='ambos';
   const pending=(ctx.tasks||[]).filter(t=>t&&!t.done&&typeof t.date==='string'&&mine(t));
+  // Como en Hoy: la limpieza que no es básica solo cuenta si se ha elegido para ese día (las elecciones son de hoy)
+  const soft=t=>!!(ctx.soft&&ctx.soft(t)),picks=new Set(ctx.picks||[]),fixed=pending.filter(t=>!soft(t));
+  const chosenFor=day=>day===ctx.today?pending.filter(t=>soft(t)&&picks.has(t.id)&&t.lastDone!==day):[];
+  const mins=list=>list.reduce((s,t)=>s+(ctx.minutes?ctx.minutes(t):15),0);
+  const names=(list,k)=>list.slice(0,k).map(t=>t.title).join(' · ')+(list.length>k?' y '+(list.length-k)+' más':'');
 
   for(const day of days){
-   const dayTasks=pending.filter(t=>t.date===day),late=pending.filter(t=>t.date<day),urgent=pending.filter(t=>t.urgent&&t.date<=day);
+   const chosen=chosenFor(day),dayTasks=fixed.filter(t=>t.date===day).concat(chosen),late=fixed.filter(t=>t.date<day),urgent=fixed.filter(t=>t.urgent&&t.date<=day);
    // Mañana: resumen del día (lo mismo que «Recordatorios de hoy»)
    const n=(ctx.nudges?ctx.nudges(day):[]).slice(0,3).map(x=>x.text);
-   const min=dayTasks.concat(late).reduce((s,t)=>s+(ctx.minutes?ctx.minutes(t):15),0);
+   const min=mins(dayTasks.concat(late));
    if(dayTasks.length||late.length||n.length)push(at(day,H.morning),'☀️ Hoy toca',(n.length?n.join(' · '):'')+(n.length?'':(dayTasks.length+' tareas · unos '+min+' min')),'casa-manana-'+day,'resumen');
+   // Mañana: elegir qué limpieza se hace (o recordar lo ya elegido)
+   if(chosen.length)push(at(day,H.morning),'🧹 Hoy has elegido',names(chosen,3)+' · unos '+mins(chosen)+' min','casa-elegir-'+day,'elegir');
+   else{const s=(ctx.suggest?ctx.suggest(day):[]).find(x=>x&&x.task&&mine(x.task));
+    if(s)push(at(day,H.morning),'🧹 Elige qué haces hoy','Lo que más falta hace: «'+s.task.title+'»'+(s.since!=null&&s.since>0?' ('+s.since+(s.since===1?' día':' días')+' sin hacer)':s.late>0?' (tocaba hace '+s.late+(s.late===1?' día':' días')+')':''),'casa-elegir-'+day,'elegir')}
+   // Tarde: lo elegido que siga sin hacer
+   if(chosen.length)push(at(day,H.evening),'🧹 Te queda de lo elegido',names(chosen,4),'casa-elegido-'+day,'elegido');
    // Mediodía: lo urgente que siga sin hacer
    if(urgent.length)push(at(day,H.noon),'❗ Urgente',urgent.slice(0,3).map(t=>t.title).join(' · '),'casa-urgente-'+day,'urgente');
    // A su hora: tareas con hora y citas (30 min antes)
@@ -36,7 +47,7 @@
    for(const e of (ctx.events||[]).filter(e=>e.date===day&&e.time)){const d=at(day,e.time);d.setMinutes(d.getMinutes()-30);push(d,'📅 '+e.title,'A las '+e.time+(e.place?' · '+e.place:''),'casa-e-'+e.id+'-'+day,'citas')}
    for(const p of (ctx.pets||[]).filter(p=>p.due===day))push(at(day,p.time||H.morning),'🐶 Ringo: '+p.name,p.time?'A las '+p.time:'Toca hoy','casa-p-'+p.id+'-'+day,'ringo');
    // Noche: lo de mañana
-   const next=pending.filter(t=>t.date===ctx.addDays(day,1));
+   const next=fixed.filter(t=>t.date===ctx.addDays(day,1));
    if(next.length)push(at(day,H.evening),'🌙 Mañana toca',next.slice(0,4).map(t=>t.title).join(' · ')+(next.length>4?' y '+(next.length-4)+' más':''),'casa-noche-'+day,'manana');
   }
   return out.sort((a,b)=>a.at.localeCompare(b.at)).slice(0,80);

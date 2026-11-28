@@ -314,6 +314,7 @@ const avisosCtx=()=>({today:today(),addDays,me:ui.me||'',houseKey:(S.cook&&S.coo
  devices:(S.cook&&S.cook.avisosDevices)||{},
  storeDevice:(sub,mute)=>{if(!ui.me)return;S.cook=S.cook||{};S.cook.avisosDevices={...(S.cook.avisosDevices||{}),[ui.me]:{sub,mute:mute||[],at:Date.now()}};save()},timers:(S.cook&&S.cook.timers)||[],tasks:S.tasks||[],events:(S.events||[]).filter(e=>e&&!e.done),
  pets:(S.pet||[]).map(x=>({id:x.id,name:x.name,due:petDue(x),time:x.time||''})),
+ soft:softClean,picks:dayPicks(),suggest:day=>CasaCleaningPace.suggest(taskMine().filter(t=>!t.done),day,nextOcc,{picked:day===today()?dayPicks():[],ahead:0}).filter(s=>s.late>=0),
  nudges:day=>CasaMama.nudges({...mamaInput(day,9),tasks:(S.tasks||[]).filter(t=>t&&!t.done&&(!CasaCleaningPace.cleaning(t)||CasaCleaningPace.basic(t)))}),minutes:prioMinutes});
 function mamaCard(){
  let list=[];
@@ -390,7 +391,7 @@ async function avisosOn(){
  try{const r=await CasaAvisos.enable(avisosCtx());ui.avisosError='';toast(r&&r.pending?'Avisos activados. Falta conectar con el servicio: se reintenta solo.':'✅ Avisos activados en este móvil');render()}
  catch(e){ui.avisosError=(/failed to fetch|networkerror|load failed/i.test(String(e&&e.message))?'No se ha podido conectar con el servicio de avisos. Prueba con otra red (wifi o datos) o más tarde.':(String(e&&e.message||e)||'No se han podido activar los avisos.'))+(isAndroid()&&/permiso|bloquead/i.test(String(e&&e.message))?' En Chrome: candado junto a la dirección › Notificaciones › Permitir, y vuelve a pulsar.':'');toast(ui.avisosError);render()}
 }
-const AVISO_TYPES=[['resumen','Resumen del día'],['urgente','Lo urgente'],['hora','Tareas con hora'],['citas','Citas (30 min antes)'],['ringo','Ringo'],['manana','Lo de mañana'],['timers','Temporizadores (lavadora, secadora…)'],['alarma','Avisos a una hora'],['mensaje','Mensajes del otro («… dice»)']];
+const AVISO_TYPES=[['resumen','Resumen del día'],['elegir','Elegir qué limpio hoy (por la mañana)'],['elegido','Lo elegido que queda (por la noche)'],['urgente','Lo urgente'],['hora','Tareas con hora'],['citas','Citas (30 min antes)'],['ringo','Ringo'],['manana','Lo de mañana'],['timers','Temporizadores (lavadora, secadora…)'],['alarma','Avisos a una hora'],['mensaje','Mensajes del otro («… dice»)']];
 function avisosSheet(){
  const h=CasaAvisos.hours(),P=CasaAvisos.prefs(),me=meName();
  const ov=sheet(`🔔 Avisos${me?' de '+esc(me):''} en este móvil`,`<p class="hint">Cada persona los activa o quita en su móvil. Llegan aunque Casa esté cerrada.</p><p class="av-status" data-av-status>Comprobando quién tiene los avisos activados…</p><div data-av-list></div>

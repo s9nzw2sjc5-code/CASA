@@ -40,5 +40,13 @@ assert.deepEqual(await sugIds(),['horno','bano']);
 // El reparto automático no se lleva lo elegido
 await p.locator('[data-act=pickToday][data-id=horno]').click();
 assert(await p.evaluate(()=>!priorityPlan().plan.some(r=>r.id==='horno')),'el reparto respeta lo elegido');
+// Avisos del móvil con lo elegido: el baño quitado y el horno elegido
+{const items=await p.evaluate(()=>{const c=avisosCtx();c.today=addDays(today(),0);return CasaAvisos.build(c).map(x=>x.tag+'|'+x.title+'|'+x.body)});
+ const any=items.join('\n');assert(!/Limpiar baño/.test(any.split('\n').filter(x=>/casa-noche|casa-manana/.test(x)).join('')),'lo no elegido no entra en el resumen');}
+assert.deepEqual(await p.evaluate(()=>{const c=avisosCtx();return [c.picks,c.soft({title:'Limpiar baño'}),c.soft({title:'Llamar al seguro'})]}),[['sab','horno'],true,false]);
+// Tocar el aviso «Elige qué haces hoy» abre Limpieza → Para hoy
+await p.evaluate(()=>{ui.view='hoy';render()});
+await p.goto(p.url().split('?')[0]+'?open=elegir');await p.waitForFunction(()=>typeof vCleaning==='function'&&ui.view==='tareas');
+assert.equal(await p.evaluate(()=>[ui.view,ui.taskView,location.search].join(',')),'tareas,hoy,');
 for(const width of [320,390]){await p.setViewportSize({width,height:844});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'sin desbordar a '+width);}
 assert.deepEqual(errors,[]);console.log('Correcto: elegir qué hacer hoy con sugerencias, sin acumular.');}finally{await browser?.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});

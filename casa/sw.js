@@ -1,8 +1,8 @@
 // Permite abrir la app sin conexión. Primero intenta la red (para recibir siempre
 // la última versión) y, si no hay, usa la copia guardada.
-const CACHE = 'casa-v179';
+const CACHE = 'casa-v180';
 const OCR_CACHE = 'casa-ocr-ppocrv4-1';
-const SHELL = ['cleaning-pace.js?v=179','cleaning-view.js?v=179','push.js?v=179','./', 'index.html', 'icons/icon.svg', 'config.js', 'sync.js?v=179', 'shopping-recommendations.js?v=179', 'household-insights.js?v=179', 'household-ui.js?v=179', 'document-files.js?v=179', 'document-photo.js?v=179', 'home-model.js?v=179', 'cleaning-links.js?v=179', 'home-ui.js?v=179', 'cocina.js?v=179', 'product-photo.js?v=179', 'product-photo-ui.js?v=179', 'receipts.js?v=179', 'receipt-image.js?v=179', 'receipt-layout.js?v=179', 'receipt-ocr.js?v=179', 'receipt-extras.js?v=179', 'house-plan.js?v=179', 'house-plan-ui.js?v=179', 'lidl-ui.js?v=179', 'mama.js?v=179', 'avisos.js?v=179', 'tasks-ui.js?v=179', 'lidl.json', 'mercadona.json', 'manifest.webmanifest',
+const SHELL = ['cleaning-pace.js?v=180','cleaning-view.js?v=180','push.js?v=180','./', 'index.html', 'icons/icon.svg', 'config.js', 'sync.js?v=180', 'shopping-recommendations.js?v=180', 'household-insights.js?v=180', 'household-ui.js?v=180', 'document-files.js?v=180', 'document-photo.js?v=180', 'home-model.js?v=180', 'cleaning-links.js?v=180', 'home-ui.js?v=180', 'cocina.js?v=180', 'product-photo.js?v=180', 'product-photo-ui.js?v=180', 'receipts.js?v=180', 'receipt-image.js?v=180', 'receipt-layout.js?v=180', 'receipt-ocr.js?v=180', 'receipt-extras.js?v=180', 'house-plan.js?v=180', 'house-plan-ui.js?v=180', 'lidl-ui.js?v=180', 'mama.js?v=180', 'avisos.js?v=180', 'tasks-ui.js?v=180', 'lidl.json', 'mercadona.json', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -49,19 +49,20 @@ self.addEventListener('fetch', e => {
 
 // Avisos: el servicio «casa-avisos» envía solo un toque; aquí se pide el texto y se muestra.
 const AVISOS_URL='https://casa-avisos.s9nzw2sjc5.workers.dev';
+// Los avisos de elegir la limpieza abren directamente la pantalla de elegir
+const openFor=tag=>{const u=new URL('./',self.location.href);if(/^casa-eleg(ir|ido)-/.test(String(tag||'')))u.searchParams.set('open','elegir');return u.href};
 async function showPending(){
   const home=new URL('./',self.location.href).href;
   try{
     const sub=await self.registration.pushManager.getSubscription();
     const r=await fetch(AVISOS_URL+'/pending',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:sub&&sub.endpoint})});
     const items=((await r.json()).items||[]).slice(-5);
-    if(items.length){for(const x of items)await self.registration.showNotification(String(x.title||'📬 Tienes un mensaje de Casa').slice(0,120),{body:String(x.body||'').slice(0,300),icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:String(x.tag||'casa').slice(0,80),data:{url:home}});return}
+    if(items.length){for(const x of items)await self.registration.showNotification(String(x.title||'📬 Tienes un mensaje de Casa').slice(0,120),{body:String(x.body||'').slice(0,300),icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:String(x.tag||'casa').slice(0,80),data:{url:openFor(x.tag)}});return}
   }catch(e){}
   await self.registration.showNotification('📬 Tienes un mensaje de Casa',{body:'Toca para verlo.',icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:'casa-avisos',data:{url:home}});
 }
 async function showItems(items){
-  const home=new URL('./',self.location.href).href;
-  for(const x of items.slice(-5))await self.registration.showNotification(String(x.title||'📬 Tienes un mensaje de Casa').slice(0,120),{body:String(x.body||'').slice(0,300),icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:String(x.tag||'casa').slice(0,80),data:{url:home}});
+  for(const x of items.slice(-5))await self.registration.showNotification(String(x.title||'📬 Tienes un mensaje de Casa').slice(0,120),{body:String(x.body||'').slice(0,300),icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:String(x.tag||'casa').slice(0,80),data:{url:openFor(x.tag)}});
   // Lo ya mostrado no se vuelve a mostrar: se vacía la cola del servicio (sin esperar)
   try{const sub=await self.registration.pushManager.getSubscription();fetch(AVISOS_URL+'/pending',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:sub&&sub.endpoint})}).catch(()=>{})}catch(e){}
 }
