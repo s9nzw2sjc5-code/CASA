@@ -9,7 +9,8 @@ assert.equal(await p.locator('[data-act=tFilter]').count(),0);assert.equal(await
 assert.equal(await p.locator('[data-act=reorgStart]').isVisible(),false);
 assert(await p.evaluate(()=>JSON.stringify(S.tasks)===window.originalTasks));
 await p.locator('[data-act=taskMode][data-v=routines]').click();
-assert.equal(await p.locator('[data-act=toggleTask]').count(),1);assert.equal(await p.locator('.cleaning-organize').getAttribute('open'),null);
+// Para hoy: la limpieza del día sale como sugerencia para elegir, no como pendiente
+assert.equal(await p.locator('[data-act=toggleTask]').count(),0);assert.equal(await p.locator('.tz-sug-row [data-act=pickToday][data-id=a]').count(),1);assert.equal(await p.locator('.cleaning-organize').getAttribute('open'),null);
 await p.locator('.cleaning-view-select select').selectOption('frequency');assert(await p.getByText('Semanales',{exact:true}).isVisible());assert(await p.getByText('Por estación · Otoño',{exact:true}).isVisible());
 await p.locator('.cleaning-view-select select').selectOption('zone');assert(await p.getByText('Taller',{exact:true}).isVisible());await p.locator('[data-cleaning-group="Baño principal"] summary').click();assert(await p.getByText('Baño principal: inodoro, lavabo, ducha y espejo',{exact:true}).isVisible());
 await p.locator('.cleaning-view-select select').selectOption('all');assert.equal(await p.locator('[data-act=toggleTask]').count(),3);assert(await p.evaluate(()=>JSON.stringify(S.tasks)===window.originalTasks));

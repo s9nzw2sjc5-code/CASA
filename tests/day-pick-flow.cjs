@@ -48,5 +48,21 @@ assert.deepEqual(await p.evaluate(()=>{const c=avisosCtx();return [c.picks,c.sof
 await p.evaluate(()=>{ui.view='hoy';render()});
 await p.goto(p.url().split('?')[0]+'?open=elegir');await p.waitForFunction(()=>typeof vCleaning==='function'&&ui.view==='tareas');
 assert.equal(await p.evaluate(()=>[ui.view,ui.taskView,location.search].join(',')),'tareas,hoy,');
+// La otra pantalla (Tareas → 🧹 Limpieza → Mostrar «Para hoy») enseña lo mismo y no lista lo atrasado
+await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false};S.cook={...S.cook,lightDay:'',lightKeep:[]};
+ S.tasks=[{...b,id:'foto',title:'Echar foto papeles altea',urgent:true,date:a(-3),time:'17:45'},{...b,id:'toallas',title:'Lavar toallas',repeat:'weekly',date:a(-3)},{...b,id:'inv',title:'Cuarto de invitados: ventilar y quitar el polvo',repeat:'custom',every:2,unit:'w',date:a(-3)}];
+ ui.view='tareas';ui.taskMode='routines';ui.cleaningView='today';render()});
+assert.deepEqual(await forToday(),['foto'],'solo lo fijo (urgente)');
+assert.deepEqual((await sugIds()).sort(),['inv','toallas']);
+assert.equal(await p.locator('text=Pasar a hoy').count(),0);
+assert.equal(await p.locator('#tabs [data-v=tareas] .badge').innerText(),'1','el número de Tareas no cuenta la limpieza sin elegir');
+if(process.env.SHOT2){await p.evaluate(()=>{$('#app').scrollTop=0});await p.screenshot({path:process.env.SHOT2})}
+// En «Todas», «Pasar a hoy» de una tarea de limpieza la elige para hoy (sin cambiar su fecha)
+await p.evaluate(()=>{ui.cleaningView='all';render()});
+const was=await p.evaluate(()=>S.tasks.find(t=>t.id==='toallas').date);
+await p.locator('.task-row',{hasText:'Lavar toallas'}).locator('[data-act=toToday]').click();
+assert.deepEqual(await p.evaluate(()=>[dayPicks(),S.tasks.find(t=>t.id==='toallas').date]),[['toallas'],was]);
+await p.evaluate(()=>{ui.view='hoy';render()});assert((await p.locator('#app').innerText()).includes('Lavar toallas'),'sale en Hoy');
+await p.evaluate(()=>{ui.view='tareas';ui.taskMode='routines';ui.cleaningView='today';render()});
 for(const width of [320,390]){await p.setViewportSize({width,height:844});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'sin desbordar a '+width);}
 assert.deepEqual(errors,[]);console.log('Correcto: elegir qué hacer hoy con sugerencias, sin acumular.');}finally{await browser?.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});

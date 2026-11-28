@@ -90,7 +90,7 @@ function tzSugRow(s){
  return`<li class="row tz-row tz-sug-row"><button class="tz-main" data-act="editTask" data-id="${esc(x.id)}"><span class="tz-title">${esc(x.title)}</span><span class="tz-meta">${meta}</span><span class="tz-why ${s.late>=s.period?'late':''}">${esc(sugWhy(s))}</span></button><button class="btn sec tz-pick" data-act="pickToday" data-id="${esc(x.id)}" aria-label="${esc('Hacer hoy: '+x.title)}">+ Hoy</button></li>`;
 }
 // 1 · Para hoy: lo que toca sí o sí (básico, urgente, citas…) y lo que eliges; debajo, sugerencias para elegir
-function vTasksToday(){
+function vTasksToday({organize=true}={}){
  const t=today(),mine=taskMine(),picks=new Set(dayPicks());
  const chosen=mine.filter(x=>!x.done&&x.date&&taskDoneDay(x)!==t&&(picks.has(x.id)||x.date<=t&&!softClean(x))).sort(byDateTime);
  const doneToday=mine.filter(x=>taskDoneDay(x)===t);
@@ -107,7 +107,7 @@ function vTasksToday(){
   if(sug.length>shown.length)h+=`<button class="btn sec tz-more" data-act="tzSugAll">Ver todas las sugerencias (${sug.length})</button>`;
  }
  if(sug.some(s=>s.late>0))h+=`<p class="hint tz-auto">¿Prefieres que la app lo reparta por ti? <button class="link" data-act="taskPriority">⚡ Repartir automáticamente</button></p>`;
- return h+organizeButton();
+ return organize?h+organizeButton():h;
 }
 // Estado de cada zona en esta semana (de lunes a domingo; lo atrasado cuenta como pendiente)
 function zoneStats(){
