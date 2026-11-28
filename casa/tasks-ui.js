@@ -53,31 +53,60 @@ const plural=(n,a,b)=>n+' '+(n===1?a:b);
 const progressBar=(done,total,label)=>`<div class="tz-bar" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${total?Math.round(done/total*100):100}%"></span></div>`;
 
 // Fila con casilla: hecha, por hacer o solo informativa (lo repetido ya hecho no se desmarca desde aquí)
-function tzRow(t,{done=false,showDate=false,simple=false}={}){
- const z=taskZone(t),min=CasaHousePlan.minutesFor(t),late=!done&&t.date&&t.date<today(),canToggle=done?canUndoDone(t):true;
+function tzRow(t,{done=false,showDate=false,simple=false,unpick=false}={}){
+ const z=taskZone(t),min=CasaHousePlan.minutesFor(t),late=!done&&!unpick&&t.date&&t.date<today(),canToggle=done?canUndoDone(t):true;
  const wet=!done&&!t.urgent&&t.date&&t.date<=today()&&CasaHousePlan.isOutdoor(t)&&tzWetToday();
  const meta=[t.urgent&&!done?'<span class="urgent-tag" title="Urgente">❗</span>':'',wet?'<span class="tz-wet">🌧️ mejor en día seco</span>':'',`<span>${esc(z.name)}</span>`,min?`<span class="tz-min">${min} min</span>`:'',
-  late?`<span class="late">Atrasada · ${esc(relDate(t.date))}</span>`:showDate&&t.date&&!done?`<span>${esc(relDate(t.date))}</span>`:'',
+  unpick&&!done?'<span class="tz-picked">Elegida para hoy</span>':late?`<span class="late">Atrasada · ${esc(relDate(t.date))}</span>`:showDate&&t.date&&!done?`<span>${esc(relDate(t.date))}</span>`:'',
   done?`<span>Hecha ${taskDoneDay(t)===today()?'hoy':esc(relDate(taskDoneDay(t)).toLowerCase())}</span>`:'',
   remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
   ].filter(Boolean).join('<i aria-hidden="true">·</i>');
  const check=`<button class="check round ${done?'on':''}" ${canToggle?`data-act="${done&&!t.done?'undoDone':'toggleTask'}" data-id="${esc(t.id)}" aria-label="${esc((done?'Desmarcar ':'Completar ')+t.title)}"`:`disabled aria-label="Hecha"`}></button>`;
- return`<li class="row tz-row ${done?'is-done':''} ${t.urgent&&!done?'is-urgent':''}">${check}<button class="tz-main" data-act="editTask" data-id="${esc(t.id)}"><span class="tz-title">${esc(t.title)}</span>${simple&&!(t.urgent&&!done)&&!late?'':`<span class="tz-meta">${meta}</span>`}</button><span class="tz-go" aria-hidden="true">›</span></li>`;
+ return`<li class="row tz-row ${done?'is-done':''} ${t.urgent&&!done?'is-urgent':''}">${check}<button class="tz-main" data-act="editTask" data-id="${esc(t.id)}"><span class="tz-title">${esc(t.title)}</span>${simple&&!(t.urgent&&!done)&&!late?'':`<span class="tz-meta">${meta}</span>`}</button>${unpick?`<button class="tz-unpick" data-act="unpickToday" data-id="${esc(t.id)}" aria-label="${esc('Quitar de hoy: '+t.title)}">Quitar</button>`:'<span class="tz-go" aria-hidden="true">›</span>'}</li>`;
 }
 const tzList=rows=>`<ul class="list tz-list">${rows.join('')}</ul>`;
 const organizeButton=()=>`<button class="tz-organize" data-act="taskOrganize"><span>Organizar limpieza</span><span aria-hidden="true">›</span></button>`;
 const personNote=()=>ui.personFilter==='all'?'':`<p class="hint tz-person">Viendo solo lo de ${esc((person(ui.personFilter)||{name:'Conjunto'}).name)} · <button class="link" data-act="pFilter" data-v="all">Ver de todos</button></p>`;
 
-// 1 · Qué toca: lo de hoy y lo atrasado, con lo hecho hoy plegado
+// Lo elegido para hoy (se guarda en la casa, solo para este día)
+const dayPicks=()=>S.cook?.lightDay===today()?(S.cook.lightKeep||[]).filter(Boolean):[];
+const softClean=x=>CasaCleaningPace.cleaning(x)&&!CasaCleaningPace.basic(x);
+function pickToday(id,on){
+ const x=find(S.tasks,id);if(!x)return;const cur=dayPicks().filter(k=>k!==id);
+ S.cook={...S.cook,lightDay:today(),lightKeep:on?[...cur,id]:cur};save();
+ toast(on?`«${x.title}» para hoy`:`«${x.title}» quitada de hoy`);
+}
+// Por qué se sugiere: cuánto lleva sin hacerse y cuándo tocaba
+function sugWhy(s){
+ const x=s.task,parts=[];
+ if(s.since!==null)parts.push(s.since===0?'Hecha hoy':`Sin hacer desde hace ${plural(s.since,'día','días')}`);
+ parts.push(s.late>0?`tocaba hace ${plural(s.late,'día','días')}`:s.late===0?'toca hoy':`toca ${tzDay(x.date).toLowerCase()}`);
+ if(x.repeat&&x.repeat!=='none')parts.push(repLabel(x).toLowerCase());
+ const txt=parts.join(' · ');return txt.charAt(0).toUpperCase()+txt.slice(1);
+}
+function tzSugRow(s){
+ const x=s.task,z=taskZone(x),min=prioMinutes(x),wet=CasaHousePlan.isOutdoor(x)&&tzWetToday();
+ const meta=[`<span>${esc(z.name)}</span>`,`<span class="tz-min">${min} min</span>`,wet?'<span class="tz-wet">🌧️ mejor en día seco</span>':''].filter(Boolean).join('<i aria-hidden="true">·</i>');
+ return`<li class="row tz-row tz-sug-row"><button class="tz-main" data-act="editTask" data-id="${esc(x.id)}"><span class="tz-title">${esc(x.title)}</span><span class="tz-meta">${meta}</span><span class="tz-why ${s.late>=s.period?'late':''}">${esc(sugWhy(s))}</span></button><button class="btn sec tz-pick" data-act="pickToday" data-id="${esc(x.id)}" aria-label="${esc('Hacer hoy: '+x.title)}">+ Hoy</button></li>`;
+}
+// 1 · Para hoy: lo que toca sí o sí (básico, urgente, citas…) y lo que eliges; debajo, sugerencias para elegir
 function vTasksToday(){
- const t=today(),mine=taskMine(),due=mine.filter(x=>!x.done&&x.date&&x.date<=t).sort(byDateTime),doneToday=mine.filter(x=>taskDoneDay(x)===t);
- const urgentFirst=due.filter(x=>x.urgent).concat(due.filter(x=>!x.urgent));
- let h=personNote()+`<p class="tz-count">${plural(due.length,'pendiente','pendientes')} · ${plural(doneToday.length,'hecha','hechas')}</p>${progressBar(doneToday.length,due.length+doneToday.length,'Hecho hoy')}`;
- if(due.filter(x=>!x.urgent).length>=4||due.some(x=>x.date<t&&!x.urgent))h+=`<button class="btn sec tz-prio" data-act="taskPriority">⚡ Reorganizar por prioridad</button>`;
- h+=`<button class="btn sec tz-prio" data-act="skipCleaningDay">Saltar hoy · elegir lo básico</button><h2 class="tz-h2">Lo que más falta hace</h2><p class="hint">Ordenado por fecha pendiente. Puedes elegir una tarea y dejar el resto para otro momento.</p>`;
- if(urgentFirst.length)h+=tzList(urgentFirst.map(x=>tzRow(x)));
- else{const next=mine.filter(x=>!x.done&&x.date>t).sort(byDateTime)[0];h+=`<div class="empty tz-empty">Nada pendiente para hoy 🎉${next?`<br><small>Lo próximo: ${esc(next.title)} · ${esc(relDate(next.date).toLowerCase())}</small>`:''}</div>`}
+ const t=today(),mine=taskMine(),picks=new Set(dayPicks());
+ const chosen=mine.filter(x=>!x.done&&x.date&&taskDoneDay(x)!==t&&(picks.has(x.id)||x.date<=t&&!softClean(x))).sort(byDateTime);
+ const doneToday=mine.filter(x=>taskDoneDay(x)===t);
+ const urgentFirst=chosen.filter(x=>x.urgent).concat(chosen.filter(x=>!x.urgent));
+ const mins=chosen.filter(x=>picks.has(x.id)).reduce((n,x)=>n+prioMinutes(x),0);
+ const sug=CasaCleaningPace.suggest(mine,t,nextOcc,{picked:[...picks]}),shown=ui.tzSugAll?sug:sug.slice(0,6);
+ let h=personNote()+`<p class="tz-count">${plural(chosen.length,'para hoy','para hoy')} · ${plural(doneToday.length,'hecha','hechas')}${mins?` · elegido ≈ ${mins} min`:''}</p>${progressBar(doneToday.length,chosen.length+doneToday.length,'Hecho hoy')}`;
+ h+=`<h2 class="tz-h2">Para hoy</h2>`;
+ if(urgentFirst.length)h+=tzList(urgentFirst.map(x=>tzRow(x,{unpick:picks.has(x.id)})));
+ else h+=`<div class="empty tz-empty">${sug.length?'Aún no has elegido nada para hoy.<br><small>Elige abajo lo que vas a hacer.</small>':'Nada pendiente para hoy 🎉'}</div>`;
  if(doneToday.length)h+=`<details class="tz-done"${ui.tzDoneOpen?' open':''}><summary data-act="tzDoneToggle"><span>Hechas hoy · ${doneToday.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary>${tzList(doneToday.map(x=>tzRow(x,{done:true})))}</details>`;
+ if(sug.length){
+  h+=`<h2 class="tz-h2">Sugerencias</h2><p class="hint">Lo que más falta hace, primero. Elige qué haces hoy: lo demás espera en su sitio y no se acumula en Hoy.</p>`+tzList(shown.map(tzSugRow));
+  if(sug.length>shown.length)h+=`<button class="btn sec tz-more" data-act="tzSugAll">Ver todas las sugerencias (${sug.length})</button>`;
+ }
+ if(sug.some(s=>s.late>0))h+=`<p class="hint tz-auto">¿Prefieres que la app lo reparta por ti? <button class="link" data-act="taskPriority">⚡ Repartir automáticamente</button></p>`;
  return h+organizeButton();
 }
 // Estado de cada zona en esta semana (de lunes a domingo; lo atrasado cuenta como pendiente)
@@ -152,6 +181,9 @@ const TASKS_ACT={
  taskOrganize:()=>taskOrganizeSheet(),
  taskPriority:()=>taskPrioritySheet(),
  tzDoneToggle:()=>{ui.tzDoneOpen=!ui.tzDoneOpen},
+ pickToday:d=>pickToday(d.id,true),
+ unpickToday:d=>pickToday(d.id,false),
+ tzSugAll:()=>{ui.tzSugAll=!ui.tzSugAll;render()},
  // Lo de hoy y atrasado de esta zona pasa a mañana (las urgentes ❗ no se posponen); se puede deshacer
  taskZoneLater:d=>{const t=today(),ids=taskMine().filter(x=>!x.done&&x.date&&x.date<=t&&taskZone(x).id===d.v).map(x=>x.id);if(!ids.length)return;const was=reorgSel;moveTasks(ids,addDays(t,1));if(was===null&&reorgSel!==null){reorgSel=null;render()}},
 };
@@ -250,7 +282,7 @@ function tzZoneSelectHtml(t){
 // Minutos por día: entre semana poco, el fin de semana más (como el plan de limpieza)
 const PRIO_CAP=()=>25;
 const prioMinutes=x=>CasaHousePlan.minutesFor(x)||(x&&x.mamaKey&&(CasaMama.ROUTINES.find(r=>r.key===x.mamaKey)||{}).min)||15;
-function priorityPlan(){return CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:taskMine().filter(CasaCleaningPace.basic).map(t=>t.id)})}
+function priorityPlan(){return CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:[...taskMine().filter(CasaCleaningPace.basic).map(t=>t.id),...dayPicks()]})}
 function taskPrioritySheet(){
  let result;try{result=priorityPlan()}catch(e){toast(e.message);return}const {plan,load}=result,t=today();
  if(!plan.length){toast('No hay tareas acumuladas que reorganizar');return}
@@ -542,8 +574,8 @@ function cleaningDatesRepair(){
 }
 function skipCleaningDay(){
  const due=taskMine().filter(t=>!t.done&&CasaCleaningPace.cleaning(t)&&t.date&&t.date<=today());
- const ov=sheet('Hoy, un día ligero',`<p class="hint">Marca solo lo que quieres mantener hoy. Lo demás se reparte desde mañana contando el trabajo ya programado, sin marcarlo como hecho. Las citas, tareas urgentes y avisos importantes no se cambian.</p><div class="home-checklist">${due.map(t=>`<label><input type="checkbox" data-light-keep="${esc(t.id)}" ${CasaCleaningPace.basic(t)?'checked':''}><span>${esc(t.title)}</span></label>`).join('')}</div><p class="hint">Objetivo: unos 25 minutos extra entre semana y 60 el fin de semana, además de lo básico. Las que se repiten y vuelven a tocar en pocos días pasan directamente a su próxima vez.</p>`,{saveLabel:'Saltar hoy y repartir',autoFocus:false,onSave:()=>{
-  const keep=[...ov.querySelectorAll('[data-light-keep]:checked')].map(el=>el.dataset.lightKeep);
+ const ov=sheet('Hoy, un día ligero',`<p class="hint">Marca solo lo que quieres mantener hoy. Lo demás se reparte desde mañana contando el trabajo ya programado, sin marcarlo como hecho. Las citas, tareas urgentes y avisos importantes no se cambian.</p><div class="home-checklist">${due.map(t=>`<label><input type="checkbox" data-light-keep="${esc(t.id)}" ${CasaCleaningPace.basic(t)||dayPicks().includes(t.id)?'checked':''}><span>${esc(t.title)}</span></label>`).join('')}</div><p class="hint">Objetivo: unos 25 minutos extra entre semana y 60 el fin de semana, además de lo básico. Las que se repiten y vuelven a tocar en pocos días pasan directamente a su próxima vez.</p>`,{saveLabel:'Saltar hoy y repartir',autoFocus:false,onSave:()=>{
+  const listed=new Set(due.map(t=>t.id)),keep=[...ov.querySelectorAll('[data-light-keep]:checked')].map(el=>el.dataset.lightKeep).concat(dayPicks().filter(id=>!listed.has(id)));
   let result;try{result=CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{keep})}catch(e){toast(e.message);return false}
   for(const p of result.plan){const task=find(S.tasks,p.id);task.date=p.to;task.skippedCount=(Number(task.skippedCount)||0)+1;task.lastSkipped=today()}
   S.cook={...S.cook,lightDay:today(),lightKeep:keep};

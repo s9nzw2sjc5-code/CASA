@@ -36,5 +36,15 @@
   }
   return {plan:rows,load};
  }
- const api={cleaning,basic,protectedTask,earliest,repairs,plan,nextOn,capFor};root.CasaCleaningPace=api;if(typeof module!=='undefined')module.exports=api;
+ // Sugerencias para elegir qué hacer hoy: lo que más falta hace primero (retraso comparado con su frecuencia).
+ // Solo limpieza que no es básica, que ya toca o tocará en los próximos días. No cambia nada.
+ function suggest(tasks,today,next,{picked=[],ahead=3}={}){
+  const on=new Set(picked),limit=plus(today,ahead);
+  return tasks.filter(t=>!t.done&&cleaning(t)&&!basic(t)&&valid(t.date)&&t.date<=limit&&!on.has(t.id)).map(t=>{
+   let period=7;if(t.repeat&&t.repeat!=='none'){const n=next(t.date,t);if(valid(n)&&n>t.date)period=days(t.date,n)}
+   const late=days(t.date,today),since=valid(t.lastDone)&&t.lastDone<=today?days(t.lastDone,today):null;
+   return {task:t,late,since,period,score:late/period};
+  }).sort((a,b)=>b.score-a.score||b.late-a.late||String(a.task.id).localeCompare(String(b.task.id)));
+ }
+ const api={suggest,cleaning,basic,protectedTask,earliest,repairs,plan,nextOn,capFor};root.CasaCleaningPace=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

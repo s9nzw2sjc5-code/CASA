@@ -1,0 +1,44 @@
+const {chromium}=require('playwright');
+const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
+(async()=>{const root=path.resolve('.'),server=http.createServer((q,r)=>{const f=path.join(root,new URL(q.url,'http://local').pathname);fs.readFile(f,(e,b)=>{if(e)return r.writeHead(404).end();r.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':f.endsWith('.html')?'text/html':'application/json');r.end(b)})});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true});const p=await browser.newPage({viewport:{width:390,height:844}});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('https://**/*',r=>r.abort());await p.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.claude={use:async()=>null};'}));await p.goto(`http://127.0.0.1:${server.address().port}/casa/index.html`);await p.waitForFunction(()=>typeof vCleaning==='function');
+// Elegir qué hacer hoy: sugerencias con cuánto lleva sin hacerse; solo lo elegido sale en Hoy; nada se acumula.
+await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false};S=fresh();S.cook={planDays:PLAN_DAYS_V};
+ S.tasks=[{...b,id:'k',title:'Cocina recogida',mamaKey:'mama-noche',repeat:'daily',date:t},
+  {...b,id:'bano',title:'Limpiar baño',repeat:'weekly',date:a(-9),lastDone:a(-16)},
+  {...b,id:'horno',title:'Limpiar el horno',repeat:'none',date:a(-20)},
+  {...b,id:'sab',title:'Cambiar sábanas',repeat:'weekly',date:a(2),lastDone:a(-5)},
+  {...b,id:'vent',title:'Limpiar ventanas',repeat:'monthly',date:a(20)},
+  {...b,id:'cita',title:'Llamar al seguro',repeat:'none',date:t},
+  {...b,id:'u',title:'Fuente de Ringo',urgent:true,date:a(-1)}];
+ ui.view='tareas';ui.taskView='hoy';ui.personFilter='all';render()});
+const sugIds=()=>p.$$eval('.tz-sug-row [data-act=pickToday]',b=>b.map(x=>x.dataset.id));
+assert.deepEqual(await sugIds(),['horno','bano','sab'],'lo que más falta hace primero; nada lejano ni básico');
+assert.match(await p.locator('.tz-sug-row',{hasText:'Limpiar baño'}).innerText(),/Sin hacer desde hace 16 días · tocaba hace 9 días · cada semana/);
+assert.match(await p.locator('.tz-sug-row',{hasText:'Cambiar sábanas'}).innerText(),/toca /);
+const forToday=()=>p.$$eval('.tz-row:not(.tz-sug-row):not(.is-done) .tz-main',b=>b.map(x=>x.dataset.id));
+assert.deepEqual((await forToday()).sort(),['cita','k','u'].sort(),'sin elegir: solo lo fijo');
+// Elegir el baño y adelantar las sábanas
+await p.locator('[data-act=pickToday][data-id=bano]').click();
+await p.locator('[data-act=pickToday][data-id=sab]').click();
+assert.deepEqual(await sugIds(),['horno']);
+assert((await forToday()).includes('bano')&&(await forToday()).includes('sab'));
+assert.equal(await p.evaluate(()=>S.tasks.find(t=>t.id==='sab').date),await p.evaluate(()=>addDays(today(),2)),'elegir no cambia la fecha');
+if(process.env.SHOT){await p.evaluate(()=>{$('#app').scrollTop=0;scrollTo(0,0)});await p.waitForTimeout(300);await p.screenshot({path:process.env.SHOT})}
+// En Hoy sale lo elegido; lo no elegido no aparece ni como atrasado
+await p.evaluate(()=>{ui.view='hoy';render()});
+const hoy=await p.locator('#app').innerText();
+assert(hoy.includes('Limpiar baño')&&hoy.includes('Cambiar sábanas'),'lo elegido sale en Hoy');
+assert(!hoy.includes('Limpiar el horno'),'lo no elegido no se amontona en Hoy');
+// Hacer las sábanas: desaparece de pendientes y su próxima vez cuenta desde hoy
+await p.locator('[data-act=toggleTask][data-id=sab]').first().click();
+assert.equal(await p.evaluate(()=>S.tasks.find(t=>t.id==='sab').lastDone),await p.evaluate(()=>today()));
+await p.evaluate(()=>{ui.view='tareas';ui.taskView='hoy';render()});
+assert(!(await forToday()).includes('sab'),'hecha: ya no está pendiente');
+// Quitar el baño de hoy: vuelve a sugerencias
+await p.locator('[data-act=unpickToday][data-id=bano]').click();
+assert.deepEqual(await sugIds(),['horno','bano']);
+// El reparto automático no se lleva lo elegido
+await p.locator('[data-act=pickToday][data-id=horno]').click();
+assert(await p.evaluate(()=>!priorityPlan().plan.some(r=>r.id==='horno')),'el reparto respeta lo elegido');
+for(const width of [320,390]){await p.setViewportSize({width,height:844});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'sin desbordar a '+width);}
+assert.deepEqual(errors,[]);console.log('Correcto: elegir qué hacer hoy con sugerencias, sin acumular.');}finally{await browser?.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});

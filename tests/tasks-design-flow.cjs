@@ -49,15 +49,16 @@ const { chromium } = require("playwright"),
     });
     const rows = () => p.evaluate(() => [...document.querySelectorAll(".tz-list:not(.tz-done .tz-list) .tz-title")].map((x) => x.textContent));
 
-    // 1) Para hoy (por defecto): lo de hoy y lo atrasado, urgentes primero, con zona y minutos
+    // 1) Para hoy (por defecto): lo fijo de hoy (urgentes primero) y, debajo, sugerencias de limpieza para elegir
     assert.equal(await p.locator(".tz-seg .on").innerText(), "Para hoy");
-    assert.match(await p.locator(".tz-count").innerText(), /4 pendientes · 1 hecha/);
-    const today1 = await rows();
-    assert.equal(today1[0], "Limpiar la fuente de Ringo", "lo urgente, arriba");
-    assert.deepEqual([...today1].sort(), ["Baño principal: inodoro, lavabo, ducha y espejo", "Limpiar el espejo", "Limpiar la fuente de Ringo", "Pagar la luz"]);
+    assert.match(await p.locator(".tz-count").innerText(), /2 para hoy · 1 hecha/);
+    const today1 = await p.locator(".tz-list").first().locator(".tz-title").allInnerTexts();
+    assert.deepEqual(today1, ["Limpiar la fuente de Ringo", "Pagar la luz"], "lo urgente, arriba; la limpieza no se mete sola");
+    const sugs = await p.locator(".tz-sug-row .tz-title").allInnerTexts();
+    assert.deepEqual([...sugs].sort(), ["Baño principal: inodoro, lavabo, ducha y espejo", "Limpiar el espejo"]);
     const banoRow = await p.locator(".tz-row", { hasText: "Baño principal" }).innerText();
-    assert.match(banoRow, /Baños[\s\S]*20 min/);
-    assert.match(await p.locator(".tz-row", { hasText: "Limpiar el espejo" }).innerText(), /Baños[\s\S]*Atrasada/);
+    assert.match(banoRow, /Baños[\s\S]*20 min[\s\S]*Toca hoy/);
+    assert.match(await p.locator(".tz-row", { hasText: "Limpiar el espejo" }).innerText(), /Baños[\s\S]*Tocaba hace 1 día/);
     assert.doesNotMatch(await p.locator(".tz-list").first().innerText(), /Juanma|Mari|Conjunto/, "sin quién se encarga");
     assert.match(await p.locator(".tz-row", { hasText: "fuente" }).innerText(), /Ringo/);
     assert.match(await p.locator(".tz-done summary").innerText(), /Hechas hoy · 1/);
@@ -65,7 +66,7 @@ const { chromium } = require("playwright"),
     // Marcar desde aquí
     await p.locator('.tz-row [data-act=toggleTask][data-id="luz"]').click();
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "luz").done), true);
-    assert.match(await p.locator(".tz-count").innerText(), /3 pendientes · 2 hechas/);
+    assert.match(await p.locator(".tz-count").innerText(), /1 para hoy · 2 hechas/);
     await p.locator('.tz-done summary').click();
     await p.locator('.tz-done [data-act=toggleTask][data-id="luz"]').click();
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "luz").done), false, "se desmarca desde Hechas hoy");
@@ -349,15 +350,17 @@ const { chromium } = require("playwright"),
     await p.locator("[data-act=taskPriority]").click();
     assert.match(await p.locator(".overlay").last().innerText(), /Reorganizar por prioridad[\s\S]*Hoy/);
     const before = await p.evaluate(() => JSON.stringify(S.tasks.map((t) => [t.id, t.date])));
+    const skipped = await p.evaluate(() => priorityPlan().plan.filter((r) => r.skip).map((r) => r.id));
     await p.locator(".overlay [data-s=ok]").last().click();
-    const res = await p.evaluate(() => {
+    const res = await p.evaluate((skipped) => {
       const t = today(), mine = S.tasks.filter((x) => /^pr/.test(x.id)), load = {};
-      for (const x of S.tasks) if (!x.done && x.date) load[x.date] = (load[x.date] || 0) + (CasaHousePlan.minutesFor(x) || 15);
-      const over = Object.entries(load).filter(([d, m]) => d >= t && m > PRIO_CAP(d) && S.tasks.filter((x) => x.date === d && !x.done).length > 1);
-      return { none_overdue: mine.filter((x) => x.id !== "prUrg").every((x) => x.date >= t), imp: mine.find((x) => x.id === "prImp").date === t, urg: mine.find((x) => x.id === "prUrg").date < t, over };
-    });
+      // Las que saltan la vez perdida caen en su fecha de siempre; el límite de cada día es para las aplazadas
+      for (const x of S.tasks) if (!x.done && x.date && !skipped.includes(x.id)) load[x.date] = (load[x.date] || 0) + (CasaHousePlan.minutesFor(x) || 15);
+      const over = Object.entries(load).filter(([d, m]) => d >= t && m > CasaCleaningPace.capFor(d).min && S.tasks.filter((x) => x.date === d && !x.done && !skipped.includes(x.id)).length > 1);
+      return { none_overdue: mine.filter((x) => x.id !== "prUrg" && x.id !== "prImp").every((x) => x.date >= t), imp: mine.find((x) => x.id === "prImp").date === addDays(t, -1), urg: mine.find((x) => x.id === "prUrg").date < t, over };
+    }, skipped);
     assert.equal(res.none_overdue, true, "nada atrasado");
-    assert.equal(res.imp, true, "lo importante, hoy");
+    assert.equal(res.imp, true, "los avisos importantes no se mueven");
     assert.equal(res.urg, true, "la urgente no se mueve");
     assert.deepEqual(res.over, [], "ningún día por encima de su tiempo");
     assert.match(await p.locator("#toast").innerText(), /tareas reorganizadas por prioridad/);
