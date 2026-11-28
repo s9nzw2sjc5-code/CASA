@@ -57,12 +57,37 @@ assert.deepEqual((await sugIds()).sort(),['inv','toallas']);
 assert.equal(await p.locator('text=Pasar a hoy').count(),0);
 assert.equal(await p.locator('#tabs [data-v=tareas] .badge').innerText(),'1','el número de Tareas no cuenta la limpieza sin elegir');
 if(process.env.SHOT2){await p.evaluate(()=>{$('#app').scrollTop=0});await p.screenshot({path:process.env.SHOT2})}
-// En «Todas», «Pasar a hoy» de una tarea de limpieza la elige para hoy (sin cambiar su fecha)
+// En «Todas», «Hoy» de una tarea de limpieza la elige para hoy (sin cambiar su fecha)
 await p.evaluate(()=>{ui.cleaningView='all';render()});
 const was=await p.evaluate(()=>S.tasks.find(t=>t.id==='toallas').date);
-await p.locator('.task-row',{hasText:'Lavar toallas'}).locator('[data-act=toToday]').click();
+await p.locator('.task-row',{hasText:'Lavar toallas'}).locator('[data-day=hoy]').click();
 assert.deepEqual(await p.evaluate(()=>[dayPicks(),S.tasks.find(t=>t.id==='toallas').date]),[['toallas'],was]);
 await p.evaluate(()=>{ui.view='hoy';render()});assert((await p.locator('#app').innerText()).includes('Lavar toallas'),'sale en Hoy');
 await p.evaluate(()=>{ui.view='tareas';ui.taskMode='routines';ui.cleaningView='today';render()});
+// Por frecuencia: botones «Hoy» y «Mañana» juntos en cada tarea
+await p.evaluate(()=>{S.cook={...S.cook,lightDay:'',lightKeep:[],nextPicks:null};S.tasks.push({id:'luz',title:'Pagar la luz',date:addDays(today(),-1),who:'ambos',repeat:'none',notes:'',done:false});ui.cleaningView='frequency';render();document.querySelectorAll('details.cleaning-group').forEach(d=>d.open=true)});
+const row=(title)=>p.locator('.task-row',{hasText:title});
+assert.equal(await row('Lavar toallas').locator('.day-btns .day-btn').count(),2,'Hoy y Mañana juntos');
+assert.equal(await p.locator('text=Pasar a hoy').count(),0,'sin «Pasar a hoy»');
+assert.equal(await row('Echar foto papeles altea').locator('[data-day=manana]').isDisabled(),true,'urgente: no se pasa a mañana');
+const tdate=await p.evaluate(()=>S.tasks.find(t=>t.id==='toallas').date);
+await row('Lavar toallas').locator('[data-day=manana]').click();
+assert.deepEqual(await p.evaluate(()=>[dayPicks(),picksFor(addDays(today(),1)),S.tasks.find(t=>t.id==='toallas').date]),[[],['toallas'],tdate],'mañana: elegida para mañana, sin cambiar la fecha');
+assert.equal(await row('Lavar toallas').locator('[data-day=manana]').getAttribute('aria-pressed'),'true');
+await row('Lavar toallas').locator('[data-day=hoy]').click();
+assert.deepEqual(await p.evaluate(()=>[dayPicks(),picksFor(addDays(today(),1))]),[['toallas'],[]],'hoy: pasa de mañana a hoy');
+await row('Lavar toallas').locator('[data-day=hoy]').click();
+assert.deepEqual(await p.evaluate(()=>dayPicks()),[],'pulsar otra vez la quita');
+await row('Pagar la luz').locator('[data-day=manana]').click();
+assert.equal(await p.evaluate(()=>S.tasks.find(t=>t.id==='luz').date),await p.evaluate(()=>addDays(today(),1)),'lo que no es limpieza cambia de fecha');
+await row('Cuarto de invitados').locator('[data-day=manana]').click();
+if(process.env.SHOT3){await p.evaluate(()=>{const r=document.querySelector('.task-row');r&&r.scrollIntoView({block:'start'})});await p.screenshot({path:process.env.SHOT3})}
+// Al día siguiente lo elegido «para mañana» cuenta como elegido hoy, y se puede elegir lo del día después sin perderlo
+await p.evaluate(()=>{S.cook.nextPicks.day=today();render()});
+assert.deepEqual(await p.evaluate(()=>dayPicks()),['inv']);
+await row('Lavar toallas').locator('[data-day=manana]').click();
+assert.deepEqual(await p.evaluate(()=>[dayPicks(),picksFor(addDays(today(),1))]),[['inv'],['toallas']]);
+await p.evaluate(()=>{ui.view='hoy';render()});assert((await p.locator('#app').innerText()).includes('Cuarto de invitados'),'sale en Hoy');
+await p.evaluate(()=>{ui.view='tareas';ui.taskMode='routines';ui.cleaningView='frequency';render()});
 for(const width of [320,390]){await p.setViewportSize({width,height:844});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'sin desbordar a '+width);}
 assert.deepEqual(errors,[]);console.log('Correcto: elegir qué hacer hoy con sugerencias, sin acumular.');}finally{await browser?.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});

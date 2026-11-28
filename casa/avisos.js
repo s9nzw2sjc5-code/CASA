@@ -24,7 +24,8 @@
   const pending=(ctx.tasks||[]).filter(t=>t&&!t.done&&typeof t.date==='string'&&mine(t));
   // Como en Hoy: la limpieza que no es básica solo cuenta si se ha elegido para ese día (las elecciones son de hoy)
   const soft=t=>!!(ctx.soft&&ctx.soft(t)),picks=new Set(ctx.picks||[]),fixed=pending.filter(t=>!soft(t));
-  const chosenFor=day=>day===ctx.today?pending.filter(t=>soft(t)&&picks.has(t.id)&&t.lastDone!==day):[];
+  const picksTm=new Set(ctx.picksTomorrow||[]);
+  const chosenFor=day=>day===ctx.today?pending.filter(t=>soft(t)&&picks.has(t.id)&&t.lastDone!==day):day===ctx.addDays(ctx.today,1)?pending.filter(t=>soft(t)&&picksTm.has(t.id)):[];
   const mins=list=>list.reduce((s,t)=>s+(ctx.minutes?ctx.minutes(t):15),0);
   const names=(list,k)=>list.slice(0,k).map(t=>t.title).join(' · ')+(list.length>k?' y '+(list.length-k)+' más':'');
 

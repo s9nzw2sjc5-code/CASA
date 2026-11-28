@@ -296,6 +296,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .tz-page .tz-row{min-height:60px}
 .tz-wide{background:color-mix(in srgb,var(--c-tareas) 10%,var(--surface))!important;color:var(--ink)!important;border:0!important;box-shadow:none!important}
 /* Pasar a mañana: solo el icono, sin botón alrededor */
+.day-btns{flex:none;display:flex;gap:6px}.day-btn{min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:.82rem;font-weight:700;white-space:nowrap}.day-btn.on{background:var(--c-tareas);border-color:var(--c-tareas);color:#fff}.day-btn:disabled{opacity:1;cursor:default}.day-btn:disabled:not(.on){opacity:.4}
 .tomorrow-ic{flex:none;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;background:none;box-shadow:none;font-size:1.25rem;line-height:1;border-radius:50%}.tomorrow-ic:active{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .tz-org button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:left;color:var(--ink)}
 .tz-org button>span:first-child{font-size:1.3rem;width:28px;text-align:center}.tz-org button>span:nth-child(2){flex:1;display:grid}.tz-org small{color:var(--muted);font-size:.8rem}.tz-org button>span:last-child{color:var(--muted);font-size:1.3rem}
@@ -831,32 +832,32 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 
 <!-- Fuera de Claude: configuración y sincronización propias -->
 <script src="config.js"></script>
-<script src="push.js?v=181"></script>
-<script src="sync.js?v=181"></script>
-<script src="receipts.js?v=181"></script>
-<script src="receipt-image.js?v=181"></script>
-<script src="receipt-layout.js?v=181"></script>
-<script src="receipt-ocr.js?v=181"></script>
-<script src="product-photo.js?v=181"></script>
-<script src="product-photo-ui.js?v=181"></script>
-<script src="shopping-recommendations.js?v=181"></script>
-<script src="household-insights.js?v=181"></script>
-<script src="document-files.js?v=181"></script>
-<script src="document-photo.js?v=181"></script>
-<script src="cleaning-pace.js?v=181"></script>
-<script src="cleaning-links.js?v=181"></script>
-<script src="home-model.js?v=181"></script>
-<script src="cocina.js?v=181"></script>
-<script src="cleaning-view.js?v=181"></script>
-<script src="home-ui.js?v=181"></script>
-<script src="household-ui.js?v=181"></script>
-<script src="receipt-extras.js?v=181"></script>
-<script src="house-plan.js?v=181"></script>
-<script src="house-plan-ui.js?v=181"></script>
-<script src="lidl-ui.js?v=181"></script>
-<script src="mama.js?v=181"></script>
-<script src="avisos.js?v=181"></script>
-<script src="tasks-ui.js?v=181"></script>
+<script src="push.js?v=182"></script>
+<script src="sync.js?v=182"></script>
+<script src="receipts.js?v=182"></script>
+<script src="receipt-image.js?v=182"></script>
+<script src="receipt-layout.js?v=182"></script>
+<script src="receipt-ocr.js?v=182"></script>
+<script src="product-photo.js?v=182"></script>
+<script src="product-photo-ui.js?v=182"></script>
+<script src="shopping-recommendations.js?v=182"></script>
+<script src="household-insights.js?v=182"></script>
+<script src="document-files.js?v=182"></script>
+<script src="document-photo.js?v=182"></script>
+<script src="cleaning-pace.js?v=182"></script>
+<script src="cleaning-links.js?v=182"></script>
+<script src="home-model.js?v=182"></script>
+<script src="cocina.js?v=182"></script>
+<script src="cleaning-view.js?v=182"></script>
+<script src="home-ui.js?v=182"></script>
+<script src="household-ui.js?v=182"></script>
+<script src="receipt-extras.js?v=182"></script>
+<script src="house-plan.js?v=182"></script>
+<script src="house-plan-ui.js?v=182"></script>
+<script src="lidl-ui.js?v=182"></script>
+<script src="mama.js?v=182"></script>
+<script src="avisos.js?v=182"></script>
+<script src="tasks-ui.js?v=182"></script>
 <script>
 /* ---------- utilidades ---------- */
 const $=s=>document.querySelector(s);
@@ -911,7 +912,7 @@ function toast(msg,undo,ms){
 }
 
 /* ---------- estado y guardado ---------- */
-const APP_VERSION=181;
+const APP_VERSION=182;
 const LS='casa-app-v1';
 function fresh(){return{v:1,updated:0,
   people:[{id:'yo',name:'Mari'},{id:'juanma',name:'Juanma'}],
@@ -1084,7 +1085,7 @@ function autoStaples(){
 }
 
 /* ---------- filas ---------- */
-function taskRow(t,occ){
+function taskRow(t,occ,{dayBtns=false}={}){
   if(typeof occ!=='string')occ=undefined;
   const p=person(t.who);
   const preview=occ&&occ!==t.date; // repetición futura
@@ -1101,7 +1102,7 @@ function taskRow(t,occ){
   ].join('');
   return`<li class="row task-row ${t.done?'is-done':''} ${preview?'ghost':''} ${urgent?'is-urgent':''}">
     <button class="check round ${t.done?'on':''}" ${preview?'disabled aria-label="Repetición prevista"':`data-act="toggleTask" data-id="${t.id}" aria-label="Completar ${esc(t.title)}"`}></button>
-    <div class="row-main" data-act="editTask" data-id="${t.id}"><div class="row-title">${esc(t.title)}</div><div class="row-meta">${meta}</div></div>${late&&!occ&&!(typeof dayPicks==='function'&&dayPicks().includes(t.id))?`<button class="btn sec" style="padding:7px 10px;font-size:.8rem;flex:none" data-act="toToday" data-id="${t.id}">Pasar a hoy</button>`:''}${!t.done&&!t.urgent&&t.date===today()&&(!occ||occ===t.date)?`<button class="tomorrow-ic" data-act="toTomorrow" data-id="${t.id}" aria-label="Pasar ${esc(t.title)} a mañana" title="Pasar a mañana">⏭️</button>`:''}</li>`;
+    <div class="row-main" data-act="editTask" data-id="${t.id}"><div class="row-title">${esc(t.title)}</div><div class="row-meta">${meta}</div></div>${dayBtns?dayButtons(t):''}${!dayBtns&&late&&!occ&&!(typeof dayPicks==='function'&&dayPicks().includes(t.id))?`<button class="btn sec" style="padding:7px 10px;font-size:.8rem;flex:none" data-act="toToday" data-id="${t.id}">Pasar a hoy</button>`:''}${!dayBtns&&!t.done&&!t.urgent&&t.date===today()&&(!occ||occ===t.date)?`<button class="tomorrow-ic" data-act="toTomorrow" data-id="${t.id}" aria-label="Pasar ${esc(t.title)} a mañana" title="Pasar a mañana">⏭️</button>`:''}</li>`;
 }
 function eventRow(e,occ,label){
   if(typeof occ!=='string')occ=undefined;
@@ -1151,7 +1152,7 @@ function upcomingAppointments(t,days){
 function vHoy(){
   const t=today(),d=new Date(),hr=d.getHours(),nowHM=pad(hr)+':'+pad(d.getMinutes());
   const greet=hr>=6&&hr<13?'Buenos días':hr>=13&&hr<21?'Buenas tardes':'Buenas noches';
-  const keptToday=x=>S.cook?.lightDay===t&&(S.cook.lightKeep||[]).includes(x.id);
+  const picked=typeof dayPicks==='function'?dayPicks():[],keptToday=x=>picked.includes(x.id);
   const visibleToday=x=>!CasaCleaningPace.cleaning(x)||CasaCleaningPace.basic(x)||keptToday(x);
   const late=S.tasks.filter(x=>!x.done&&x.date&&x.date<t&&visibleToday(x)&&!CasaCleaningPace.basic(x)&&!keptToday(x));
   const now=S.tasks.filter(x=>!x.done&&(x.date===t||CasaCleaningPace.basic(x)&&x.date&&x.date<t||keptToday(x)&&x.date&&x.lastDone!==t)&&visibleToday(x)).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));

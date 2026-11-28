@@ -68,13 +68,37 @@ const tzList=rows=>`<ul class="list tz-list">${rows.join('')}</ul>`;
 const organizeButton=()=>`<button class="tz-organize" data-act="taskOrganize"><span>Organizar limpieza</span><span aria-hidden="true">›</span></button>`;
 const personNote=()=>ui.personFilter==='all'?'':`<p class="hint tz-person">Viendo solo lo de ${esc((person(ui.personFilter)||{name:'Conjunto'}).name)} · <button class="link" data-act="pFilter" data-v="all">Ver de todos</button></p>`;
 
-// Lo elegido para hoy (se guarda en la casa, solo para este día)
-const dayPicks=()=>S.cook?.lightDay===today()?(S.cook.lightKeep||[]).filter(Boolean):[];
+// Lo elegido para hoy y para mañana (se guarda en la casa). «Mañana» se guarda aparte y al día siguiente cuenta como elegido.
+const picksFor=day=>{const c=S.cook||{},out=[];if(c.lightDay===day)out.push(...(c.lightKeep||[]));if(c.nextPicks&&c.nextPicks.day===day)out.push(...(c.nextPicks.ids||[]));return [...new Set(out.filter(Boolean))]};
+const dayPicks=()=>picksFor(today());
 const softClean=x=>CasaCleaningPace.cleaning(x)&&!CasaCleaningPace.basic(x);
+// Lo elegido ayer «para mañana» pasa a ser lo elegido hoy, para poder guardar lo de mañana sin perderlo
+function picksSettle(){const t=today(),c=S.cook||{};if(c.nextPicks&&c.nextPicks.day<=t){const keep=c.nextPicks.day===t?dayPicks():(c.lightDay===t?c.lightKeep||[]:[]);S.cook={...c,lightDay:t,lightKeep:keep,nextPicks:null}}}
 function pickToday(id,on){
- const x=find(S.tasks,id);if(!x)return;const cur=dayPicks().filter(k=>k!==id);
- S.cook={...S.cook,lightDay:today(),lightKeep:on?[...cur,id]:cur};save();
+ const x=find(S.tasks,id);if(!x)return;picksSettle();const tm=addDays(today(),1),c=S.cook||{},cur=dayPicks().filter(k=>k!==id);
+ S.cook={...c,lightDay:today(),lightKeep:on?[...cur,id]:cur,nextPicks:c.nextPicks&&c.nextPicks.day===tm?{day:tm,ids:(c.nextPicks.ids||[]).filter(k=>k!==id)}:c.nextPicks||null};save();
  toast(on?`«${x.title}» para hoy`:`«${x.title}» quitada de hoy`);
+}
+function pickTomorrow(id,on){
+ const x=find(S.tasks,id);if(!x)return;picksSettle();const tm=addDays(today(),1),c=S.cook||{},next=(c.nextPicks&&c.nextPicks.day===tm?c.nextPicks.ids||[]:[]).filter(k=>k!==id);
+ S.cook={...c,lightDay:today(),lightKeep:dayPicks().filter(k=>k!==id),nextPicks:{day:tm,ids:on?[...next,id]:next}};save();
+ toast(on?`«${x.title}» para mañana`:`«${x.title}» quitada de mañana`);
+}
+// Botones «Hoy» y «Mañana», uno al lado del otro. La limpieza se elige (sin cambiar su fecha); lo demás cambia de fecha.
+function dayButtons(t){
+ if(!t||t.done||taskDoneDay(t)===today())return '';
+ const td=today(),tm=addDays(td,1),soft=softClean(t);
+ const onToday=soft?dayPicks().includes(t.id):t.date===td,onTomorrow=soft?picksFor(tm).includes(t.id):t.date===tm;
+ const lockTomorrow=!soft&&CasaHousePlan.blocksPostpone(t,tm,td);
+ const b=(k,l,on,dis)=>`<button class="day-btn ${on?'on':''}" data-act="dayBtn" data-day="${k}" data-id="${esc(t.id)}" aria-pressed="${on}" ${dis?'disabled':''} aria-label="${esc(l+': '+t.title)}">${on?'✓ ':''}${l}</button>`;
+ return `<span class="day-btns">${b('hoy','Hoy',onToday,!soft&&onToday)}${b('manana','Mañana',onTomorrow,(!soft&&onTomorrow)||lockTomorrow)}</span>`;
+}
+function dayBtn(id,day){
+ const t=find(S.tasks,id);if(!t)return;const td=today(),tm=addDays(td,1);
+ if(softClean(t)){if(day==='hoy')pickToday(id,!dayPicks().includes(id));else pickTomorrow(id,!picksFor(tm).includes(id));return}
+ if(day==='hoy'){t.date=td;save();toastUndo('Pasada a hoy');return}
+ if(CasaHousePlan.blocksPostpone(t,tm,td)){toast('Es urgente ❗: no se puede posponer');return}
+ t.date=tm;save();toastUndo('Pasada a mañana');
 }
 // Por qué se sugiere: cuánto lleva sin hacerse y cuándo tocaba
 function sugWhy(s){
@@ -182,6 +206,7 @@ const TASKS_ACT={
  taskPriority:()=>taskPrioritySheet(),
  tzDoneToggle:()=>{ui.tzDoneOpen=!ui.tzDoneOpen},
  pickToday:d=>pickToday(d.id,true),
+ dayBtn:d=>dayBtn(d.id,d.day),
  unpickToday:d=>pickToday(d.id,false),
  tzSugAll:()=>{ui.tzSugAll=!ui.tzSugAll;render()},
  // Lo de hoy y atrasado de esta zona pasa a mañana (las urgentes ❗ no se posponen); se puede deshacer
@@ -282,7 +307,7 @@ function tzZoneSelectHtml(t){
 // Minutos por día: entre semana poco, el fin de semana más (como el plan de limpieza)
 const PRIO_CAP=()=>25;
 const prioMinutes=x=>CasaHousePlan.minutesFor(x)||(x&&x.mamaKey&&(CasaMama.ROUTINES.find(r=>r.key===x.mamaKey)||{}).min)||15;
-function priorityPlan(){return CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:[...taskMine().filter(CasaCleaningPace.basic).map(t=>t.id),...dayPicks()]})}
+function priorityPlan(){return CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:[...taskMine().filter(CasaCleaningPace.basic).map(t=>t.id),...dayPicks(),...picksFor(addDays(today(),1))]})}
 function taskPrioritySheet(){
  let result;try{result=priorityPlan()}catch(e){toast(e.message);return}const {plan,load}=result,t=today();
  if(!plan.length){toast('No hay tareas acumuladas que reorganizar');return}
@@ -314,7 +339,7 @@ const avisosCtx=()=>({today:today(),addDays,me:ui.me||'',houseKey:(S.cook&&S.coo
  devices:(S.cook&&S.cook.avisosDevices)||{},
  storeDevice:(sub,mute)=>{if(!ui.me)return;S.cook=S.cook||{};S.cook.avisosDevices={...(S.cook.avisosDevices||{}),[ui.me]:{sub,mute:mute||[],at:Date.now()}};save()},timers:(S.cook&&S.cook.timers)||[],tasks:S.tasks||[],events:(S.events||[]).filter(e=>e&&!e.done),
  pets:(S.pet||[]).map(x=>({id:x.id,name:x.name,due:petDue(x),time:x.time||''})),
- soft:softClean,picks:dayPicks(),suggest:day=>CasaCleaningPace.suggest(taskMine().filter(t=>!t.done),day,nextOcc,{picked:day===today()?dayPicks():[],ahead:0}).filter(s=>s.late>=0),
+ soft:softClean,picks:dayPicks(),picksTomorrow:picksFor(addDays(today(),1)),suggest:day=>CasaCleaningPace.suggest(taskMine().filter(t=>!t.done),day,nextOcc,{picked:day===today()?dayPicks():[],ahead:0}).filter(s=>s.late>=0),
  nudges:day=>CasaMama.nudges({...mamaInput(day,9),tasks:(S.tasks||[]).filter(t=>t&&!t.done&&(!CasaCleaningPace.cleaning(t)||CasaCleaningPace.basic(t)))}),minutes:prioMinutes});
 function mamaCard(){
  let list=[];

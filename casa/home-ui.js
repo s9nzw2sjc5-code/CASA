@@ -94,10 +94,12 @@ const routineDate=r=>r.linkedTasks?CasaCleaningLinks.effectiveDate(S,r):r.date||
 function routineWho(r){if(!r.linkedTasks)return r.who;const owners=new Set(CasaCleaningLinks.progress(S,r).checks.filter(c=>!c.missing).map(c=>c.task.who||'yo'));return owners.size===1?[...owners][0]:'ambos'}
 function routineCard(r){const p=CasaHome.progress(S,r),date=routineDate(r),who=routineWho(r);return `<button type="button" class="home-routine-card" data-act="cleaningRoutine" data-id="${esc(r.id)}"><span aria-hidden="true">🧹</span><span><strong>${esc(r.title)}</strong><small>${date?esc(relDate(date)):'Sin fecha'} · ${p.done}/${p.total} tareas${who&&person(who)?' · '+esc(person(who).name):''}${r.linkedTasks?'<br>Vinculada a tus tareas':''}</small></span><b aria-hidden="true">›</b></button>`}
 function cleaningSection(dueOnly=false){const routines=(S.routines||[]).filter(r=>!r.archived&&(!dueOnly||routineDate(r)&&routineDate(r)<=today())).sort((a,b)=>(routineDate(a)||'9').localeCompare(routineDate(b)||'9'));if(dueOnly&&!routines.length)return '';return `<section class="home-routines"><div class="head-row"><h2>🧹 Rutinas de limpieza</h2><button class="link" data-act="${dueOnly?'taskMode':'linkRoutine'}" ${dueOnly?'data-v="routines"':''}>${dueOnly?'Ver rutinas':'+ Crear'}</button></div>${routines.map(routineCard).join('')||'<p class="hint">Organiza tus tareas programadas en una rutina.</p>'}</section>`}
+// Los grupos abiertos (Semanales, Baño…) siguen abiertos al marcar o elegir algo
+document.addEventListener('toggle',e=>{const d=e.target;if(!d||!d.matches||!d.matches('details[data-cleaning-group]'))return;const k=d.dataset.cleaningGroup,set=new Set(ui.cleaningOpen||[]);d.open?set.add(k):set.delete(k);ui.cleaningOpen=[...set]},true);
 function vCleaning(){
  const model=CasaCleaningView.build(S,CasaHousePlan,today()),view=['today','frequency','zone','all'].includes(ui.cleaningView)?ui.cleaningView:'today';
  const sort=rows=>rows.slice().sort((a,b)=>Number(a.task.done)-Number(b.task.done)||Number(!!b.task.urgent)-Number(!!a.task.urgent)||String(a.task.date||'9999').localeCompare(String(b.task.date||'9999')));
- const list=rows=>`<div class="cleaning-task-list">${ul(sort(rows).map(e=>taskRow(e.task)))}</div>`;
+ const list=rows=>`<div class="cleaning-task-list">${ul(sort(rows).map(e=>taskRow(e.task,undefined,{dayBtns:true})))}</div>`;
  const groups=view==='zone'?model.byZone:model.byFrequency;
  const ranks=['Diarias','Semanales','Quincenales','Mensuales','Cada 2 días','Cada 3 días','Por estación · Primavera','Por estación · Verano','Por estación · Otoño','Por estación · Invierno','Anuales','Puntuales','Sin clasificar'];
  let content='';
@@ -107,7 +109,7 @@ function vCleaning(){
  }else if(view==='all')content=list(model.entries);
  else content=[...groups.entries()].sort(([a],[b])=>view==='frequency'?((ranks.indexOf(a)<0?10:ranks.indexOf(a))-(ranks.indexOf(b)<0?10:ranks.indexOf(b))||a.localeCompare(b,'es')):a==='Sin clasificar'?1:b==='Sin clasificar'?-1:a.localeCompare(b,'es')).map(([name,rows])=>{
   const pending=rows.filter(e=>e.due).length,done=rows.filter(e=>e.task.done).length;
-  return `<details class="cleaning-group" data-cleaning-group="${esc(name)}"><summary><span><strong>${esc(name)}</strong><small>${rows.length} tareas · ${pending} pendientes para hoy${done?' · '+done+' finalizadas':''}</small></span><span aria-hidden="true">⌄</span></summary>${rows.length?list(rows):'<p class="hint">Zona configurada sin tareas asignadas. Puedes revisar el plan en Organizar limpieza.</p>'}</details>`;
+  return `<details class="cleaning-group" data-cleaning-group="${esc(name)}"${(ui.cleaningOpen||[]).includes(name)?' open':''}><summary><span><strong>${esc(name)}</strong><small>${rows.length} tareas · ${pending} pendientes para hoy${done?' · '+done+' finalizadas':''}</small></span><span aria-hidden="true">⌄</span></summary>${rows.length?list(rows):'<p class="hint">Zona configurada sin tareas asignadas. Puedes revisar el plan en Organizar limpieza.</p>'}</details>`;
  }).join('');
  const archived=ui.cleaningArchived===true,routines=(S.routines||[]).filter(r=>!!r.archived===archived),suggestions=CasaCleaningLinks.groups(S);
  const completed=model.doneToday.length,total=completed+model.due.filter(e=>!e.doneToday).length;
