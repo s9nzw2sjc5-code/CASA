@@ -27,7 +27,7 @@
   const picksTm=new Set(ctx.picksTomorrow||[]);
   const chosenFor=day=>day===ctx.today?pending.filter(t=>soft(t)&&picks.has(t.id)&&t.lastDone!==day):day===ctx.addDays(ctx.today,1)?pending.filter(t=>soft(t)&&picksTm.has(t.id)):[];
   const mins=list=>list.reduce((s,t)=>s+(ctx.minutes?ctx.minutes(t):15),0);
-  const names=(list,k)=>list.slice(0,k).map(t=>t.title).join(' · ')+(list.length>k?' y '+(list.length-k)+' más':'');
+  const names=(list,k)=>{const u=[...new Set(list.map(t=>t.title))];return u.slice(0,k).join(' · ')+(u.length>k?' y '+(u.length-k)+' más':'')};
 
   for(const day of days){
    const chosen=chosenFor(day),dayTasks=fixed.filter(t=>t.date===day).concat(chosen),late=fixed.filter(t=>t.date<day),urgent=fixed.filter(t=>t.urgent&&t.date<=day);

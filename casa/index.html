@@ -834,32 +834,32 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 
 <!-- Fuera de Claude: configuración y sincronización propias -->
 <script src="config.js"></script>
-<script src="push.js?v=183"></script>
-<script src="sync.js?v=183"></script>
-<script src="receipts.js?v=183"></script>
-<script src="receipt-image.js?v=183"></script>
-<script src="receipt-layout.js?v=183"></script>
-<script src="receipt-ocr.js?v=183"></script>
-<script src="product-photo.js?v=183"></script>
-<script src="product-photo-ui.js?v=183"></script>
-<script src="shopping-recommendations.js?v=183"></script>
-<script src="household-insights.js?v=183"></script>
-<script src="document-files.js?v=183"></script>
-<script src="document-photo.js?v=183"></script>
-<script src="cleaning-pace.js?v=183"></script>
-<script src="cleaning-links.js?v=183"></script>
-<script src="home-model.js?v=183"></script>
-<script src="cocina.js?v=183"></script>
-<script src="cleaning-view.js?v=183"></script>
-<script src="home-ui.js?v=183"></script>
-<script src="household-ui.js?v=183"></script>
-<script src="receipt-extras.js?v=183"></script>
-<script src="house-plan.js?v=183"></script>
-<script src="house-plan-ui.js?v=183"></script>
-<script src="lidl-ui.js?v=183"></script>
-<script src="mama.js?v=183"></script>
-<script src="avisos.js?v=183"></script>
-<script src="tasks-ui.js?v=183"></script>
+<script src="push.js?v=184"></script>
+<script src="sync.js?v=184"></script>
+<script src="receipts.js?v=184"></script>
+<script src="receipt-image.js?v=184"></script>
+<script src="receipt-layout.js?v=184"></script>
+<script src="receipt-ocr.js?v=184"></script>
+<script src="product-photo.js?v=184"></script>
+<script src="product-photo-ui.js?v=184"></script>
+<script src="shopping-recommendations.js?v=184"></script>
+<script src="household-insights.js?v=184"></script>
+<script src="document-files.js?v=184"></script>
+<script src="document-photo.js?v=184"></script>
+<script src="cleaning-pace.js?v=184"></script>
+<script src="cleaning-links.js?v=184"></script>
+<script src="home-model.js?v=184"></script>
+<script src="cocina.js?v=184"></script>
+<script src="cleaning-view.js?v=184"></script>
+<script src="home-ui.js?v=184"></script>
+<script src="household-ui.js?v=184"></script>
+<script src="receipt-extras.js?v=184"></script>
+<script src="house-plan.js?v=184"></script>
+<script src="house-plan-ui.js?v=184"></script>
+<script src="lidl-ui.js?v=184"></script>
+<script src="mama.js?v=184"></script>
+<script src="avisos.js?v=184"></script>
+<script src="tasks-ui.js?v=184"></script>
 <script>
 /* ---------- utilidades ---------- */
 const $=s=>document.querySelector(s);
@@ -914,7 +914,7 @@ function toast(msg,undo,ms){
 }
 
 /* ---------- estado y guardado ---------- */
-const APP_VERSION=183;
+const APP_VERSION=184;
 const LS='casa-app-v1';
 function fresh(){return{v:1,updated:0,
   people:[{id:'yo',name:'Mari'},{id:'juanma',name:'Juanma'}],
@@ -1091,11 +1091,12 @@ function taskRow(t,occ,{dayBtns=false}={}){
   if(typeof occ!=='string')occ=undefined;
   const p=person(t.who);
   const preview=occ&&occ!==t.date; // repetición futura
-  const late=t.date&&t.date<today()&&!t.done;
+  const chosen=!dayBtns&&!occ&&!t.done&&typeof dayPicks==='function'&&softClean(t)&&dayPicks().includes(t.id)&&t.lastDone!==today();
+  const late=t.date&&t.date<today()&&!t.done&&!chosen;
   const urgent=t.urgent&&!t.done&&!preview;
   const meta=[
     urgent?'<span class="urgent-tag">❗ Urgente</span>':'',
-    t.date&&!occ?`<span class="${late?'late':''}">${late?'Atrasada · ':''}${relDate(t.date)}${t.time?' a las '+t.time:''}</span>`:(t.time&&t.date?`<span>${t.time}</span>`:''),
+    chosen?'<span class="tz-picked">Elegida para hoy</span>':t.date&&!occ?`<span class="${late?'late':''}">${late?'Atrasada · ':''}${relDate(t.date)}${t.time?' a las '+t.time:''}</span>`:(t.time&&t.date?`<span>${t.time}</span>`:''),
     t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:'',
     typeof remindLabel==='function'&&remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
     CasaHousePlan.minutesFor(t)?`<span title="Tiempo aproximado">⏱ ${CasaHousePlan.minutesFor(t)} min</span>`:'',
@@ -1104,7 +1105,7 @@ function taskRow(t,occ,{dayBtns=false}={}){
   ].join('');
   return`<li class="row task-row ${t.done?'is-done':''} ${preview?'ghost':''} ${urgent?'is-urgent':''}">
     <button class="check round ${t.done?'on':''}" ${preview?'disabled aria-label="Repetición prevista"':`data-act="toggleTask" data-id="${t.id}" aria-label="Completar ${esc(t.title)}"`}></button>
-    <div class="row-main" data-act="editTask" data-id="${t.id}"><div class="row-title">${esc(t.title)}</div><div class="row-meta">${meta}</div></div>${dayBtns?dayButtons(t):''}${!dayBtns&&late&&!occ&&!(typeof dayPicks==='function'&&dayPicks().includes(t.id))?`<button class="btn sec" style="padding:7px 10px;font-size:.8rem;flex:none" data-act="toToday" data-id="${t.id}">Pasar a hoy</button>`:''}${!dayBtns&&!t.done&&!t.urgent&&t.date===today()&&(!occ||occ===t.date)?`<button class="tomorrow-ic" data-act="toTomorrow" data-id="${t.id}" aria-label="Pasar ${esc(t.title)} a mañana" title="Pasar a mañana">⏭️</button>`:''}</li>`;
+    <div class="row-main" data-act="editTask" data-id="${t.id}"><div class="row-title">${esc(t.title)}</div><div class="row-meta">${meta}</div></div>${dayBtns?dayButtons(t):''}${!dayBtns&&late&&!occ&&!(typeof dayPicks==='function'&&dayPicks().includes(t.id))?`<button class="btn sec" style="padding:7px 10px;font-size:.8rem;flex:none" data-act="toToday" data-id="${t.id}">Pasar a hoy</button>`:''}${chosen?`<button class="tz-unpick" data-act="unpickToday" data-id="${t.id}" aria-label="Quitar de hoy: ${esc(t.title)}">Quitar</button>`:''}${!chosen&&!dayBtns&&!t.done&&!t.urgent&&t.date===today()&&(!occ||occ===t.date)?`<button class="tomorrow-ic" data-act="toTomorrow" data-id="${t.id}" aria-label="Pasar ${esc(t.title)} a mañana" title="Pasar a mañana">⏭️</button>`:''}</li>`;
 }
 function eventRow(e,occ,label){
   if(typeof occ!=='string')occ=undefined;
@@ -1200,7 +1201,7 @@ function vHoy(){
   if(nextEv)h+=`<button class="next-ev" data-act="editEvent" data-id="${nextEv.id}"><span class="ne-k">${nextEv.time?'Próximo evento · '+nextEv.time+(nextEv.end?'–'+nextEv.end:''):'Hoy · todo el día'}</span><b>${esc(nextEv.title)}</b>${nextEv.place?`<span>📍 ${esc(nextEv.place)}</span>`:''}</button>`;
   const otherEv=evs.filter(e=>e!==nextEv&&!todayAppts.includes(e));
   if(otherEv.length)h+=sec('📅',nextEv?'Más eventos hoy':'Eventos de hoy','var(--c-evento)',ul(otherEv.map(e=>eventRow(e,t))));
-  const lateRows=late.filter(x=>!x.urgent),nowRows=[...now.filter(x=>!x.urgent&&!todayImpTasks.includes(x)),...doneToday];
+  const lateRows=late.filter(x=>!x.urgent),nowRows=[...(typeof collapseDups==='function'?collapseDups:(l=>l))(now.filter(x=>!x.urgent&&!todayImpTasks.includes(x))),...doneToday];
   // Lo atrasado no se lista en Hoy: solo un aviso que lleva a Tareas, donde sí aparece
   if(lateRows.length)h+=`<button class="late-note" data-act="tab" data-v="tareas"><span aria-hidden="true">⚠️</span><span><b>Tareas atrasadas · ${lateRows.length}</b><small>Están en Tareas</small></span><span aria-hidden="true">›</span></button>`;
   h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?ul(nowRows.map(x=>x.lastDone===t?tzRow(x,{done:true}):taskRow(x))):`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`);
@@ -2027,8 +2028,11 @@ const ACT={
   tab:d=>{if(d.v==='tareas'&&ui.view!=='tareas'){ui.taskView='hoy';ui.taskZone=null;ui.taskMode='tasks'}ui.view=d.v;reorgSel=null;if(d.v==='compras'){autoStaples();autoPantry();if(ui.ckTab==='novedades')ui.novCat=null}render();$('#app').scrollTop=0},
   quickTask, quickItem, quickNoDate,
   toggleTask:d=>{
-    const task=find(S.tasks,d.id);if(!task)return;const repeating=!task.done&&task.repeat&&task.repeat!=='none';
-    markTaskDone(task);save();if(repeating)toastUndo('Hecha. Próxima: '+relDate(task.date),6000);
+    const task=find(S.tasks,d.id);if(!task)return;const repeating=!task.done&&task.repeat&&task.repeat!=='none',wasDone=task.done;
+    markTaskDone(task);
+    // Si era una tarea repetida (mismo nombre) enseñada una sola vez, se marcan también sus copias
+    if(!wasDone&&typeof taskDups!=='undefined')for(const id of taskDups.get(task.id)||[]){const x=find(S.tasks,id);if(x&&!x.done&&x.lastDone!==today())markTaskDone(x)}
+    save();if(repeating)toastUndo('Hecha. Próxima: '+relDate(task.date),6000);
   },
   // Desmarcar una tarea que se repite y se marcó hecha hoy: vuelve a su fecha de antes
   undoDone:d=>{const t=find(S.tasks,d.id);if(!t||!t.undoPrev)return;undoTaskDone(t);save();toast('Desmarcada: vuelve a '+relDate(t.date).toLowerCase())},

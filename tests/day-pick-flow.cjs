@@ -50,17 +50,36 @@ assert.deepEqual(await p.evaluate(()=>{const c=avisosCtx();return [c.picks,c.sof
 await p.evaluate(()=>{ui.view='hoy';render()});
 await p.goto(p.url().split('?')[0]+'?open=elegir');await p.waitForFunction(()=>typeof vCleaning==='function'&&ui.view==='tareas');
 assert.equal(await p.evaluate(()=>[ui.view,ui.taskView,location.search].join(',')),'tareas,hoy,');
-// Repetidas y solapadas: una sola sugerencia y se eligen juntas
+// Repetidas y parecidas (como en casa): sin encadenar grupos; «Hoy» elige solo la que ves y sus copias exactas
 await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false,repeat:'weekly'};S.cook={...S.cook,lightDay:'',lightKeep:[],nextPicks:null};
- S.tasks=[{...b,id:'f1',title:'Fregar piso arriba',date:a(-2)},{...b,id:'f2',title:'Fregar piso arriba',date:a(-1)},{...b,id:'lt',title:'Lavar toallas',date:a(-3),lastDone:a(-10)},{...b,id:'pl',title:'Sábanas y toallas: Poner la lavadora',date:a(-3)},{...b,id:'ct',title:'Cuartos de baño: Cambiar toallas mano',date:a(-3)},{...b,id:'dr',title:'Doblar y guardar la ropa limpia',date:a(-3)}];
- ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.tzSugAll=false;render()});
-assert.deepEqual((await sugIds()).sort(),['dr','f1,f2','ct,lt,pl'].sort());
+ S.tasks=[{...b,id:'f1',title:'Fregar piso arriba',date:a(-2)},{...b,id:'f2',title:'Fregar piso arriba',date:a(-1)},
+  {...b,id:'lt',title:'Lavar toallas',date:a(-4),lastDone:a(-11)},{...b,id:'pl',title:'Sábanas y toallas: Poner la lavadora',date:a(-4)},
+  {...b,id:'ct1',title:'Sábanas y toallas: Cambiar las toallas',date:a(-4)},{...b,id:'ct2',title:'Sábanas y toallas: Cambiar las toallas',date:a(-4)},
+  {...b,id:'cm',title:'Cuartos de baño: Cambiar toallas mano',date:a(-4)},{...b,id:'sb',title:'Sábanas: Cambiar las sábanas',date:t},
+  {...b,id:'lv',title:'Lavadoras',date:a(1)},{...b,id:'dr',title:'Doblar y guardar la ropa limpia',date:a(-3)}];
+ ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.tzSugAll=true;render()});
+const groups=await p.$$eval('.tz-sug-row',r=>r.map(x=>x.querySelector('[data-day=hoy]').dataset.ids));
+assert.equal(groups.length,5,'toallas · lavadora · sábanas · fregar · ropa: '+groups.join(' | '));
+assert(groups.includes('f1,f2'),'la repetida se elige junta');
+assert(groups.some(g=>g==='pl'||g==='lv'),'lavadora aparte de toallas');
 if(process.env.SHOT4){await p.locator('.tz-sug-row').first().scrollIntoViewIfNeeded();await p.screenshot({path:process.env.SHOT4})}
-await p.locator('.tz-sug-row [data-day=manana][data-ids="ct,lt,pl"]').click();
-assert.deepEqual(await p.evaluate(()=>picksFor(addDays(today(),1)).sort()),['ct','lt','pl']);
-assert.equal(await p.locator('.tz-sug-row [data-day=manana][data-ids="ct,lt,pl"]').getAttribute('aria-pressed'),'true');
+const toallas=groups.find(g=>/ct1|lt|cm/.test(g));
+await p.locator(`.tz-sug-row [data-day=hoy][data-ids="${toallas}"]`).click();
+assert.deepEqual(await p.evaluate(()=>dayPicks()),toallas.split(','),'solo la que ves (y sus copias)');
+assert(!(await p.$$eval('.tz-sug-row .tz-title',r=>r.map(x=>x.textContent).join('|'))).match(/toallas mano|Lavar toallas|Cambiar las toallas/),'las parecidas se ocultan mientras está elegida');
 await p.locator('.tz-sug-row [data-day=hoy][data-ids="f1,f2"]').click();
-assert.deepEqual(await p.evaluate(()=>dayPicks().sort()),['f1','f2']);
+// En Hoy: la repetida sale una vez, como «Elegida para hoy», con «Quitar»; nada atrasado ni de mañana
+await p.evaluate(()=>{ui.view='hoy';render()});
+const hoyTxt=await p.locator('#app').innerText();
+assert.equal((hoyTxt.match(/Fregar piso arriba/g)||[]).length,1,'una sola vez');
+assert(!/Lavadoras|Poner la lavadora|Doblar/.test(hoyTxt),'solo lo elegido');
+assert(!/Atrasada/.test(await p.locator('.task-row',{hasText:'Fregar piso arriba'}).innerText()));
+assert.match(await p.locator('.task-row',{hasText:'Fregar piso arriba'}).innerText(),/Elegida para hoy/);
+await p.locator('.task-row',{hasText:'Fregar piso arriba'}).locator('[data-act=toggleTask]').click();
+assert.deepEqual(await p.evaluate(()=>S.tasks.filter(t=>/^f/.test(t.id)).map(t=>t.lastDone===today())),[true,true],'al marcarla se marcan las dos');
+await p.locator('.task-row',{hasText:/Toallas|toallas/}).first().locator('[data-act=unpickToday]').click();
+assert.equal((await p.evaluate(()=>dayPicks())).filter(id=>/^(lt|ct|cm)/.test(id)).length,0,'Quitar desde Hoy');
+await p.evaluate(()=>{ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.tzSugAll=false;render()});
 // La otra pantalla (Tareas → 🧹 Limpieza → Mostrar «Para hoy») enseña lo mismo y no lista lo atrasado
 await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false};S.cook={...S.cook,lightDay:'',lightKeep:[]};
  S.tasks=[{...b,id:'foto',title:'Echar foto papeles altea',urgent:true,date:a(-3),time:'17:45'},{...b,id:'toallas',title:'Lavar toallas',repeat:'weekly',date:a(-3)},{...b,id:'inv',title:'Cuarto de invitados: ventilar y quitar el polvo',repeat:'custom',every:2,unit:'w',date:a(-3)}];

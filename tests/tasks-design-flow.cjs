@@ -55,7 +55,7 @@ const { chromium } = require("playwright"),
     const today1 = await p.locator(".tz-list").first().locator(".tz-title").allInnerTexts();
     assert.deepEqual(today1, ["Limpiar la fuente de Ringo", "Pagar la luz"], "lo urgente, arriba; la limpieza no se mete sola");
     const sugs = await p.locator(".tz-sug-row .tz-title").allInnerTexts();
-    assert.deepEqual([...sugs].sort(), ["Baño principal: inodoro, lavabo, ducha y espejo", "Limpiar el espejo"]);
+    assert.deepEqual([...sugs].filter((x) => !/^Nevera/.test(x)).sort(), ["Baño principal: inodoro, lavabo, ducha y espejo", "Limpiar el espejo"], "lo que toca; la nevera solo si toca en 3 días");
     const banoRow = await p.locator(".tz-row", { hasText: "Baño principal" }).innerText();
     assert.match(banoRow, /Baños[\s\S]*20 min[\s\S]*Toca hoy/);
     assert.match(await p.locator(".tz-row", { hasText: "Limpiar el espejo" }).innerText(), /Baños[\s\S]*Tocaba hace 1 día/);

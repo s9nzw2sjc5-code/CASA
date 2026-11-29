@@ -50,19 +50,18 @@
  // se juntan en una sola sugerencia: la que más falta hace manda y las demás van con ella.
  const OVERLAP=[['toalla'],['sabana','sabanas'],['lavadora','lavadoras','colada'],['secadora'],['nevera','frigorifico'],['horno'],['microondas'],['cortina','cortinas'],['colchon','colchones'],['alfombra','alfombras'],['edredon','nordico','funda','fundas'],['mampara'],['campana'],['lavavajillas']];
  const words=t=>norm(t.title).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
- function overlapKeys(t){
-  const w=words(t),keys=new Set();
-  for(const g of OVERLAP)if(w.some(x=>g.some(k=>x===k||x===k+'s'||x.startsWith(k))))keys.add('k:'+g[0]);
-  const main=norm(String(t.title||'').split(':').pop()).replace(/[^a-z0-9]/g,'');if(main)keys.add('t:'+main);
-  if(t.planKey)keys.add('p:'+String(t.planKey).replace(/:\d+$/,''));
-  return [...keys];
+ // Nombre exacto (sin mayúsculas, tildes ni signos): dos tareas con el mismo son la misma tarea repetida
+ const dupKey=t=>norm(t&&t.title).replace(/[^a-z0-9]/g,'');
+ // Un solo grupo por tarea, sin encadenar: lo que dice la parte principal del nombre («Poner la lavadora» → lavadora);
+ // si no dice nada conocido, el principio («Sábanas: …»); si tampoco, su tarea del plan o su nombre.
+ function overlapKey(t){
+  const parts=String(t.title||'').split(':'),main=parts.pop(),hit=txt=>{const w=norm(txt).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);const g=OVERLAP.find(g=>w.some(x=>g.some(k=>x===k||x.startsWith(k))));return g?'k:'+g[0]:''};
+  return hit(main)||hit(parts.join(' '))||(t.planKey?'p:'+String(t.planKey).replace(/:\d+$/,''):'')||'t:'+norm(main).replace(/[^a-z0-9]/g,'');
  }
  function group(list){
-  const parent=list.map((_,i)=>i),find=i=>parent[i]===i?i:(parent[i]=find(parent[i])),by=new Map();
-  list.forEach((s,i)=>{for(const k of overlapKeys(s.task)){if(by.has(k))parent[find(i)]=find(by.get(k));else by.set(k,i)}});
-  const out=new Map();list.forEach((s,i)=>{const r=find(i);if(!out.has(r))out.set(r,[]);out.get(r).push(s)});
+  const out=new Map();for(const s of list){const k=overlapKey(s.task);if(!out.has(k))out.set(k,[]);out.get(k).push(s)}
   // El orden de la lista se conserva: cada grupo va donde va su tarea más urgente
-  return [...out.values()].map(items=>({lead:items[0],others:items.slice(1),items})).sort((a,b)=>list.indexOf(a.lead)-list.indexOf(b.lead));
+  return [...out.values()].map(items=>({lead:items[0],others:items.slice(1),items,same:items.filter(s=>dupKey(s.task)===dupKey(items[0].task)).map(s=>s.task.id)})).sort((a,b)=>list.indexOf(a.lead)-list.indexOf(b.lead));
  }
- const api={group,overlapKeys,suggest,cleaning,basic,protectedTask,earliest,repairs,plan,nextOn,capFor};root.CasaCleaningPace=api;if(typeof module!=='undefined')module.exports=api;
+ const api={group,overlapKey,dupKey,suggest,cleaning,basic,protectedTask,earliest,repairs,plan,nextOn,capFor};root.CasaCleaningPace=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
