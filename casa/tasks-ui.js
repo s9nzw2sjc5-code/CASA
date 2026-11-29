@@ -254,9 +254,11 @@ function tzRoutinesFor(q){
 }
 const tzRoutineOf=t=>(S.routines||[]).find(r=>r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(t.id));
 // Marcar hecha hoy una tarea que estaba para otro día: queda en «Hechas hoy»; si se repite, la siguiente vez cuenta desde aquí
-function taskDoneToday(id){
+function taskDoneToday(id,copies=[]){
  const x=find(S.tasks,id);if(!x||x.done)return false;
  markTaskDone(x);
+ // Sus copias exactas (mismo nombre) se marcan a la vez
+ for(const cid of copies){const c=find(S.tasks,cid);if(c&&c!==x&&!c.done&&c.lastDone!==today())markTaskDone(c)}
  save();toastUndo(`«${x.title}» hecha hoy${x.done?'':' · próxima: '+relDate(x.date).toLowerCase()}`,6000);return true;
 }
 // Añadir la tarea nueva a la rutina de la parecida (con su misma repetición, desde hoy)
@@ -277,10 +279,31 @@ function taskAddToRoutine(title,similarId,rIn,modelIn){
  catch(e){if(created)S.tasks=S.tasks.filter(x=>x.id!==nt.id);else Object.keys(nt).forEach(k=>{if(!(k in backup))delete nt[k]}),Object.assign(nt,backup);toast(String(e.message||e));return false}
  save();toastUndo(`Añadida a la rutina «${r.title}»`,6000);return true;
 }
+// Tareas que ya existen y se parecen a lo escrito: las copias exactas van juntas y las parecidas, por grupos
+// (primero el grupo de la que más se parece)
+function taskSimilarGrouped(q){
+ const seen=new Map(),rows=[];
+ for(const t of taskSimilar(q,12)){const k=CasaCleaningPace.dupKey(t);if(seen.has(k)){seen.get(k).ids.push(t.id);continue}const r={t,ids:[t.id],g:CasaCleaningPace.overlapKey(t)};seen.set(k,r);rows.push(r)}
+ const order=[];for(const r of rows)if(!order.includes(r.g))order.push(r.g);
+ return order.flatMap(g=>rows.filter(r=>r.g===g)).slice(0,6);
+}
+// «Hoy» o «Mañana» desde lo escrito: la limpieza se elige (sin cambiar su fecha); lo demás cambia de fecha
+function taskSugDay(ids,day){
+ const lead=find(S.tasks,ids[0]);if(!lead)return false;const td=today(),tm=addDays(td,1);
+ if(softClean(lead)){setPicks(ids,day,true);return true}
+ const to=day==='hoy'?td:tm,list=ids.map(id=>find(S.tasks,id)).filter(Boolean);
+ if(day==='manana'&&list.some(x=>CasaHousePlan.blocksPostpone(x,tm,td))){toast('Es urgente ❗: no se puede posponer');return false}
+ list.forEach(x=>{x.date=to});save();toastUndo(`«${lead.title}» para ${day==='hoy'?'hoy':'mañana'}`);return true;
+}
 function tzSuggestHtml(q,list,routines){
- return`<div class="tz-sug" role="listbox" aria-label="Tareas parecidas">${routines.length?`<p class="tz-sug-h">🧹 Rutinas de limpieza</p>${routines.map(r=>`<div class="tz-sug-row"><span class="tz-sug-t"><b>${esc(r.title)}</b><small>${(r.taskIds||[]).length} tareas</small></span><span class="tz-sug-b"><button type="button" class="btn sec" data-sug="toRoutine" data-id="${esc(r.id)}">+ Añadir a esta rutina</button></span></div>`).join('')}`:''}${list.length?'<p class="tz-sug-h">¿Es alguna de estas?</p>':''}${list.map(t=>{const r=tzRoutineOf(t),when=t.date?relDate(t.date)+(t.repeat&&t.repeat!=='none'?' · '+repLabel(t).toLowerCase():''):'Sin fecha';
-  return`<div class="tz-sug-row"><span class="tz-sug-t"><b>${esc(t.title)}</b><small>${esc(when)}${r?' · rutina «'+esc(r.title)+'»':''}</small></span><span class="tz-sug-b">${t.date!==today()||t.repeat!=='none'?`<button type="button" class="btn sec" data-sug="done" data-id="${esc(t.id)}">✓ Hecha hoy</button>`:''}${r?`<button type="button" class="btn sec" data-sug="routine" data-id="${esc(t.id)}">+ A su rutina</button>`:''}</span></div>`}).join('')}
-  <button type="button" class="tz-sug-apart" data-sug="apart">➕ Añadir «${esc(q)}» aparte</button></div>`;
+ const td=today(),tm=addDays(td,1),now=dayPicks(),next=picksFor(tm);
+ const row=({t,ids})=>{const r=tzRoutineOf(t),soft=softClean(t),when=t.date?relDate(t.date)+(t.repeat&&t.repeat!=='none'?' · '+repLabel(t).toLowerCase():''):'Sin fecha';
+  const onHoy=soft?ids.some(id=>now.includes(id)):t.date===td,onTm=soft?ids.some(id=>next.includes(id)):t.date===tm,doneToday=t.lastDone===td;
+  const lockTm=!soft&&CasaHousePlan.blocksPostpone(t,tm,td),all=esc(ids.join(','));
+  const b=(k,l,on,dis)=>`<button type="button" class="day-btn ${on?'on':''}" data-sug="${k}" data-id="${esc(t.id)}" data-ids="${all}" aria-pressed="${on}" ${dis?'disabled':''}>${on?'✓ ':''}${l}</button>`;
+  return`<div class="tz-sug-row tz-sug-match"><span class="tz-sug-t"><b>${esc(t.title)}</b><small>${esc(when)}${ids.length>1?' · repetida '+ids.length+' veces':''}${r?' · rutina «'+esc(r.title)+'»':''}</small></span><span class="tz-sug-b day-btns">${b('hoy','Hoy',onHoy,onHoy)}${b('manana','Mañana',onTm,onTm||lockTm)}${doneToday?'<button type="button" class="day-btn on" disabled>✓ Hecha hoy</button>':b('done','✓ Hecha',false,false)}</span>${r?`<button type="button" class="link tz-sug-rt" data-sug="routine" data-id="${esc(t.id)}">+ Añadir lo escrito a su rutina</button>`:''}</div>`};
+ return`<div class="tz-sug" role="listbox" aria-label="Tareas parecidas">${list.length?'<p class="tz-sug-h">¿Es alguna de estas? Elígela o márcala, sin duplicar</p>':''}${list.map(row).join('')}${routines.length?`<p class="tz-sug-h">🧹 Rutinas de limpieza</p>${routines.map(r=>`<div class="tz-sug-row"><span class="tz-sug-t"><b>${esc(r.title)}</b><small>${(r.taskIds||[]).length} tareas</small></span><span class="tz-sug-b"><button type="button" class="btn sec" data-sug="toRoutine" data-id="${esc(r.id)}">+ Añadir a esta rutina</button></span></div>`).join('')}`:''}
+  <button type="button" class="tz-sug-apart" data-sug="apart">No es ninguna: añadir «${esc(q)}» como tarea nueva</button></div>`;
 }
 // Cuadros donde se escribe una tarea nueva: Hoy (para hoy), Sin fecha y la ficha de tarea nueva
 const TZ_ADD_INPUTS={qTask:{add:()=>quickTask()},qNoDate:{add:()=>quickNoDate()},f_t:{sheet:true}};
@@ -289,11 +312,13 @@ function tzSuggestFor(input){
  const ov=input.closest('.overlay');if(cfg.sheet&&!(ov&&ov.dataset.newTask))return;
  const anchor=cfg.sheet?input:(input.closest('.quick')||input);
  let box=anchor.nextElementSibling&&anchor.nextElementSibling.matches('.tz-sug-box')?anchor.nextElementSibling:null;
- const q=input.value.trim(),list=q.length>=3?taskSimilar(q):[],routines=q.length>=3?tzRoutinesFor(q):[];
+ const q=input.value.trim(),list=q.length>=3?taskSimilarGrouped(q):[],routines=q.length>=3?tzRoutinesFor(q):[];
  if(!list.length&&!routines.length){if(box)box.remove();return}
  if(!box){box=document.createElement('div');box.className='tz-sug-box';anchor.after(box);
   box.addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(!b)return;e.stopPropagation();const title=input.value.trim();let ok=false;
-   if(b.dataset.sug==='done')ok=taskDoneToday(b.dataset.id);
+   const ids=String(b.dataset.ids||b.dataset.id||'').split(',').filter(Boolean);
+   // Se vacía antes de guardar: al volver a pintar, la app conserva lo escrito en el cuadro
+   if(['done','hoy','manana'].includes(b.dataset.sug)){input.value='';ok=b.dataset.sug==='done'?taskDoneToday(ids[0],ids.slice(1)):taskSugDay(ids,b.dataset.sug);if(!ok)input.value=title}
    else if(b.dataset.sug==='routine')ok=title&&taskAddToRoutine(title,b.dataset.id);
    else if(b.dataset.sug==='toRoutine')ok=title&&taskAddToRoutineId(title,b.dataset.id);
    else{box.remove();if(cfg.add)cfg.add();return}

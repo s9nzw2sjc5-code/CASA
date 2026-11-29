@@ -121,5 +121,32 @@ await row('Lavar toallas').locator('[data-day=manana]').click();
 assert.deepEqual(await p.evaluate(()=>[dayPicks(),picksFor(addDays(today(),1))]),[['inv'],['toallas']]);
 await p.evaluate(()=>{ui.view='hoy';render()});assert((await p.locator('#app').innerText()).includes('Cuarto de invitados'),'sale en Hoy');
 await p.evaluate(()=>{ui.view='tareas';ui.taskMode='routines';ui.cleaningView='frequency';render()});
+// Escribir lo que vas a hacer (o lo que has hecho): elige o marca tareas que ya existen, sin duplicar
+await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false,repeat:'weekly'};S.cook={...S.cook,lightDay:'',lightKeep:[],nextPicks:null};S.routines=[];
+ S.tasks=[{...b,id:'ct1',title:'Sábanas y toallas: Cambiar las toallas',date:a(-4)},{...b,id:'ct2',title:'Sábanas y toallas: Cambiar las toallas',date:a(-4)},
+  {...b,id:'lt',title:'Lavar toallas',date:a(-4)},{...b,id:'pl',title:'Sábanas y toallas: Poner la lavadora',date:a(-4)},{...b,id:'luz',title:'Pagar la luz',repeat:'none',date:a(-1)}];
+ ui.view='hoy';render()});
+const n0=await p.evaluate(()=>S.tasks.length);
+await p.locator('#qTask').fill('cambiar toallas');await p.locator('#qTask').dispatchEvent('input');
+const match=()=>p.$$eval('.tz-sug-match',r=>r.map(x=>x.querySelector('b').textContent+' | '+x.querySelector('[data-sug=hoy]').dataset.ids));
+const m1=await match();
+assert.equal(m1.filter(x=>/Cambiar las toallas/.test(x)).length,1,'la repetida, una vez: '+m1.join(' / '));
+assert(m1[0].endsWith('ct1,ct2'),'primero la que más se parece, con sus copias');
+assert.match(await p.locator('.tz-sug-match').first().innerText(),/repetida 2 veces/);
+if(process.env.SHOT5)await p.screenshot({path:process.env.SHOT5});
+await p.locator('.tz-sug-match [data-sug=hoy][data-ids="ct1,ct2"]').click();
+assert.deepEqual(await p.evaluate(()=>[dayPicks().sort(),S.tasks.length,$('#qTask').value,!!document.querySelector('.tz-sug-box')]),[['ct1','ct2'],n0,'',false],'elegida para hoy sin crear nada');
+await p.locator('#qTask').fill('lavar toallas');await p.locator('#qTask').dispatchEvent('input');
+await p.locator('.tz-sug-match [data-sug=done][data-ids=lt]').click();
+assert.equal(await p.evaluate(()=>S.tasks.find(t=>t.id==='lt').lastDone),await p.evaluate(()=>today()),'escribo lo que he hecho y la marco');
+await p.locator('#qTask').fill('pagar luz');await p.locator('#qTask').dispatchEvent('input');
+await p.locator('.tz-sug-match [data-sug=manana][data-ids=luz]').click();
+assert.equal(await p.evaluate(()=>S.tasks.find(t=>t.id==='luz').date),await p.evaluate(()=>addDays(today(),1)),'lo que no es limpieza cambia de fecha');
+assert.equal(await p.evaluate(()=>S.tasks.length),n0,'sin tareas nuevas');
+await p.locator('#qTask').fill('Sábanas y toallas: cambiar las toallas');await p.locator('[data-act=quickTask]').click();
+assert.equal(await p.evaluate(()=>S.tasks.length),n0,'«Añadir» no duplica una que ya existe');
+assert.match(await p.locator('#toast').innerText(),/Ya tienes/);
+await p.locator('#qTask').fill('Regar el limonero');await p.locator('[data-act=quickTask]').click();
+assert.equal(await p.evaluate(()=>S.tasks.length),n0+1,'lo nuevo sí se añade');
 for(const width of [320,390]){await p.setViewportSize({width,height:844});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'sin desbordar a '+width);}
 assert.deepEqual(errors,[]);console.log('Correcto: elegir qué hacer hoy con sugerencias, sin acumular.');}finally{await browser?.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});
