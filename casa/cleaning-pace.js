@@ -28,7 +28,8 @@
    if(natural&&days(start,natural)<=SKIP_DAYS){rows.push({id:t.id,title:t.title,from:t.date,to:natural,min:m,important:false,skip:true});load[natural]=(load[natural]||0)+m;continue}
    let d=start;if(floor&&floor>d)d=floor;
    while(d<=end&&(!natural||d<natural)&&((count[d]||0)>=cap(d).count||((load[d]||0)>0&&(load[d]||0)+m>cap(d).min)))d=plus(d,1);
-   if(d>end)throw Error('No queda un hueco ligero en el próximo año. Revisa las fechas antes de aplicar.');
+   // Si ningún día cumple el límite, se usa el menos cargado (y con menos aplazadas) en vez de fallar.
+   if(d>end){let best=start,bl=Infinity,bc=Infinity;for(let x=start;x<=end;x=plus(x,1)){const l=load[x]||0,c=count[x]||0;if(l<bl||(l===bl&&c<bc)){best=x;bl=l;bc=c}}d=best}
    // Nunca más tarde que su próxima vez: si no cabe antes, se salta la vez perdida.
    if(natural&&d>=natural){rows.push({id:t.id,title:t.title,from:t.date,to:natural,min:m,important:false,skip:true});load[natural]=(load[natural]||0)+m;continue}
    rows.push({id:t.id,title:t.title,from:t.date,to:d,min:m,important:false});count[d]=(count[d]||0)+1;
