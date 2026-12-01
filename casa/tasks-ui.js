@@ -100,6 +100,19 @@ function dayBtn(id,day){
  if(CasaHousePlan.blocksPostpone(t,tm,td)){toast('Es urgente ❗: no se puede posponer');return}
  t.date=tm;save();toastUndo('Pasada a mañana');
 }
+// «Traer atrasadas a hoy»: todo lo pendiente con fecha anterior a hoy (de la persona del filtro) pasa a hoy de una vez.
+// Igual que el botón «Hoy» de cada tarea: la limpieza flexible se elige para hoy (sin cambiar su fecha ni su ritmo)
+// y lo demás cambia su fecha a hoy. Nada se marca como hecho. Un solo guardado, con «Deshacer».
+const lateTasks=()=>{const t=today();return taskMine().filter(x=>!x.done&&x.date&&x.date<t&&!(softClean(x)&&dayPicks().includes(x.id)))};
+const lateToTodayButton=(cls='')=>{const n=lateTasks().length;return n?`<button class="btn sec late-today ${cls}" data-act="lateToToday">⤵️ Traer ${n===1?'la atrasada':`las ${n} atrasadas`} a hoy</button>`:''};
+function lateToToday(){
+ const t=today(),late=lateTasks();if(!late.length){toast('No hay tareas atrasadas');return}
+ const pick=late.filter(softClean).map(x=>x.id),move=new Set(late.filter(x=>!softClean(x)).map(x=>x.id));
+ for(const x of S.tasks)if(move.has(x.id))x.date=t;
+ (S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).some(id=>move.has(id)))r.date=CasaCleaningLinks.effectiveDate(S,r)});
+ if(pick.length){picksSettle();const c=S.cook||{};S.cook={...c,lightDay:t,lightKeep:[...new Set([...dayPicks(),...pick])]}}
+ save();toastUndo(`${late.length===1?'1 tarea atrasada traída':`${late.length} tareas atrasadas traídas`} a hoy`,7000);
+}
 // Tareas duplicadas (mismo nombre) pendientes a la vez: se enseñan una vez y al marcarla se marcan todas
 const taskDups=new Map();
 function collapseDups(list){const seen=new Map(),out=[];for(const x of list){const k=x.done?'':CasaCleaningPace.dupKey(x);if(k&&seen.has(k)){const lead=seen.get(k);taskDups.set(lead.id,[...(taskDups.get(lead.id)||[]),x.id]);continue}if(k){seen.set(k,x);taskDups.set(x.id,[])}out.push(x)}return out}
@@ -126,7 +139,7 @@ function vTasksToday({organize=true}={}){
  // Se agrupa contando lo elegido: si ya has elegido una de un grupo, el grupo entero deja de sugerirse hoy
  const sug=CasaCleaningPace.group(CasaCleaningPace.suggest(mine,t,nextOcc)).filter(g=>!g.items.some(s=>picks.has(s.task.id))),shown=ui.tzSugAll?sug:sug.slice(0,6);
  let h=personNote()+`<p class="tz-count">${plural(urgentFirst.length,'para hoy','para hoy')} · ${plural(doneToday.length,'hecha','hechas')}${mins?` · elegido ≈ ${mins} min`:''}</p>${progressBar(doneToday.length,urgentFirst.length+doneToday.length,'Hecho hoy')}`;
- h+=`<h2 class="tz-h2">Para hoy</h2>`;
+ h+=`<h2 class="tz-h2">Para hoy</h2>`+lateToTodayButton('tz-late-today');
  if(urgentFirst.length)h+=tzList(urgentFirst.map(x=>tzRow(x,{unpick:picks.has(x.id)})));
  else h+=`<div class="empty tz-empty">${sug.length?'Aún no has elegido nada para hoy.<br><small>Elige abajo lo que vas a hacer.</small>':'Nada pendiente para hoy 🎉'}</div>`;
  if(doneToday.length)h+=`<details class="tz-done"${ui.tzDoneOpen?' open':''}><summary data-act="tzDoneToggle"><span>Hechas hoy · ${doneToday.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary>${tzList(doneToday.map(x=>tzRow(x,{done:true})))}</details>`;
@@ -214,6 +227,7 @@ const TASKS_ACT={
  sugDay:d=>{const ids=String(d.ids||'').split(',').filter(Boolean),tm=picksFor(addDays(today(),1)),on=!(d.day==='manana'&&ids.every(id=>tm.includes(id)));setPicks(ids,d.day,on)},
  unpickToday:d=>pickToday(d.id,false),
  tzSugAll:()=>{ui.tzSugAll=!ui.tzSugAll;render()},
+ lateToToday:()=>lateToToday(),
  // Lo de hoy y atrasado de esta zona pasa a mañana (las urgentes ❗ no se posponen); se puede deshacer
  taskZoneLater:d=>{const t=today(),ids=taskMine().filter(x=>!x.done&&x.date&&x.date<=t&&taskZone(x).id===d.v).map(x=>x.id);if(!ids.length)return;const was=reorgSel;moveTasks(ids,addDays(t,1));if(was===null&&reorgSel!==null){reorgSel=null;render()}},
 };
