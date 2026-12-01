@@ -279,6 +279,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 
 .late-note{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin:0 0 14px;padding:10px 14px;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--danger) 45%,var(--line));background:color-mix(in srgb,var(--danger) 8%,var(--surface));color:var(--ink);text-align:left}.late-note>span:nth-child(2){flex:1;display:grid}.late-note small{color:var(--muted);font-size:.8rem}.late-note>span:last-child{color:var(--muted);font-size:1.4rem}
 .task-sheet #calcRep{display:none!important}
+.ts-done{margin-top:8px;font-size:.82rem;color:var(--muted)}.ts-done>summary{min-height:36px;padding:8px 0;cursor:pointer;color:var(--ink)}.ts-done ul{margin:0;padding-left:18px;line-height:1.7}
 .ts-title{font-size:1.05rem;font-weight:600;margin-bottom:4px}
 .ts-grid{gap:8px 10px}.ts-full{grid-column:1/-1}.ts-grid label{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .ts-clr{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;color:var(--muted);font-size:.85rem;padding:0}
@@ -1097,7 +1098,7 @@ function taskRow(t,occ,{dayBtns=false}={}){
   const urgent=t.urgent&&!t.done&&!preview;
   const meta=[
     urgent?'<span class="urgent-tag">❗ Urgente</span>':'',
-    chosen?'<span class="tz-picked">Elegida para hoy</span>':t.date&&!occ?`<span class="${late?'late':''}">${late?'Atrasada · ':''}${relDate(t.date)}${t.time?' a las '+t.time:''}</span>`:(t.time&&t.date?`<span>${t.time}</span>`:''),
+    chosen?'<span class="tz-picked">Elegida para hoy</span>':t.date&&!occ?`<span>${relDate(t.date)}${t.time?' a las '+t.time:''}</span>`:(t.time&&t.date?`<span>${t.time}</span>`:''),
     t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:'',
     typeof remindLabel==='function'&&remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
     CasaHousePlan.minutesFor(t)?`<span title="Tiempo aproximado">⏱ ${CasaHousePlan.minutesFor(t)} min</span>`:'',
@@ -1204,7 +1205,7 @@ function vHoy(){
   if(otherEv.length)h+=sec('📅',nextEv?'Más eventos hoy':'Eventos de hoy','var(--c-evento)',ul(otherEv.map(e=>eventRow(e,t))));
   const lateRows=late.filter(x=>!x.urgent),nowRows=[...(typeof collapseDups==='function'?collapseDups:(l=>l))(now.filter(x=>!x.urgent&&!todayImpTasks.includes(x))),...doneToday];
   // Lo atrasado no se lista en Hoy: solo un aviso que lleva a Tareas, donde sí aparece
-  if(lateRows.length)h+=`<button class="late-note" data-act="tab" data-v="tareas"><span aria-hidden="true">⚠️</span><span><b>Tareas atrasadas · ${lateRows.length}</b><small>Están en Tareas</small></span><span aria-hidden="true">›</span></button>`;
+  if(lateRows.length)h+=`<button class="late-note" data-act="tab" data-v="tareas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lateRows.length}</b><small>Están en Tareas</small></span><span aria-hidden="true">›</span></button>`;
   h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?ul(nowRows.map(x=>x.lastDone===t?tzRow(x,{done:true}):taskRow(x))):`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`);
   h+=`<div class="task-options"><p class="hint">Aquí está lo básico y lo que elijas. En Tareas verás sugerencias de lo que más falta hace y cuánto lleva sin hacerse.</p><button class="btn" data-act="tab" data-v="tareas">Elegir qué hago hoy</button><button class="btn sec" data-act="skipCleaningDay">Saltar hoy · solo lo básico</button><button class="link" data-act="tab" data-v="tareas">Ver limpieza</button></div>`;
   if(repRems.length)h+=sec('⏰','Recordatorios','var(--c-recordar)',ul(repRems.map(remRow)));
@@ -1223,13 +1224,13 @@ const byDateTime=(a,b)=>String(a.date||'9').localeCompare(String(b.date||'9'))||
 function taskSections(pend,t){
   // Lo urgente (❗), primero dentro de cada sección
   const tm=addDays(t,1),pm=addDays(t,2),by=f=>pend.filter(f).sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||byDateTime(a,b));
-  return [['Atrasadas',by(x=>x.date&&x.date<t)],['Hoy',by(x=>x.date===t)],['Mañana',by(x=>x.date===tm)],['Próximos días',by(x=>x.date&&x.date>=pm)],['Sin fecha',by(x=>!x.date)]];
+  return [['De días anteriores',by(x=>x.date&&x.date<t)],['Hoy',by(x=>x.date===t)],['Mañana',by(x=>x.date===tm)],['Próximos días',by(x=>x.date&&x.date>=pm)],['Sin fecha',by(x=>!x.date)]];
 }
 function reorgRow(t){
   const on=reorgSel.has(t.id),p=person(t.who),late=!!t.date&&t.date<today(),linked=(S.routines||[]).some(r=>r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(t.id));
-  const when=t.date?`${late?'Atrasada · ':''}${relDate(t.date)}${t.time?' a las '+t.time:''}`:'Sin fecha';
+  const when=t.date?`${relDate(t.date)}${t.time?' a las '+t.time:''}`:'Sin fecha';
   return`<li class="row reorg-row ${on?'is-picked':''}"><button class="check round ${on?'on':''}" data-act="reorgPick" data-id="${t.id}" role="checkbox" aria-checked="${on}" aria-label="Seleccionar ${esc(t.title)}"></button>
-    <div class="row-main" data-act="reorgPick" data-id="${t.id}"><div class="row-title">${esc(t.title)}</div><div class="row-meta">${t.urgent?'<span class="urgent-tag">❗ No se puede posponer</span>':''}<span class="${late?'late':''}">${esc(when)}</span>${t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:''}${linked?'<span>🧹 Rutina</span>':''}</div></div></li>`;
+    <div class="row-main" data-act="reorgPick" data-id="${t.id}"><div class="row-title">${esc(t.title)}</div><div class="row-meta">${t.urgent?'<span class="urgent-tag">❗ No se puede posponer</span>':''}<span>${esc(when)}</span>${t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:''}${linked?'<span>🧹 Rutina</span>':''}</div></div></li>`;
 }
 function reorgPanel(pend){
   const rows=pend.slice().sort(byDateTime),picked=rows.filter(x=>reorgSel.has(x.id)).length,all=!!rows.length&&picked===rows.length,dis=picked?'':' disabled';
@@ -1296,7 +1297,7 @@ function vTareasAll(inTabs){
   if(ui.personFilter!=='all')list=list.filter(forPerson);
   const pend=list.filter(x=>!x.done),done=list.filter(x=>x.done);
   let h=inTabs?'':`<h1>Tareas</h1><p class="sub">${pend.length} pendiente${pend.length===1?'':'s'}</p>`;
-  if(!inTabs)h+=`${heroStats([[pend.filter(x=>x.date===t).length,'hoy'],[pend.filter(x=>x.date&&x.date<t).length,'atrasadas'],[pend.filter(x=>!x.date).length,'sin fecha'],[done.length,'hechas']])}`;
+  if(!inTabs)h+=`${heroStats([[pend.filter(x=>x.date===t).length,'hoy'],[pend.filter(x=>x.date&&x.date<t).length,'de antes'],[pend.filter(x=>!x.date).length,'sin fecha'],[done.length,'hechas']])}`;
   h+=`<div class="chips home-task-modes"><button class="chip on" data-act="taskMode" data-v="tasks">Tareas</button><button class="chip" data-act="taskMode" data-v="routines">🧹 Rutinas de limpieza</button></div>`;
   h+=`<div class="task-toolbar"><small>${esc({pend:'Pendientes',done:'Hechas',all:'Todas'}[ui.taskFilter]||'Pendientes')} · ${ui.personFilter==='all'?'Todos':esc(person(ui.personFilter)?.name||'Conjunto')}</small><button class="link" data-act="taskFilters">Filtrar</button></div>`;
   if(reorgSel!==null)h+=`<button class="link" data-act="reorgStart">Cerrar reorganización</button>`;
@@ -1774,7 +1775,8 @@ function taskSheet(t,date,extra){
     ${!n&&!t.done?`<button type="button" class="tomorrow-ic ts-tomorrow" data-ts-tomorrow aria-label="Pasar a mañana" title="Pasar a mañana">⏭️</button>`:''}
     ${CasaHousePlan.tipFor(t)?`<button type="button" class="tip-inline ts-tip" data-ts-tip aria-label="Cómo hacerlo" title="Cómo hacerlo">💡</button>`:''}</div>
     ${taskRemindHtml(t)}
-    <textarea class="field ts-notes" id="f_n" rows="2" placeholder="Notas" aria-label="Notas">${esc(t.notes)}</textarea>`,
+    <textarea class="field ts-notes" id="f_n" rows="2" placeholder="Notas" aria-label="Notas">${esc(t.notes)}</textarea>
+    ${n?'':taskDoneHtml(t)}`,
   {onSave:ov=>{
     const title=val(ov,'f_t');if(!title){toast('Escribe el nombre de la tarea');return false}
     const rep=val(ov,'f_r');let d=val(ov,'f_d');if(rep!=='none'&&!d)d=today();
@@ -1981,9 +1983,17 @@ function markTaskDone(task){
   (S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(task.id))r.date=CasaCleaningLinks.effectiveDate(S,r)});
 }
 function undoTaskDone(t){
-  const p=t.undoPrev;if(!p)return;Object.assign(t,{date:p.date,lastDone:p.lastDone,lastDoneAt:p.lastDoneAt,lastDoneBy:p.lastDoneBy});delete t.undoPrev;
+  const p=t.undoPrev;if(!p)return;Object.assign(t,{date:p.date,lastDone:p.lastDone,lastDoneAt:p.lastDoneAt,lastDoneBy:p.lastDoneBy});if(Array.isArray(t.doneLog))t.doneLog=CasaCleaningLinks.logUndo(t,p.day);delete t.undoPrev;
   (S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(t.id))r.date=CasaCleaningLinks.effectiveDate(S,r)});
 }
+// Veces que se hizo la tarea (las más recientes primero). Las tareas de antes del historial muestran al menos la última vez.
+function taskDoneLog(t){
+  const log=Array.isArray(t&&t.doneLog)?t.doneLog.filter(e=>e&&e.day):[];
+  if(!log.length&&t){if(t.lastDone)log.push({day:t.lastDone,at:t.lastDoneAt||0,by:t.lastDoneBy||''});else if(t.done&&t.doneAt)log.push({day:t.doneAt,at:0,by:t.doneBy||''})}
+  return log.slice().reverse();
+}
+const doneWhen=e=>{const d=parse(e.day).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:e.day.slice(0,4)===today().slice(0,4)?undefined:'numeric'}),h=e.at>1e12&&ds(new Date(e.at))===e.day?new Date(e.at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';return d+(h?' · '+h:'')+(e.by?' · '+e.by:'')};
+function taskDoneHtml(t){const log=taskDoneLog(t);if(!log.length)return '';return`<details class="ts-done"><summary>✓ Hecha ${esc(doneWhen(log[0]))}${log.length>1?` · ${log.length} veces`:''}</summary><ul>${log.map(e=>`<li>${esc(doneWhen(e))}</li>`).join('')}</ul></details>`}
 // Se puede desmarcar hoy: una tarea suelta hecha, o una que se repite marcada hoy
 const canUndoDone=t=>!!t&&(t.done||!!(t.undoPrev&&t.undoPrev.day===today()&&t.lastDone===today()));
 // Si ya hay una tarea pendiente con ese mismo nombre, no se crea otra: se ofrece la que existe

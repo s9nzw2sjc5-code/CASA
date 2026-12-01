@@ -94,9 +94,9 @@ const { chromium } = require("playwright"),
 
     // 1) Secciones: orden fijo, una sola vez por tarea, filtros y consulta de hechas.
     let secs = await sections();
-    assert.deepEqual(secs.map((s) => s.h), ["Atrasadas", "Hoy", "Mañana", "Próximos días", "Sin fecha"]);
+    assert.deepEqual(secs.map((s) => s.h), ["De días anteriores", "Hoy", "Mañana", "Próximos días", "Sin fecha"]);
     const titles = Object.fromEntries(secs.map((s) => [s.h, s.t]));
-    assert.deepEqual(titles.Atrasadas, ["Pasar la aspiradora"]);
+    assert.deepEqual(titles["De días anteriores"], ["Pasar la aspiradora"]);
     assert.deepEqual(titles.Hoy, ["Poner la lavadora"]);
     assert.deepEqual(titles.Mañana, ["Comprar pilas"]);
     assert.deepEqual(titles["Próximos días"], ["Limpiar baño", "Limpiar ducha", "Revisar la caldera"]);
@@ -179,7 +179,7 @@ const { chromium } = require("playwright"),
     await p.evaluate(() => document.querySelectorAll("details.task-options").forEach((d) => (d.open = true))); await p.locator("#app [data-act=reorgStart]:visible").first().click();
     assert.equal(await p.locator(".reorg").count(), 0);
     assert.equal(await p.locator("#fab").isHidden(), false);
-    assert.ok((await sections()).some((s) => s.h === "Atrasadas"));
+    assert.ok((await sections()).some((s) => s.h === "De días anteriores"));
 
     // Rutinas de limpieza siguen accesibles.
     await p.locator('[data-act=taskMode][data-v=routines]').click();

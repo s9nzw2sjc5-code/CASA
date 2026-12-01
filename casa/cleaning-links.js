@@ -7,9 +7,13 @@
  const repeated=t=>!!t.repeat&&t.repeat!=='none';
  const stamp=t=>t.lastDoneAt?'at:'+t.lastDoneAt:t.lastDone?'day:'+t.lastDone:'';
  const key=(r,t)=>'routineLinked:'+r.id+':'+(r.cycle||0)+':'+t;
- const fields=['date','done','doneAt','doneBy','lastDone','lastDoneAt','lastDoneBy'];
+ const fields=['date','done','doneAt','doneBy','lastDone','lastDoneAt','lastDoneBy','doneLog'];
  const schedule=t=>Object.fromEntries(fields.filter(k=>t[k]!==undefined).map(k=>[k,t[k]]));
- const same=(a,b)=>fields.every(k=>a[k]===b[k]);
+ const same=(a,b)=>fields.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+ // Historial de cuándo se hizo cada tarea (día, hora y quién). Se guardan las últimas LOG_MAX veces.
+ const LOG_MAX=20;
+ const logAdd=(task,day,at,by)=>[...(Array.isArray(task.doneLog)?task.doneLog:[]),{day,at,by:by||''}].slice(-LOG_MAX);
+ function logUndo(task,day){const log=Array.isArray(task.doneLog)?task.doneLog:[];const last=log[log.length-1];return last&&last.day===day?log.slice(0,-1):log}
  function isCleaning(task){const s=norm(task.title);return !/\b(ringo|perro|gato|mascota|veterinario|pastilla|vacuna|desparasitacion)\b/.test(s)&&/\b(limpiar|limpieza|repaso|aspirar|aspiradora|barrer|fregar|mopa|polvo|sabanas?|toallas?|colada|lavadora|tender|desinfectar|ordenar|cristales?|ventanas?|lavabo|inodoro|banos?|escalera|escaleras|reciclaje|basura)\b/.test(s)}
  function candidates(state,routineId=''){const used=new Set((state.routines||[]).filter(r=>r.linkedTasks&&!r.archived&&r.id!==routineId).flatMap(r=>r.taskIds||[]));const own=(state.routines||[]).find(r=>r.id===routineId)?.taskIds||[];return (state.tasks||[]).filter(t=>!used.has(t.id)&&((!t.done&&validDate(t.date))||own.includes(t.id)))}
  // Nombre de la rutina según cada cuánto se repite
@@ -26,7 +30,7 @@
  function progress(state,r){const checks=(r.taskIds||[]).map(id=>{const t=(state.tasks||[]).find(t=>t.id===id),initial=r.sourceBaseline?.[id]||{stamp:''},marker=t&&stamp(t),done=!!t&&(!!t.done||!!marker&&marker!==initial.stamp);return {step:{id,title:t?.title||'Tarea eliminada: revisa los vínculos'},task:t,missing:!t,check:{done,by:t?.lastDoneBy||t?.doneBy||''}}});return {checks,total:checks.length,done:checks.filter(c=>c.check.done).length,missing:checks.filter(c=>c.missing).length}}
  function effectiveDate(state,r){const p=progress(state,r),dates=p.checks.filter(c=>!c.check.done&&!c.missing).map(c=>c.task.date).filter(validDate).sort();return dates[0]||(p.done===p.total?r.date||'':'')}
  function advanceTask(task,day,at,by,nextOcc){
-  if(!validDate(day))throw Error('La fecha de realización no es válida.');const out={...task};if(!task.done&&repeated(task)){const flexible=typeof CasaCleaningPace!=='undefined'?CasaCleaningPace.cleaning(task):isCleaning(task)&&!task.urgent&&!task.important&&!task.maintenance;const anchor=flexible?day:task.date||day;let next=nextOcc(anchor,task),guard=0;if(!validDate(next)||next<=anchor)throw Error('La repetición de esta tarea no avanza.');while(next<=day&&task.date<day){if(++guard>20000)throw Error('La repetición de esta tarea no es válida.');const following=nextOcc(next,task);if(!validDate(following)||following<=next)throw Error('La repetición de esta tarea no avanza.');next=following}Object.assign(out,{date:next,lastDone:day,lastDoneAt:Math.max(at,Number(task.lastDoneAt||0)+1),lastDoneBy:by||''})}else Object.assign(out,{done:!task.done,doneAt:!task.done?day:null,doneBy:!task.done?by||'':''});return out;
+  if(!validDate(day))throw Error('La fecha de realización no es válida.');const out={...task};if(!task.done&&repeated(task)){const flexible=typeof CasaCleaningPace!=='undefined'?CasaCleaningPace.cleaning(task):isCleaning(task)&&!task.urgent&&!task.important&&!task.maintenance;const anchor=flexible?day:task.date||day;let next=nextOcc(anchor,task),guard=0;if(!validDate(next)||next<=anchor)throw Error('La repetición de esta tarea no avanza.');while(next<=day&&task.date<day){if(++guard>20000)throw Error('La repetición de esta tarea no es válida.');const following=nextOcc(next,task);if(!validDate(following)||following<=next)throw Error('La repetición de esta tarea no avanza.');next=following}Object.assign(out,{date:next,lastDone:day,lastDoneAt:Math.max(at,Number(task.lastDoneAt||0)+1),lastDoneBy:by||'',doneLog:logAdd(task,day,at,by)})}else{Object.assign(out,{done:!task.done,doneAt:!task.done?day:null,doneBy:!task.done?by||'':''});if(!task.done)out.doneLog=logAdd(task,day,at,by);else if(Array.isArray(task.doneLog))out.doneLog=logUndo(task,task.doneAt)}return out;
  }
  function toggle(state,r,taskId,done,day,at,by,nextOcc){
   const live=(state.routines||[]).find(x=>x.id===r.id&&!x.archived);if(!live||String(live.cycle||0)!==String(r.cycle||0))throw Error('La ronda ha cambiado. Abre la rutina de nuevo.');const row=progress(state,live).checks.find(c=>c.step.id===taskId);if(!row||row.missing)throw Error('Esta tarea ya no está disponible. Revisa los vínculos.');if(row.check.done===!!done)return {};
@@ -57,5 +61,5 @@
   }
   return {routines,merged};
  }
- const api={isCleaning,mergeSameTitle,candidates,groups,link,progress,effectiveDate,advanceTask,toggle,postpone,finishRoutine};root.CasaCleaningLinks=api;if(typeof module!=='undefined')module.exports=api;
+ const api={logUndo,isCleaning,mergeSameTitle,candidates,groups,link,progress,effectiveDate,advanceTask,toggle,postpone,finishRoutine};root.CasaCleaningLinks=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
