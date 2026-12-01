@@ -221,7 +221,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .tz-pick{flex:none;min-height:40px;padding:0 14px;font-weight:700;white-space:nowrap}
 .tz-unpick{flex:none;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:.85rem;font-weight:600}
 .tz-picked{color:var(--c-tareas);font-weight:600}
-.tz-more{width:100%;min-height:44px;margin:8px 0 0}.tz-auto{margin-top:14px}
+.tz-more{width:100%;min-height:44px;margin:8px 0 0}.late-today{width:100%;min-height:48px;margin:0 0 14px}.tz-late-today{margin:4px 0 10px}.tz-auto{margin-top:14px}
 .tz-empty{margin-top:4px}.tz-empty small{color:var(--muted)}
 .tz-done{margin:12px 0;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .tz-done summary{padding:12px 14px;font-weight:600;cursor:pointer;list-style-position:inside}.tz-done:not([open]) summary{border-radius:14px}
@@ -1205,6 +1205,7 @@ function vHoy(){
   const lateRows=late.filter(x=>!x.urgent),nowRows=[...(typeof collapseDups==='function'?collapseDups:(l=>l))(now.filter(x=>!x.urgent&&!todayImpTasks.includes(x))),...doneToday];
   // Lo atrasado no se lista en Hoy: solo un aviso que lleva a Tareas, donde sí aparece
   if(lateRows.length)h+=`<button class="late-note" data-act="tab" data-v="tareas"><span aria-hidden="true">⚠️</span><span><b>Tareas atrasadas · ${lateRows.length}</b><small>Están en Tareas</small></span><span aria-hidden="true">›</span></button>`;
+  if(typeof lateToTodayButton==='function')h+=lateToTodayButton('hoy-late-today');
   h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?ul(nowRows.map(x=>x.lastDone===t?tzRow(x,{done:true}):taskRow(x))):`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`);
   h+=`<div class="task-options"><p class="hint">Aquí está lo básico y lo que elijas. En Tareas verás sugerencias de lo que más falta hace y cuánto lleva sin hacerse.</p><button class="btn" data-act="tab" data-v="tareas">Elegir qué hago hoy</button><button class="btn sec" data-act="skipCleaningDay">Saltar hoy · solo lo básico</button><button class="link" data-act="tab" data-v="tareas">Ver limpieza</button></div>`;
   if(repRems.length)h+=sec('⏰','Recordatorios','var(--c-recordar)',ul(repRems.map(remRow)));
