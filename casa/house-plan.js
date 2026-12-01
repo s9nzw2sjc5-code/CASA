@@ -392,7 +392,7 @@
   // Lo de exterior que se puede pasar a otro día (nunca lo urgente; tender bajo techo sí se puede si no hay viento fuerte)
   const movable=t=>isOutdoor(t)&&!t.urgent&&!(L.coveredLine&&/\btender\b/.test(norm(t.title))&&(d0.wind??0)<40);
   // Primero, lo urgente que toca hoy o está atrasado: no se puede posponer
-  for(const t of tasks.filter(t=>t.urgent&&t.date<=today).sort(byDate).slice(0,3))recs.push({icon:'❗',text:`Urgente${t.date<today?' y atrasada':''}: «${t.title}». No se puede posponer.`,actions:[],tip:t.id});
+  for(const t of tasks.filter(t=>t.urgent&&t.date<=today).sort(byDate).slice(0,3))recs.push({icon:'❗',text:`Urgente: «${t.title}». No se puede posponer.`,actions:[],tip:t.id});
   if(wet0){
    recs.push({icon:'🌧️',text:!setup?`Hoy hay un ${d0.rain??0} % de probabilidad de lluvia: no tiendas fuera. Usa la secadora y vacía el filtro al terminar.`:`Hoy hay un ${d0.rain??0} % de probabilidad de lluvia: nada de tender al descubierto.${L.coveredLine?(windy0?' Con viento, tampoco en el tendedero cubierto.':' El tendedero cubierto sirve si no sopla viento.'):''}${L.dryer?' Si usas la secadora, vacía el filtro al terminar.':''}`,actions:[]});
    if(wash)recs.push({icon:'🧺',text:`Hoy toca ${wash.label} y llueve: ${laundryAdvice()}`,actions:[],tip:wash.id});

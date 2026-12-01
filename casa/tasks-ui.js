@@ -53,12 +53,14 @@ const plural=(n,a,b)=>n+' '+(n===1?a:b);
 const progressBar=(done,total,label)=>`<div class="tz-bar" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${total?Math.round(done/total*100):100}%"></span></div>`;
 
 // Fila con casilla: hecha, por hacer o solo informativa (lo repetido ya hecho no se desmarca desde aquí)
+// Hora a la que se hizo (si está guardada y es del mismo día)
+const tzDoneTime=t=>{const e=typeof taskDoneLog==='function'&&taskDoneLog(t)[0];return e&&e.day===taskDoneDay(t)&&e.at>1e12&&ds(new Date(e.at))===e.day?' a las '+clock(e.at):''};
 function tzRow(t,{done=false,showDate=false,simple=false,unpick=false}={}){
  const z=taskZone(t),min=CasaHousePlan.minutesFor(t),late=!done&&!unpick&&t.date&&t.date<today(),canToggle=done?canUndoDone(t):true;
  const wet=!done&&!t.urgent&&t.date&&t.date<=today()&&CasaHousePlan.isOutdoor(t)&&tzWetToday();
  const meta=[t.urgent&&!done?'<span class="urgent-tag" title="Urgente">❗</span>':'',wet?'<span class="tz-wet">🌧️ mejor en día seco</span>':'',`<span>${esc(z.name)}</span>`,min?`<span class="tz-min">${min} min</span>`:'',
-  unpick&&!done?'<span class="tz-picked">Elegida para hoy</span>':late?`<span class="late">Atrasada · ${esc(relDate(t.date))}</span>`:showDate&&t.date&&!done?`<span>${esc(relDate(t.date))}</span>`:'',
-  done?`<span>Hecha ${taskDoneDay(t)===today()?'hoy':esc(relDate(taskDoneDay(t)).toLowerCase())}</span>`:'',
+  unpick&&!done?'<span class="tz-picked">Elegida para hoy</span>':late?`<span>${esc(relDate(t.date))}</span>`:showDate&&t.date&&!done?`<span>${esc(relDate(t.date))}</span>`:'',
+  done?`<span>Hecha ${taskDoneDay(t)===today()?'hoy':esc(relDate(taskDoneDay(t)).toLowerCase())}${tzDoneTime(t)}</span>`:'',
   remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
   ].filter(Boolean).join('<i aria-hidden="true">·</i>');
  const check=`<button class="check round ${done?'on':''}" ${canToggle?`data-act="${done&&!t.done?'undoDone':'toggleTask'}" data-id="${esc(t.id)}" aria-label="${esc((done?'Desmarcar ':'Completar ')+t.title)}"`:`disabled aria-label="Hecha"`}></button>`;
@@ -343,7 +345,7 @@ function taskPrioritySheet(){
  if(!plan.length){toast('No hay tareas acumuladas que reorganizar');return}
  const days=[...new Set(plan.map(p=>p.to))].sort(),moved=plan.filter(p=>p.to!==p.from).length;
  const body=`<p class="hint">Lo importante y lo más atrasado, primero. Reparto suave: unos 25 min extra entre semana y 60 el sábado y el domingo, además de lo básico y contando la limpieza ya programada. Si una tarea que se repite vuelve a tocar pronto, se salta la vez perdida y sigue su ritmo. Los avisos importantes no se mueven.</p>
-  <div class="prio-days">${days.map(d=>`<div class="prio-day"><h4>${esc(tzDay(d))} <small>· ${load[d]||0} min</small></h4><ul>${plan.filter(p=>p.to===d).map(p=>`<li>${p.important?'📅 ':''}${esc(p.title)} <small>${p.min} min${p.skip?' · salta la vez perdida':p.from<t?' · atrasada':''}</small></li>`).join('')}</ul></div>`).join('')}</div>`;
+  <div class="prio-days">${days.map(d=>`<div class="prio-day"><h4>${esc(tzDay(d))} <small>· ${load[d]||0} min</small></h4><ul>${plan.filter(p=>p.to===d).map(p=>`<li>${p.important?'📅 ':''}${esc(p.title)} <small>${p.min} min${p.skip?' · salta la vez perdida':p.from<t?' · de '+esc(relDate(p.from).toLowerCase()):''}</small></li>`).join('')}</ul></div>`).join('')}</div>`;
  const ov=sheet('⚡ Reorganizar por prioridad',body,{saveLabel:moved?`Aplicar (${moved})`:'Aplicar',autoFocus:false,onSave:()=>{
   if(plan.some(p=>{const x=find(S.tasks,p.id);return !x||x.done||x.date!==p.from||!CasaCleaningPace.cleaning(x)})){toast('Las tareas han cambiado. Abre de nuevo el reparto.');return false}const by=new Map(plan.map(p=>[p.id,p.to]));let n=0;
   for(const x of S.tasks)if(by.has(x.id)&&x.date!==by.get(x.id)){x.date=by.get(x.id);n++}
