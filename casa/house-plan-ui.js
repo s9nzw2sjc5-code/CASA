@@ -4,25 +4,32 @@
 const HOUSE_WX_CACHE='casa-weather-v1';
 // La previsión se pide de nuevo cada hora (al abrir o volver a Hoy o Tareas) y al tocar 🔄
 const HOUSE_WX_EVERY=3600e3;
-const houseWx={busy:false,failedAt:0,error:''};
+const houseWx={busy:false,failedAt:0,error:'',startedAt:0,run:0};
+// En el iPhone, si Casa pasa a segundo plano a mitad de la petición, a veces ni
+// responde ni se cancela: pasado este tiempo se da por perdida y se puede repetir.
+const HOUSE_WX_STUCK=15e3;
+const houseWxBusy=()=>houseWx.busy&&Date.now()-houseWx.startedAt<HOUSE_WX_STUCK;
 function houseWxPlace(){const p=S.cook&&S.cook.homeWeather;return p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)?p:null}
 function houseWxFor(place){try{const c=JSON.parse(localStorage.getItem(HOUSE_WX_CACHE)||'null');return c&&Array.isArray(c.days)&&place&&c.lat===place.lat&&c.lon===place.lon?c:null}catch(e){return null}}
 async function houseWxFetch(place){
  const url='https://api.open-meteo.com/v1/forecast?latitude='+place.lat+'&longitude='+place.lon+'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&timezone=auto&forecast_days=7';
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
- try{const res=await fetch(url,{signal:ctl.signal});if(!res.ok)throw Error('HTTP '+res.status);const days=CasaHousePlan.forecastDays(await res.json());if(!days.length)throw Error('Sin datos');return days}finally{clearTimeout(timer)}
+ let limit;const late=new Promise((_,reject)=>{limit=setTimeout(()=>{ctl.abort();reject(Error('Sin respuesta'))},12000)});
+ try{return await Promise.race([late,(async()=>{const res=await fetch(url,{signal:ctl.signal,cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);const days=CasaHousePlan.forecastDays(await res.json());if(!days.length)throw Error('Sin datos');return days})()])}finally{clearTimeout(timer);clearTimeout(limit)}
 }
 // Pide la previsión si no hay una de hoy de hace menos de 3 horas; tras un fallo espera 10 minutos
 function houseWxRefresh(force){
- const place=houseWxPlace();if(!place||houseWx.busy)return;
+ const place=houseWxPlace();if(!place||houseWxBusy())return;
  const c=houseWxFor(place);
  if(!force&&c&&Date.now()-c.at<HOUSE_WX_EVERY&&c.days.some(d=>d.date===today()))return;
  if(!force&&houseWx.failedAt&&Date.now()-houseWx.failedAt<10*60e3)return;
- houseWx.busy=true;houseWx.error='';
- houseWxFetch(place).then(days=>{try{localStorage.setItem(HOUSE_WX_CACHE,JSON.stringify({lat:place.lat,lon:place.lon,at:Date.now(),days}))}catch(e){}houseWx.failedAt=0})
-  .then(()=>{if(force)toast('Tiempo actualizado')})
-  .catch(()=>{houseWx.failedAt=Date.now();houseWx.error='No se ha podido actualizar el tiempo. Revisa la conexión.';if(force)toast(houseWx.error)})
-  .finally(()=>{houseWx.busy=false;if(ui.view==='hoy'||ui.view==='tareas'&&ui.taskMode!=='routines')render()});
+ const run=++houseWx.run;houseWx.busy=true;houseWx.startedAt=Date.now();houseWx.error='';
+ // Si la petición se queda colgada, se da por fallida y se quita «Actualizando…»
+ setTimeout(()=>{if(houseWx.run!==run||!houseWx.busy)return;houseWx.run++;houseWx.busy=false;houseWx.failedAt=Date.now();houseWx.error='No se ha podido actualizar el tiempo. Revisa la conexión.';if(ui.view==='hoy'||ui.view==='tareas'&&ui.taskMode!=='routines')render()},HOUSE_WX_STUCK+100);
+ houseWxFetch(place).then(days=>{if(houseWx.run!==run)return;try{localStorage.setItem(HOUSE_WX_CACHE,JSON.stringify({lat:place.lat,lon:place.lon,at:Date.now(),days}))}catch(e){}houseWx.failedAt=0})
+  .then(()=>{if(force&&houseWx.run===run)toast('Tiempo actualizado')})
+  .catch(()=>{if(houseWx.run!==run)return;houseWx.failedAt=Date.now();houseWx.error='No se ha podido actualizar el tiempo. Revisa la conexión.';if(force)toast(houseWx.error)})
+  .finally(()=>{if(houseWx.run!==run)return;houseWx.busy=false;if(ui.view==='hoy'||ui.view==='tareas'&&ui.taskMode!=='routines')render()});
 }
 // «hace 5 min», «hace 2 h»…
 const houseWxAge=at=>{const m=Math.max(0,Math.round((Date.now()-at)/60000));return m<1?'ahora':m<60?'hace '+m+' min':'hace '+Math.round(m/60)+' h'};
@@ -36,8 +43,8 @@ function houseWxCard(mode){
  let tipsN=0;
  const c=houseWxFor(place),t=today(),days=c?c.days.filter(d=>d.date>=t).slice(0,5):[],temp=v=>v===null?'–':Math.round(v)+'°';
  // Los consejos se pliegan y despliegan (se recuerda cómo se dejaron); abiertos de entrada
- let h=mode==='tips'?`<details class="wx wx-tips" aria-label="Consejos según el tiempo"${ui.wxTipsOpen===false?'':' open'}><summary class="wx-h"><b>🌦️ Consejos según el tiempo%%N%%</b><span class="tz-caret" aria-hidden="true">⌄</span></summary>`:`<section class="wx" aria-label="Tiempo y recomendaciones"><div class="wx-h"><b>🌦️ ${esc(place.name)}</b><button class="wx-sync${houseWx.busy?' spin':''}" data-act="wxRetry" aria-label="Actualizar el tiempo" title="Actualizar el tiempo"${houseWx.busy?' disabled':''}>🔄</button><small class="wx-age">${houseWx.busy?'Actualizando…':c?esc(houseWxAge(c.at)):''}</small><button class="link" data-act="wxPlace">Cambiar</button></div>`;
- if(!days.length)h+=`<p class="hint">${houseWx.busy?'Cargando la previsión…':esc(houseWx.error||'Todavía no hay previsión.')}</p>${houseWx.busy?'':'<button class="btn sec" data-act="wxRetry">Reintentar</button>'}`;
+ let h=mode==='tips'?`<details class="wx wx-tips" aria-label="Consejos según el tiempo"${ui.wxTipsOpen===false?'':' open'}><summary class="wx-h"><b>🌦️ Consejos según el tiempo%%N%%</b><span class="tz-caret" aria-hidden="true">⌄</span></summary>`:`<section class="wx" aria-label="Tiempo y recomendaciones"><div class="wx-h"><b>🌦️ ${esc(place.name)}</b><button class="wx-sync${houseWxBusy()?' spin':''}" data-act="wxRetry" aria-label="Actualizar el tiempo" title="Actualizar el tiempo"${houseWxBusy()?' disabled':''}>🔄</button><small class="wx-age">${houseWxBusy()?'Actualizando…':c?esc(houseWxAge(c.at)):''}</small><button class="link" data-act="wxPlace">Cambiar</button></div>`;
+ if(!days.length)h+=`<p class="hint">${houseWxBusy()?'Cargando la previsión…':esc(houseWx.error||'Todavía no hay previsión.')}</p>${houseWxBusy()?'':'<button class="btn sec" data-act="wxRetry">Reintentar</button>'}`;
  else{
   if(mode!=='tips')h+=`<div class="wx-days">${days.map(d=>{const[ic,label]=CasaHousePlan.sky(d.code);return`<div class="wx-day${CasaHousePlan.isWet(d)?' wet':''}"><small>${d.date===t?'Hoy':esc(parse(d.date).toLocaleDateString('es-ES',{weekday:'short'}))}</small><span role="img" aria-label="${esc(label)}">${ic}</span><b>${temp(d.max)}</b><small>${temp(d.min)} · ${d.rain??0}%</small></div>`}).join('')}</div>`;
   const recs=CasaHousePlan.recommendations(S,c.days,t,{relDate,laundry:S.cook?.houseLaundry});tipsN=recs.length;

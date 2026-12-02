@@ -159,3 +159,19 @@ test('balanced totals alone do not bypass confirmation of a doubtful article',as
 test('new confirmed product formats and categories are saved as data without changing the ticket fingerprint or its total',async()=>{
  const t=receipt(),original=await R.identify(t);Object.assign(t.lines[0].plan,{packUnit:'g',packLabel:'1 kg',category:'Arroz, legumbres y pasta'});const id=await R.identify(t);assert.equal(id.id,original.id);const operation=R.patch(state(),t,id),record=operation.patch.buys[0];assert.equal(record.total,5);assert.equal(record.items[0].packSize,1000);assert.equal(record.items[0].packUnit,'g');assert.equal(record.items[0].category,'Arroz, legumbres y pasta');assert.equal(record.items[0].packLabel,'1 kg');R.assertData(operation.patch);
 });
+test('the same photo saved before with another reading is reported instead of failing verification',async()=>{
+ const s=state(),first={...receipt(),imageHash:'photo',date:'2026-10-30'},saved={...s,...R.patch(s,first,await R.identify(first)).patch};
+ const t={...receipt(),imageHash:'photo'},id=await R.identify(t);
+ assert.throws(()=>R.patch(saved,t,id),e=>e.code==='receipt_photo_conflict'&&e.buy.id===saved.buys[0].id&&e.buy.date==='2026-10-30');
+ const sameReading=R.patch(saved,{...first},await R.identify(first));assert(sameReading.result.duplicate);
+});
+test('replacing a misread purchase from the same photo undoes it and saves the new reading in one patch',async()=>{
+ const s=state(),first={...receipt(),imageHash:'photo',date:'2026-10-30'},saved={...s,...R.patch(s,first,await R.identify(first)).patch};
+ const t={...receipt(),imageHash:'photo'},id=await R.identify(t),op=R.patch(saved,t,id,{replaceId:saved.buys[0].id});
+ const after={...saved,...op.patch},record=after.buys.find(b=>b.id===op.result.id);
+ assert.equal(op.result.replaced,saved.buys[0].id);assert(!op.result.duplicate);assert.equal(record.date,t.date);assert.equal(record.receiptKey,id.key);
+ assert(after.buys.find(b=>b.id===saved.buys[0].id).voided);assert.equal(after.buys.filter(b=>!b.voided).length,1);
+ assert.equal(after.pantry[0].n,2500);assert(after.rev>saved.rev);
+ assert(R.patch(after,t,id).result.duplicate);
+ const other={...t,imageHash:'other'},otherId=await R.identify(other);assert.throws(()=>R.patch(saved,other,otherId,{replaceId:saved.buys[0].id}),/no es de esta foto/);
+});
