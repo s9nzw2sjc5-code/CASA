@@ -35,16 +35,33 @@
   }
   function duplicates(state,t,id){
     const buys=(state.buys||[]).filter(b=>!b.voided);
-    const exact=buys.find(b=>(id.imageHash&&b.imageHash===id.imageHash)||(id.key&&id.lines&&b.receiptKey===id.key&&b.lineFingerprint===id.lines)||(b.id===id.id)||(b.ticket&&b.date===t.date&&cents(b.total)===cents(t.total)&&norm(b.store)===norm(t.store)&&Array.isArray(b.items)&&signature(b.items)===signature(t.lines)));
+    // La misma foto solo es el mismo gasto si coinciden fecha, comercio e importe.
+    // Si se guardó antes con otra lectura, se avisa en lugar de dar por bueno el gasto antiguo.
+    const same=b=>b.date===t.date&&cents(b.total)===cents(t.total)&&norm(b.store)===norm(t.store);
+    const photo=id.imageHash?buys.find(b=>b.imageHash===id.imageHash&&!same(b)):null;
+    const exact=buys.find(b=>(id.imageHash&&b.imageHash===id.imageHash&&same(b))||(id.key&&id.lines&&b.receiptKey===id.key&&b.lineFingerprint===id.lines)||(b.id===id.id)||(b.ticket&&b.date===t.date&&cents(b.total)===cents(t.total)&&norm(b.store)===norm(t.store)&&Array.isArray(b.items)&&signature(b.items)===signature(t.lines)));
     const candidates=buys.filter(b=>b.date===t.date&&cents(b.total)===cents(t.total)&&(!b.store||norm(b.store)===norm(t.store)));
-    return {exact,candidates};
+    return {exact,candidates,photo};
   }
   function patch(state,t,id,options={}){
+    if(!options.replaceId)return apply(state,t,id,options);
+    // Sustituir una compra guardada con esta misma foto pero mal leída: se deshace
+    // y se guarda la nueva lectura en la misma transacción.
+    const previous=(state?.buys||[]).find(b=>b.id===options.replaceId);
+    if(!previous||previous.voided||!previous.ticket)throw new Error('La compra que ibas a sustituir ya no está guardada. Vuelve a revisar el tique.');
+    if(!id.imageHash||previous.imageHash!==id.imageHash)throw new Error('La compra que ibas a sustituir no es de esta foto. No se ha cambiado nada.');
+    const undone=undo(state,previous.id),restored=undone.result.restored;
+    const next=apply({...state,...undone.patch},t,id,{...options,replaceId:'',matchId:restored?previous.id:'',confirmNew:!restored});
+    const out={...undone.patch,...next.patch};assertData(out);
+    return {patch:out,result:{...next.result,replaced:previous.id}};
+  }
+  function apply(state,t,id,options={}){
     if(!state||!['buys','pantry','items'].every(k=>Array.isArray(state[k]))||!Number.isInteger(state.rev||0))throw new Error('El documento no tiene la estructura esperada de CASA. No se ha modificado.');
     state=normalizeHistory(copy(state));
     const v=validate(t);if(!v.ok)throw new Error(v.reasons.join('. '));
     const match=duplicates(state,t,id);
     if(match.exact)return {patch:{},result:{id:match.exact.id,duplicate:true}};
+    if(match.photo){const b=match.photo,e=new Error(`Esta foto ya está guardada como compra de ${b.store||'comercio sin nombre'} del ${b.date} por ${(cents(b.total)/100).toFixed(2).replace('.',',')} €, con otros datos. Puedes sustituirla por esta lectura en Opciones de la compra.`);e.code='receipt_photo_conflict';e.buy={id:b.id,store:b.store||'',date:b.date||'',total:cents(b.total)/100};throw e}
     if(match.candidates.length&&!t.pendingBuyId&&!options.matchId&&!options.confirmNew){const e=new Error('Hay una compra del mismo día e importe. Revisa si es el mismo gasto.');e.code='receipt_review';throw e}
     const matchId=t.pendingBuyId||options.matchId;
     const old=matchId?(state.buys||[]).find(b=>b.id===matchId):null;
@@ -160,6 +177,6 @@
     if(value&&typeof value==='object'&&Object.getPrototypeOf(value)===Object.prototype){for(const [key,item] of Object.entries(value))assertData(item,path+'.'+key);return}
     throw new Error('Dato no válido en '+path+'. No se ha enviado el tique.');
   }
-  const api={version:52,assertData,historyEntry,normalizeHistory,norm,cents,validDate,signature,validate,hash,identify,duplicates,patch,undo};
+  const api={version:53,assertData,historyEntry,normalizeHistory,norm,cents,validDate,signature,validate,hash,identify,duplicates,patch,undo};
   root.CasaReceipts=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:window);

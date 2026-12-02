@@ -1446,7 +1446,7 @@ async function receiptRemoteState(){
   return state;
 }
 async function commitTicket(t,options={},progress=()=>{}){
-  if(CasaReceipts.version!==52)throw new Error('Casa tiene una versión antigua abierta. Cierra esta revisión y pulsa Actualizar Casa.');
+  if(CasaReceipts.version!==53)throw new Error('Casa tiene una versión antigua abierta. Cierra esta revisión y pulsa Actualizar Casa.');
   const check=CasaReceipts.validate(t);if(!check.ok)throw new Error(check.reasons.join('. '));
   if(t.date>today())throw new Error('La fecha del tique no puede ser futura.');
   progress('Conectando con la casa…');
@@ -1518,6 +1518,7 @@ function ticketTranscription(text,meta={}){
       ov.remove();toast(receiptMessage(result)+(result.photoWarning?' · '+result.photoWarning:''));
     }catch(e){
       if(e.code==='receipt_review'){const t=receiptFromText(field.value,meta);ov.remove();ticketReview(t,field.value,{file:meta.file,draftKey:meta.draftKey,reasons:[e.message]});return}
+      if(e.code==='receipt_photo_conflict'){const t=receiptFromText(field.value,meta);ov.remove();const review=ticketReview(t,field.value,{file:meta.file,draftKey:meta.draftKey,reasons:[e.message],photoBuy:e.buy});receiptOfferReplace(review,e.buy);return}
       receiptSaveStatus(ov,receiptSaveError(e),true);
     }finally{receiptSaving(ov,false);busy=false;button.disabled=false}
   }
@@ -1559,6 +1560,7 @@ function ticketReview(t,text,opts={}){
   const stores=[...new Set([...ck().stores,...(t.store?[t.store]:[])])],pans=S.pantry||[];
   const pending=(S.buys||[]).find(b=>b.id===t.pendingBuyId&&b.receiptPending);
   const candidates=(opts.candidates||S.buys||[]).filter(b=>b.date===t.date&&CasaReceipts.cents(b.total)===CasaReceipts.cents(t.total)&&(!t.store||!b.store||norm(b.store)===norm(t.store)));
+  const photoBuy=opts.photoBuy||(t.imageHash?(S.buys||[]).find(b=>b.imageHash===t.imageHash&&b.ticket&&!b.voided&&!(b.date===t.date&&CasaReceipts.cents(b.total)===CasaReceipts.cents(t.total)&&norm(b.store)===norm(t.store))):null);
   const rows=t.lines.map((a,i)=>{
     const {plan,credits,prior,matches,selected,unknown}=receiptLineDefaults(a,t,pending),chooseShopping=matches.length>1&&!Array.isArray(a.plan?.shoppingIds),hasKg=a.reviewForm?.measure?a.reviewForm.measure==='kg':a.kg!==undefined,unitObserved=a.unitObserved===undefined?hasKg:a.unitObserved===true,stockScale=a.reviewForm?.perUnit??plan.amount/((hasKg?a.kg:a.units)||1);
     return `<details class="ck-tl receipt-product" data-receipt-row="${i}" data-validation-required="${!!(a.reviewRequired||unknown||a.readConfidence<.9)}" data-line-validated="${!!a.lineValidated}" data-read-confirmed="${!!a.lineValidated}" data-edited-fields="${esc(JSON.stringify(a.editedFields||[]))}" data-unit-observed="${unitObserved}" data-unmatched-correction="${!!a.unmatchedCorrection}" data-confirmed-key="${esc(a.confirmedKey||'')}" data-default-measure="${a.reviewForm?.defaultMeasure||(hasKg?'kg':'ud')}" data-default-stock-scale="${a.reviewForm?.defaultStockScale??stockScale}" data-default-stock-unit="${a.reviewForm?.defaultStockUnit||plan.unit}">
@@ -1588,7 +1590,7 @@ function ticketReview(t,text,opts={}){
     <div class="receipt-product-heading"><h4>Artículos <span id="tkLineCount"></span></h4><button type="button" class="receipt-inline-action" id="tkAddLine">+ Añadir</button></div>
     <div class="receipt-filters"><button type="button" class="on" data-receipt-filter="all" aria-pressed="true">Todos <span id="tkAllCount"></span></button><button type="button" data-receipt-filter="issues" aria-pressed="false">Por revisar <span id="tkIssueCount"></span></button></div><p id="tkFilterEmpty" class="hint" hidden>Los campos están completos. Comprueba los importes con la foto para resolver la diferencia.</p>
     <div class="receipt-products">${rows}</div>
-    <details class="receipt-final-options"><summary>Opciones de la compra</summary><label class="receipt-include"><input type="checkbox" id="f_rm" checked> Quitar de Compras los productos identificados</label><label for="f_as">¿Ya habíais apuntado este gasto?</label><select class="field" id="f_as"><option value="">Comprobar automáticamente</option>${candidates.map(b=>`<option value="${esc(b.id)}">${b.ticket?'Ya guardado:':'Completar'} ${esc(b.store||'compra')} · ${esc(b.date)} · ${eur(b.total)}</option>`).join('')}<option value="__new">Es una compra distinta</option></select><p class="hint">Se comprueba si el ticket ya existe para evitar duplicar el gasto y los productos.</p></details>
+    <details class="receipt-final-options"><summary>Opciones de la compra</summary><label class="receipt-include"><input type="checkbox" id="f_rm" checked> Quitar de Compras los productos identificados</label><label for="f_as">¿Ya habíais apuntado este gasto?</label><select class="field" id="f_as"><option value="">Comprobar automáticamente</option>${candidates.map(b=>`<option value="${esc(b.id)}">${b.ticket?'Ya guardado:':'Completar'} ${esc(b.store||'compra')} · ${esc(b.date)} · ${eur(b.total)}</option>`).join('')}${photoBuy?`<option value="__replace:${esc(photoBuy.id)}">Sustituir la compra guardada con esta foto: ${esc(photoBuy.store||'compra')} · ${esc(photoBuy.date)} · ${eur(photoBuy.total)}</option>`:''}<option value="__new">Es una compra distinta</option></select><p class="hint">Se comprueba si el ticket ya existe para evitar duplicar el gasto y los productos.</p></details>
     <details class="receipt-final-options"><summary>Texto leído y otras herramientas</summary><button type="button" class="receipt-inline-action" id="tkBackToText">Editar transcripción</button><pre class="ck-pre">${esc(text)}</pre></details><p id="tkStatus" role="status" class="hint" hidden></p>`,{autoFocus:false,saveLabel:'Guardar compra',onSave:()=>{run();return false}});
   ov.classList.add('receipt-save-sheet','receipt-review-sheet');
   const sheetBody=ov.querySelector('.sheet'),actions=ov.querySelector('.actions'),content=document.createElement('div');content.className='receipt-review-body';
@@ -1661,8 +1663,8 @@ function ticketReview(t,text,opts={}){
     try{const check=sum();if(!check.ok){if(check.issues.length)receiptFocusIssue(ov,check.issues[0]);else{ov.dataset.receiptFilter='all';sum();if(opts.file)receiptShowPhoto(opts.file);else{const price=ov.querySelector('[data-pr]');if(price){price.focus({preventScroll:true});price.scrollIntoView({block:'center'})}else ov.querySelector('#tkBalance').scrollIntoView({block:'start'})}}return}}
     catch(e){receiptSaveStatus(ov,e.message||'No se pueden leer los datos. Tus cambios se conservan.',true);return}
     const button=ov.querySelector('[data-s="ok"]');busy=true;button.disabled=true;
-    try{clearTimeout(draftTimer);persistReview();receiptSaving(ov,true);const receipt=receiptConfirmReading(collect()),choice=val(ov,'f_as');const result=await saveReceiptPurchase(receipt,opts.file,{removePurchased:ov.querySelector('#f_rm').checked,matchId:choice&&choice!=='__new'?choice:'',confirmNew:choice==='__new'},message=>receiptSaveStatus(ov,message),opts.draftKey);ov.dataset.receiptComplete='true';clearTimeout(draftTimer);ov.remove();toast(receiptMessage(result)+(result.photoWarning?' · '+result.photoWarning:''))}
-    catch(e){receiptSaveStatus(ov,receiptSaveError(e),true)}finally{receiptSaving(ov,false);busy=false;button.disabled=false}
+    try{clearTimeout(draftTimer);persistReview();receiptSaving(ov,true);const receipt=receiptConfirmReading(collect()),choice=val(ov,'f_as');const replaceId=choice.startsWith('__replace:')?choice.slice(10):'';const result=await saveReceiptPurchase(receipt,opts.file,{removePurchased:ov.querySelector('#f_rm').checked,matchId:choice&&choice!=='__new'&&!replaceId?choice:'',confirmNew:choice==='__new',replaceId},message=>receiptSaveStatus(ov,message),opts.draftKey);ov.dataset.receiptComplete='true';clearTimeout(draftTimer);ov.remove();toast(receiptMessage(result)+(result.photoWarning?' · '+result.photoWarning:''))}
+    catch(e){receiptSaveStatus(ov,receiptSaveError(e),true);if(e.code==='receipt_photo_conflict')receiptOfferReplace(ov,e.buy)}finally{receiptSaving(ov,false);busy=false;button.disabled=false}
   }
   return ov;
 }

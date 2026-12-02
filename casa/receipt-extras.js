@@ -54,6 +54,14 @@ async function resumeReceiptDraft(id){
   ov.querySelector('#f_rm').checked=draft.options?.removePurchased!==false;
   const choice=draft.options?.confirmNew?'__new':draft.options?.matchId||'';if([...ov.querySelector('#f_as').options].some(o=>o.value===choice))ov.querySelector('#f_as').value=choice;
 }
+// La foto ya se guardó con otra lectura: se ofrece sustituir esa compra y se deja elegida.
+function receiptOfferReplace(ov,buy){
+  const select=ov.querySelector('#f_as');if(!select||!buy?.id)return;
+  const value='__replace:'+buy.id;
+  if(![...select.options].some(o=>o.value===value)){const option=document.createElement('option');option.value=value;option.textContent=`Sustituir la compra guardada con esta foto: ${buy.store||'compra'} · ${buy.date} · ${eur(buy.total)}`;select.insertBefore(option,select.querySelector('option[value="__new"]'))}
+  select.value=value;const details=select.closest('details');if(details)details.open=true;
+  const status=ov.querySelector('[data-receipt-save-status]');if(status)status.textContent+=' Ya está elegido: pulsa «Guardar compra» para sustituirla.';
+}
 function receiptSaveError(e){return (e.message||'No se ha podido guardar. Reintenta este mismo ticket.')+(e.draftSaved?' La transcripción queda pendiente en Compras para retomarla sin repetir la foto.':'')}
 function receiptDeadline(promise,ms,message){
   return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(message)),ms);Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value)},error=>{clearTimeout(timer);reject(error)})});
