@@ -95,7 +95,7 @@ const { chromium } = require("playwright"),
     await p.locator(".tz-back").click();
     assert.equal(await p.locator(".tz-zones").count(), 1);
 
-    // 4) Sin menús: «¿Cambio de planes?» con botones directos y enlaces a Plan y rutinas, Consejos y Personas
+    // 4) Sin menús: «¿Cambio de planes?» con botones directos y enlaces a Plan y rutinas y Consejos (sin Personas)
     assert.equal(await p.locator("[data-act=taskOrganize]").count(), 0);
     assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".tz-tools .tz-org b")].map((b) => b.textContent).filter((t) => t !== "Repartir lo atrasado")), ["Hoy no puedo", "Me voy unos días"]);
     await p.locator('[data-act=taskView][data-v=todas]').click();

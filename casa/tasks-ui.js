@@ -73,7 +73,7 @@ function lateCleaningCount(){try{return priorityPlan().plan.filter(p=>p.from<tod
 function organizeButton(){
  const late=lateCleaningCount(),b=(act,i,t,d)=>`<button type="button" data-act="${act}"><span aria-hidden="true">${i}</span><span><b>${t}</b><small>${d}</small></span><span aria-hidden="true">›</span></button>`;
  return`<section class="tz-tools" aria-label="Cambio de planes"><p class="tz-h2" role="heading" aria-level="2">¿Cambio de planes?</p><div class="tz-org">${late?b('taskPriority','⚡','Repartir lo atrasado',`${plural(late,'tarea atrasada','tareas atrasadas')}, repartidas sin cargar ningún día`):''}${b('skipCleaningDay','🌙','Hoy no puedo','Solo lo básico; lo demás, desde mañana')}${b('awaySheet','✈️','Me voy unos días','La limpieza se reparte desde la vuelta')}</div>
- <p class="tz-links"><button class="link" data-act="taskMode" data-v="routines">🧽 Plan y rutinas</button><button class="link" data-act="tipsLibrary">💡 Consejos</button><button class="link" data-act="people">👥 Personas</button></p></section>`;
+ <p class="tz-links"><button class="link" data-act="taskMode" data-v="routines">🧽 Plan y rutinas</button><button class="link" data-act="tipsLibrary">💡 Consejos</button></p></section>`;
 }
 const personNote=()=>ui.personFilter==='all'?'':`<p class="hint tz-person">Viendo solo lo de ${esc((person(ui.personFilter)||{name:'Conjunto'}).name)} · <button class="link" data-act="pFilter" data-v="all">Ver de todos</button></p>`;
 
