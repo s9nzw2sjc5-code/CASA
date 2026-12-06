@@ -228,6 +228,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .tz-done .tz-list{border:0!important;border-radius:0 0 14px 14px}
 .tz-organize{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;margin:14px 0 4px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-weight:700;font-size:1rem;color:var(--ink)}
 .tz-organize span:last-child{color:var(--muted);font-size:1.4rem}
+.tz-tools{margin-top:18px}.tz-tools .tz-h2{font-weight:700}.tz-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:14px 0 4px}
 .tz-zones{display:grid;gap:10px}
 .tz-zone{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);text-align:left;color:var(--ink)}
 .tz-ic{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:1.5rem;background:color-mix(in srgb,var(--c-tareas) 10%,var(--surface))}
@@ -1208,7 +1209,7 @@ function vHoy(){
   // Lo atrasado no se lista en Hoy: solo un aviso que lleva a Tareas, donde sí aparece
   if(lateRows.length)h+=`<button class="late-note" data-act="tab" data-v="tareas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lateRows.length}</b><small>Están en Tareas</small></span><span aria-hidden="true">›</span></button>`;
   h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?ul(nowRows.map(x=>x.lastDone===t?tzRow(x,{done:true}):taskRow(x))):`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`);
-  h+=`<div class="task-options"><p class="hint">Aquí está lo básico y lo que elijas. En Tareas verás sugerencias de lo que más falta hace y cuánto lleva sin hacerse.</p><button class="btn" data-act="tab" data-v="tareas">Elegir qué hago hoy</button><button class="btn sec" data-act="reorganize">↕ Reorganizar</button></div>`;
+  h+=`<div class="task-options"><p class="hint">Aquí está lo básico y lo que elijas. En Tareas verás sugerencias de lo que más falta hace y cuánto lleva sin hacerse.</p><button class="btn" data-act="tab" data-v="tareas">Elegir qué hago hoy</button><button class="btn sec" data-act="skipCleaningDay">🌙 Hoy no puedo</button></div>`;
   if(repRems.length)h+=sec('⏰','Recordatorios','var(--c-recordar)',ul(repRems.map(remRow)));
   const petSoon=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
   if(petSoon.length)h+=sec('🐶','Ringo','var(--c-ringo)',ul(petSoon.map(petRow)),'<button class="link" data-act="tab" data-v="ringo">Ver todo</button>');
@@ -1218,7 +1219,7 @@ function vHoy(){
   return h;
 }
 
-/* «Reorganizar → Mover a mano»: null = fuera del modo; Set = tareas marcadas (solo en memoria) */
+/* «Seleccionar varias» (en Todas): null = fuera del modo; Set = tareas marcadas (solo en memoria) */
 let reorgSel=null;
 const byDateTime=(a,b)=>String(a.date||'9').localeCompare(String(b.date||'9'))||String(a.time||'99:99').localeCompare(String(b.time||'99:99'));
 // Cada tarea pendiente cae en una sola sección: atrasadas, hoy, mañana, próximos días o sin fecha
@@ -1296,7 +1297,7 @@ function vTareasAll(inTabs){
   let h=inTabs?'':`<h1>Tareas</h1><p class="sub">${pend.length} pendiente${pend.length===1?'':'s'}</p>`;
   if(!inTabs)h+=`${heroStats([[pend.filter(x=>x.date===t).length,'hoy'],[pend.filter(x=>x.date&&x.date<t).length,'de antes'],[pend.filter(x=>!x.date).length,'sin fecha'],[done.length,'hechas']])}`;
   h+=`<div class="task-toolbar"><small>${esc({pend:'Pendientes',done:'Hechas',all:'Todas'}[ui.taskFilter]||'Pendientes')} · ${ui.personFilter==='all'?'Todos':esc(person(ui.personFilter)?.name||'Conjunto')}</small><button class="link" data-act="taskFilters">Filtrar</button></div>`;
-  if(reorgSel!==null)h+=`<button class="link" data-act="reorgStart">Cerrar «Mover a mano»</button>`;
+  h+=reorgSel!==null?`<button class="link" data-act="reorgStart">Terminar de seleccionar</button>`:`<button class="link" data-act="reorgStart">☑️ Seleccionar varias para moverlas</button>`;
   if(reorgSel!==null)return h+reorgPanel(pend);
   h+=`<div class="quick"><input class="field" id="qNoDate" placeholder="Añadir algo sin fecha" enterkeyhint="done"><button class="btn" data-act="quickNoDate">Añadir</button></div>`;
   const groups=[];

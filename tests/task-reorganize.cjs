@@ -113,7 +113,7 @@ const { chromium } = require("playwright"),
     await p.locator("[data-act=taskFilters]").click(); await p.locator("#taskStatus").selectOption("pend"); await p.locator(".overlay [data-s=ok]").last().click();
 
     // 2) Reorganizar pendientes: selección, mover en bloque y deshacer de una vez.
-    await p.evaluate(() => ACT.reorganize()); await p.locator('.overlay [data-reorg="hand"]').click();
+    await p.locator('#app [data-act=reorgStart]').click();
     assert.equal(await p.locator(".reorg-row").count(), 7);
     assert.equal(await p.locator("#fab").isHidden(), true);
     const lavadora = await p.locator(".reorg-row", { hasText: "Poner la lavadora" }).innerText();
@@ -223,9 +223,9 @@ const { chromium } = require("playwright"),
       assert.equal(res.dates["c-week"], res.week, "la semanal salta la vez perdida y sigue su ritmo");
       assert.equal(res.r.spread, 7);
     }
-    await p.evaluate(() => ACT.reorganize()); await p.locator('.overlay [data-reorg="hand"]').click();
+    await p.locator('#app [data-act=reorgStart]').click();
     await p.locator('[data-act=reorgStart]').click();
-    await p.evaluate(() => ACT.reorganize()); await p.locator('.overlay [data-reorg="away"]').click();
+    await p.evaluate(() => ACT.awaySheet());
     await p.locator("#reorgAway").fill("5");
     await p.locator(".overlay [data-s=ok]").click();
     const away = await p.evaluate(() => Object.fromEntries(S.tasks.map((x) => [x.id, x.date])));
@@ -236,7 +236,7 @@ const { chromium } = require("playwright"),
     assert.equal(await p.evaluate(() => JSON.stringify(S.tasks)), awayBefore);
     assert.equal(await p.evaluate(() => document.body.scrollWidth <= innerWidth + 2), true, "sin desbordar");
     if (process.env.SHOT) { await p.locator(".reorg-away").scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOT }); }
-    await p.evaluate(() => ACT.reorganize()); await p.locator('.overlay [data-reorg="hand"]').click();
+    await p.locator('#app [data-act=reorgStart]').click();
 
     assert.deepEqual(errors, [], "errores de página");
     console.log("task-reorganize: OK");

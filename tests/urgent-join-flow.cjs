@@ -109,7 +109,7 @@ const { chromium } = require("playwright"),
     assert.equal(await p.evaluate(() => [...document.querySelectorAll("#app h2")].find((h) => h.textContent === "Hoy").nextElementSibling.querySelector(".row-title").textContent), "Limpiar la fuente de Ringo", "primera en Hoy");
     await p.evaluate(() => ACT.toTomorrow({ id: "fuente" }));
     assert.equal((await task("fuente")).date, await today());
-    await p.evaluate(() => ACT.reorganize()); await p.locator('.overlay [data-reorg="hand"]').click();
+    await p.locator('#app [data-act=reorgStart]').click();
     await p.locator(".reorg-row", { hasText: "Limpiar la fuente" }).locator(".row-main").click();
     await p.locator(".reorg-row", { hasText: "Limpiar baño" }).locator(".row-main").click();
     const banoBefore = (await task("bano")).date;
