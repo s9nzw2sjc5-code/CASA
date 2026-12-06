@@ -1,6 +1,6 @@
 // Permite abrir la app sin conexión. Primero intenta la red (para recibir siempre
 // la última versión) y, si no hay, usa la copia guardada.
-const CACHE = 'casa-v188';
+const CACHE = 'casa-v189';
 const OCR_CACHE = 'casa-ocr-ppocrv4-1';
 const SHELL = ['cleaning-pace.js?v=185','cleaning-view.js?v=185','push.js?v=185','./', 'index.html', 'icons/icon.svg', 'config.js', 'sync.js?v=185', 'shopping-recommendations.js?v=185', 'household-insights.js?v=185', 'household-ui.js?v=185', 'document-files.js?v=185', 'document-photo.js?v=185', 'home-model.js?v=185', 'cleaning-links.js?v=185', 'home-ui.js?v=185', 'cocina.js?v=185', 'product-photo.js?v=185', 'product-photo-ui.js?v=185', 'receipts.js?v=185', 'receipt-image.js?v=185', 'receipt-layout.js?v=185', 'receipt-ocr.js?v=185', 'receipt-extras.js?v=185', 'house-plan.js?v=185', 'house-plan-ui.js?v=185', 'lidl-ui.js?v=185', 'mama.js?v=185', 'avisos.js?v=185', 'tasks-ui.js?v=185', 'lidl.json', 'mercadona.json', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];

@@ -84,31 +84,31 @@ const { chromium } = require("playwright"),
     assert.equal(zones["Otras tareas"], "1 pendiente");
     assert.match(await p.locator(".tz-soon").innerText(), /Nevera/);
 
-    // 3) Ficha de una zona: progreso, lista, «Continuar otro día» (lo urgente no se mueve) y volver
+    // 3) Ficha de una zona: progreso, lista, el mismo «Reorganizar» de siempre (sin «Continuar otro día») y volver
     await p.locator('.tz-zone[data-v="banos"]').click();
     assert.match(await p.locator(".tz-ptitle").innerText(), /Baños/);
     assert.match(await p.locator(".tz-page .tz-count").innerText(), /Esta semana · 0 de 2 hechas/);
     await p.locator('.tz-page [data-act=toggleTask][data-id="bano"]').click();
     assert.match(await p.locator(".tz-page .tz-count").innerText(), /Esta semana · 1 de 2 hechas/);
-    await p.locator("[data-act=taskZoneLater]").click();
-    const tomorrow = await p.evaluate(() => addDays(today(), 1));
-    assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "espejo").date), tomorrow);
-    assert.equal(await p.evaluate(() => reorgSel), null, "no abre Reorganizar");
-    assert.match(await p.locator("#toast").innerText(), /1 tarea movida a mañana/);
-    await p.locator(".toast-undo").click();
-    assert.notEqual(await p.evaluate(() => S.tasks.find((t) => t.id === "espejo").date), tomorrow);
+    assert.equal(await p.locator("[data-act=taskZoneLater]").count(), 0, "sin «Continuar otro día»");
+    await p.locator(".tz-page [data-act=reorganize]").click();
+    assert.equal(await p.locator(".overlay [data-reorg]").count(), 4);
+    await p.locator(".overlay [data-s=cancel]").click();
     await p.locator(".tz-back").click();
     assert.equal(await p.locator(".tz-zones").count(), 1);
 
-    // 4) Organizar limpieza reúne Reorganizar (con «Estoy fuera»), plan, rutinas, consejos y personas
+    // 4) Organizar limpieza: un solo «Reorganizar» (con sus cuatro casos) y un solo «Plan y rutinas»
     await p.locator("[data-act=taskOrganize]").click();
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".tz-org b")].map((b) => b.textContent)), ["Reorganizar por prioridad", "Reorganizar pendientes", "Plan de limpieza", "Limpieza por frecuencia", "Consejos de limpieza", "Personas"]);
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".tz-org b")].map((b) => b.textContent)), ["Reorganizar", "Plan y rutinas", "Consejos de limpieza", "Personas"]);
     await p.locator('[data-org="reorg"]').click();
-    assert.equal(await p.locator(".reorg-away").count(), 1);
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".overlay [data-reorg] b")].map((b) => b.textContent)), ["Repartir lo atrasado", "Hoy no puedo", "Estoy fuera unos días", "Mover a mano"]);
+    await p.locator('.overlay [data-reorg="hand"]').click();
+    assert.equal(await p.locator(".reorg").count(), 1);
     await p.locator("[data-act=reorgStart]").click();
     await p.locator("[data-act=taskOrganize]").click();
-    await p.locator('[data-org="routines"]').click();
-    assert.match(await p.locator("#app h1").first().innerText(), /Limpieza/);
+    await p.locator('[data-org="plan"]').click();
+    assert.match(await p.locator("#app h1").first().innerText(), /Plan y rutinas/);
+    assert.equal(await p.locator("#app [data-act=housePlan]").count(), 1);
     await p.locator('[data-act=taskMode][data-v=tasks]').click();
 
     // 5) Todas: la vista de siempre, con Sin fecha y el calendario de temporada
@@ -185,11 +185,11 @@ const { chromium } = require("playwright"),
 
     // Rutinas de limpieza con las zonas del plan guardadas como {chosen, known} (lo que guarda el plan): sin error
     await p.evaluate(() => { S.cook = { ...S.cook, housePlanZones: { chosen: ["cocina", "banoPrincipal"], known: CasaHousePlan.ZONES.map((z) => z[0]) } }; ui.view = "tareas"; ui.taskMode = "tasks"; ui.taskView = "todas"; render(); });
-    await p.locator('[data-act=taskMode][data-v="routines"]').click();
+    await p.evaluate(() => ACT.taskMode({ v: "routines" }));
     for (const cv of ["today", "frequency", "zone", "all"]) {
       await p.evaluate((cv) => { ui.cleaningView = cv; render(); }, cv);
       assert.equal(await p.locator(".tz-error").count(), 0, "rutinas " + cv + " sin error");
-      assert.match(await p.locator("#app h1").first().innerText(), /Limpieza/);
+      assert.match(await p.locator("#app h1").first().innerText(), /Plan y rutinas/);
     }
     await p.evaluate(() => { ui.taskMode = "tasks"; render(); });
 
@@ -339,7 +339,7 @@ const { chromium } = require("playwright"),
     assert.deepEqual(await p.evaluate(() => [S.tasks.filter((t) => t.title === "fregar todo el salón").length, S.routines[0].taskIds.includes("loose"), S.tasks.find((t) => t.id === "loose").repeat]), [1, true, "weekly"]);
     await p.evaluate(() => { S.tasks = S.tasks.filter((t) => !["rep1", "sl1b", "loose"].includes(t.id)); S.routines = []; save(); });
 
-    // ⚡ Reorganizar por prioridad: reparte lo acumulado sin pasar del tiempo de cada día; importantes primero; urgentes se quedan
+    // ↕ Reorganizar → ⚡ Repartir lo atrasado: reparte lo acumulado sin pasar del tiempo de cada día; importantes primero; urgentes se quedan
     await p.evaluate(() => {
       const t = today(), a = (n) => addDays(t, n), base = { who: "yo", notes: "", done: false, repeat: "weekly" };
       const keys = ["cocina-semanal", "bano-principal", "dormitorio", "salon", "escaleras", "lavadero", "doblar-1", "entrada", "patio", "nevera", "horno"];
@@ -347,8 +347,9 @@ const { chromium } = require("playwright"),
       S.tasks.push({ ...base, id: "prImp", title: "Pagar el seguro", date: a(-1), repeat: "none", important: true }, { ...base, id: "prUrg", title: "Fuente urgente", date: a(-2), urgent: true });
       save(); ui.view = "tareas"; ui.taskView = "hoy"; ui.taskZone = null; ui.personFilter = "all"; render();
     });
-    await p.locator("[data-act=taskPriority]").click();
-    assert.match(await p.locator(".overlay").last().innerText(), /Reorganizar por prioridad[\s\S]*Hoy/);
+    await p.locator("#app [data-act=reorganize]").click();
+    await p.locator('.overlay [data-reorg="prio"]').click();
+    assert.match(await p.locator(".overlay").last().innerText(), /Repartir lo atrasado[\s\S]*Hoy/);
     const before = await p.evaluate(() => JSON.stringify(S.tasks.map((t) => [t.id, t.date])));
     const skipped = await p.evaluate(() => priorityPlan().plan.filter((r) => r.skip).map((r) => r.id));
     await p.locator(".overlay [data-s=ok]").last().click();

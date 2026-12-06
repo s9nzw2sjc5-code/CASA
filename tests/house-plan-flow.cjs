@@ -110,7 +110,7 @@ const P = require("../casa/house-plan.js");
     // 3) Plan de limpieza: zonas, recuento, creación, deshacer y sin duplicados
     await p.evaluate(() => { ui.view = "tareas"; render(); });
     await p.evaluate(() => { ui.taskView = "todas"; render(); });
-    await p.evaluate(() => document.querySelectorAll("details.task-options").forEach((d) => (d.open = true))); await p.locator("#app [data-act=housePlan]:visible").first().click();
+    await p.evaluate(() => ACT.housePlan());
     assert.match(await p.locator("[data-plan-count]").innerText(), new RegExp("Se crearán " + P.ITEMS.length + " tareas"));
     await p.locator('[data-plan-zone="gimnasio"]').uncheck();
     const expected = P.ITEMS.length - P.ITEMS.filter((i) => i.zone === "gimnasio").length;
@@ -120,13 +120,13 @@ const P = require("../casa/house-plan.js");
     assert.equal(await planCount(), expected);
     await p.locator(".toast-undo").click();
     assert.equal(await planCount(), 0);
-    await p.evaluate(() => document.querySelectorAll("details.task-options").forEach((d) => (d.open = true))); await p.locator("#app [data-act=housePlan]:visible").first().click();
+    await p.evaluate(() => ACT.housePlan());
     await p.locator('[data-plan-zone="gimnasio"]').uncheck();
     await p.locator("#planWho").selectOption("alternar");
     await ok();
     assert.equal(await planCount(), expected);
     assert.deepEqual(await p.evaluate(() => [...new Set(S.tasks.filter((t) => t.plan === "casa").map((t) => t.who))].sort()), ["juanma", "yo"]);
-    await p.evaluate(() => document.querySelectorAll("details.task-options").forEach((d) => (d.open = true))); await p.locator("#app [data-act=housePlan]:visible").first().click();
+    await p.evaluate(() => ACT.housePlan());
     assert.match(await p.locator(".overlay").innerText(), new RegExp("Ya tienes " + expected + " tareas del plan"));
     // Recuerda las zonas elegidas: el gimnasio sigue desmarcado y no hay nada nuevo que crear
     assert.equal(await p.locator('[data-plan-zone="gimnasio"]').isChecked(), false);
@@ -149,7 +149,7 @@ const P = require("../casa/house-plan.js");
     await p.locator(".overlay [data-ts-tip]").click();
     assert.match(await p.locator(".overlay").last().innerText(), /Cintas de las persianas/);
     while (await p.locator(".overlay").count()) await p.locator(".overlay [data-s=cancel]").last().click();
-    await p.evaluate(() => document.querySelectorAll("details.task-options").forEach((d) => (d.open = true))); await p.locator("#app [data-act=tipsLibrary]:visible").first().click();
+    await p.evaluate(() => ACT.tipsLibrary());
     assert.equal(await p.locator(".overlay .tips-lib details").count(), Object.keys(P.TIPS).length);
     await p.locator(".overlay [data-s=cancel]").click();
 

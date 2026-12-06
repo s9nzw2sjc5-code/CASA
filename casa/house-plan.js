@@ -83,7 +83,7 @@
   {key:'lavadero',min:10,zone:'lavadero',kind:'week',day:4,title:'Lavadero: limpiar la pila y el suelo'},
   {key:'secadora-filtro',min:5,zone:'secadora',kind:'week',day:4,tip:'secadoraFiltro',title:'Secadora: vaciar el filtro de pelusa y el depósito',notes:'Lo ideal es hacerlo después de cada secado: seca mejor, gasta menos y evita riesgo de incendio.'},
   {key:'escaleras',min:20,zone:'escaleras',kind:'week',day:5,tip:'escaleras',title:'Escaleras: barrer y fregar',notes:'De arriba abajo. El pasamanos, con un paño húmedo.'},
-  {key:'repaso-semana',min:5,zone:null,kind:'week',day:6,title:'Repaso de la semana: mirar pendientes y reorganizar',notes:'5 minutos: en Tareas → Reorganizar pendientes, pasa lo atrasado a días con hueco.'},
+  {key:'repaso-semana',min:5,zone:null,kind:'week',day:6,title:'Repaso de la semana: mirar pendientes y reorganizar',notes:'5 minutos: en Limpieza → ↕ Reorganizar → Repartir lo atrasado, pasa lo atrasado a días con hueco.'},
   // Colada entre semana: dos lavadoras y dos días de doblar, para no llegar al fin de semana con la cesta llena
   {key:'lavadora-1',min:10,zone:'ropa',kind:'week',day:0,tip:'lavar',title:'Día de colada: poner lavadoras',notes:'La tarjeta del tiempo te dice dónde tender hoy.'},
   {key:'doblar-1',min:15,zone:'ropa',kind:'week',day:1,tip:'doblar',title:'Doblar y guardar la ropa limpia'},

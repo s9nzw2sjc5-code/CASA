@@ -83,21 +83,21 @@ await p.evaluate(()=>{ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.
 // La otra pantalla (Tareas → 🧹 Limpieza → Mostrar «Para hoy») enseña lo mismo y no lista lo atrasado
 await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false};S.cook={...S.cook,lightDay:'',lightKeep:[]};
  S.tasks=[{...b,id:'foto',title:'Echar foto papeles altea',urgent:true,date:a(-3),time:'17:45'},{...b,id:'toallas',title:'Lavar toallas',repeat:'weekly',date:a(-3)},{...b,id:'inv',title:'Cuarto de invitados: ventilar y quitar el polvo',repeat:'custom',every:2,unit:'w',date:a(-3)}];
- ui.view='tareas';ui.taskMode='routines';ui.cleaningView='today';render()});
+ ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';render()});
 assert.deepEqual(await forToday(),['foto'],'solo lo fijo (urgente)');
 assert.deepEqual((await sugIds()).sort(),['inv','toallas']);
 assert.equal(await p.locator('text=Pasar a hoy').count(),0);
 assert.equal(await p.locator('#tabs [data-v=tareas] .badge').innerText(),'1','el número de Tareas no cuenta la limpieza sin elegir');
 if(process.env.SHOT2){await p.evaluate(()=>{$('#app').scrollTop=0});await p.screenshot({path:process.env.SHOT2})}
 // En «Todas», «Hoy» de una tarea de limpieza la elige para hoy (sin cambiar su fecha)
-await p.evaluate(()=>{ui.cleaningView='all';render()});
+await p.evaluate(()=>{ui.taskMode='routines';render();document.querySelectorAll('details.cleaning-group').forEach(d=>d.open=true)});
 const was=await p.evaluate(()=>S.tasks.find(t=>t.id==='toallas').date);
 await p.locator('.task-row',{hasText:'Lavar toallas'}).locator('[data-day=hoy]').click();
 assert.deepEqual(await p.evaluate(()=>[dayPicks(),S.tasks.find(t=>t.id==='toallas').date]),[['toallas'],was]);
 await p.evaluate(()=>{ui.view='hoy';render()});assert((await p.locator('#app').innerText()).includes('Lavar toallas'),'sale en Hoy');
-await p.evaluate(()=>{ui.view='tareas';ui.taskMode='routines';ui.cleaningView='today';render()});
+await p.evaluate(()=>{ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';render()});
 // Por frecuencia: botones «Hoy» y «Mañana» juntos en cada tarea
-await p.evaluate(()=>{S.cook={...S.cook,lightDay:'',lightKeep:[],nextPicks:null};S.tasks.push({id:'luz',title:'Pagar la luz',date:addDays(today(),-1),who:'ambos',repeat:'none',notes:'',done:false});ui.cleaningView='frequency';render();document.querySelectorAll('details.cleaning-group').forEach(d=>d.open=true)});
+await p.evaluate(()=>{S.cook={...S.cook,lightDay:'',lightKeep:[],nextPicks:null};S.tasks.push({id:'luz',title:'Pagar la luz',date:addDays(today(),-1),who:'ambos',repeat:'none',notes:'',done:false});ui.taskMode='routines';render();document.querySelectorAll('details.cleaning-group').forEach(d=>d.open=true)});
 const row=(title)=>p.locator('.task-row',{hasText:title});
 assert.equal(await row('Lavar toallas').locator('.day-btns .day-btn').count(),2,'Hoy y Mañana juntos');
 assert.equal(await p.locator('text=Pasar a hoy').count(),0,'sin «Pasar a hoy»');

@@ -6,7 +6,7 @@ await p.waitForFunction(()=>S.tasks.find(t=>t.id==='s').date===addDays(today(),3
 assert(await p.locator('[data-act=toggleTask][data-id=k]').count());
 assert.equal(await p.locator('[data-act=toggleTask][data-id=b0]').count(),0);
 assert(await p.locator('[data-act=toggleTask][data-id=u]').count());
-await p.locator('[data-act=skipCleaningDay]').click();assert(await p.locator('[data-light-keep=k]').isChecked());await p.locator('.overlay [data-s=ok]').click();
+await p.locator('#app [data-act=reorganize]').click();await p.locator('.overlay [data-reorg=light]').click();assert(await p.locator('[data-light-keep=k]').isChecked());await p.locator('.overlay [data-s=ok]').click();
 assert(await p.evaluate(()=>S.tasks.filter(t=>t.id.startsWith('b')).every(t=>t.date>today()&&!t.done&&t.skippedCount===1)&&S.tasks.find(t=>t.id==='u').date===today()));
 assert(await p.evaluate(()=>{const by={};S.tasks.filter(t=>t.id.startsWith('b')).forEach(t=>by[t.date]=(by[t.date]||0)+1);return Object.keys(by).length>=2&&Object.entries(by).every(([d,n])=>n<=CasaCleaningPace.capFor(d).count)}));
 await p.locator('.check[data-act=toggleTask][data-id=k]').click();assert(await p.evaluate(()=>S.tasks.find(t=>t.id==='k').lastDone===today()));

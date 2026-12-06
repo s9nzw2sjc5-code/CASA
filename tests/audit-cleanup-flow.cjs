@@ -129,7 +129,7 @@ const { chromium } = require("playwright"),
     await tab("semana");
     assert.equal(await p.locator("#app [data-act=week], #app [data-act=calMode]").count(), 0);
     await tab("tareas");
-    await p.locator('[data-act=taskMode][data-v="routines"]').click();
+    await p.evaluate(() => ACT.taskMode({ v: "routines" }));
     assert.equal(await p.locator(".home-other-routine, [data-act=newRoutine]").count(), 0);
     assert.equal(await p.locator('[data-act=cleaningRoutine][data-id="clasica"]').count(), 0, "la rutina antigua ya es tareas");
     await p.locator('[data-act=taskMode][data-v="tasks"]').click();
@@ -170,7 +170,7 @@ const { chromium } = require("playwright"),
     assert.deepEqual(await p.evaluate(() => S.routines.find((r) => r.title === "Limpieza semanal").taskIds.sort()), ["lw1", "lw2"]);
     assert.match(await p.locator("#toast").innerText(), /Rutinas de limpieza agrupadas: 1 repetida unida/);
     await tab("tareas");
-    await p.locator('[data-act=taskMode][data-v="routines"]').click();
+    await p.evaluate(() => ACT.taskMode({ v: "routines" }));
     const sug = await p.evaluate(() => CasaCleaningLinks.groups(S).map((g) => g.title));
     assert.deepEqual(sug.filter((t) => t === "Limpieza semanal").length, 1, "una sola sugerencia semanal");
 
