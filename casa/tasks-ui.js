@@ -61,10 +61,11 @@ function tzRow(t,{done=false,showDate=false,simple=false,unpick=false}={}){
  const meta=[t.urgent&&!done?'<span class="urgent-tag" title="Urgente">❗</span>':'',wet?'<span class="tz-wet">🌧️ mejor en día seco</span>':'',`<span>${esc(z.name)}</span>`,min?`<span class="tz-min">${min} min</span>`:'',
   unpick&&!done?'<span class="tz-picked">Elegida para hoy</span>':late?`<span>${esc(relDate(t.date))}</span>`:showDate&&t.date&&!done?`<span>${esc(relDate(t.date))}</span>`:'',
   done?`<span>Hecha ${taskDoneDay(t)===today()?'hoy':esc(relDate(taskDoneDay(t)).toLowerCase())}${tzDoneTime(t)}</span>`:'',
+  !done&&!unpick&&lastDoneLabel(t)?`<span class="last-done">🕒 ${esc(lastDoneLabel(t))}</span>`:'',
   remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
   ].filter(Boolean).join('<i aria-hidden="true">·</i>');
  const check=`<button class="check round ${done?'on':''}" ${canToggle?`data-act="${done&&!t.done?'undoDone':'toggleTask'}" data-id="${esc(t.id)}" aria-label="${esc((done?'Desmarcar ':'Completar ')+t.title)}"`:`disabled aria-label="Hecha"`}></button>`;
- return`<li class="row tz-row ${done?'is-done':''} ${t.urgent&&!done?'is-urgent':''}">${check}<button class="tz-main" data-act="editTask" data-id="${esc(t.id)}"><span class="tz-title">${esc(t.title)}</span>${simple&&!(t.urgent&&!done)&&!late?'':`<span class="tz-meta">${meta}</span>`}</button>${unpick?`<button class="tz-unpick" data-act="unpickToday" data-id="${esc(t.id)}" aria-label="${esc('Quitar de hoy: '+t.title)}">Quitar</button>`:'<span class="tz-go" aria-hidden="true">›</span>'}</li>`;
+ return`<li class="row tz-row ${done?'is-done':''} ${t.urgent&&!done?'is-urgent':''}">${check}<button class="tz-main" data-act="editTask" data-id="${esc(t.id)}"><span class="tz-title">${esc(t.title)}</span>${simple&&!(t.urgent&&!done)&&!late&&!(!done&&lastDoneLabel(t))?'':`<span class="tz-meta">${meta}</span>`}</button>${unpick?`<button class="tz-unpick" data-act="unpickToday" data-id="${esc(t.id)}" aria-label="${esc('Quitar de hoy: '+t.title)}">Quitar</button>`:'<span class="tz-go" aria-hidden="true">›</span>'}</li>`;
 }
 const tzList=rows=>`<ul class="list tz-list">${rows.join('')}</ul>`;
 const organizeButton=()=>`<button class="tz-organize" data-act="taskOrganize"><span>Organizar limpieza</span><span aria-hidden="true">›</span></button>`;

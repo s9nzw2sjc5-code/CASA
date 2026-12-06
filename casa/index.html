@@ -1100,6 +1100,7 @@ function taskRow(t,occ,{dayBtns=false}={}){
     urgent?'<span class="urgent-tag">❗ Urgente</span>':'',
     chosen?'<span class="tz-picked">Elegida para hoy</span>':t.date&&!occ?`<span>${relDate(t.date)}${t.time?' a las '+t.time:''}</span>`:(t.time&&t.date?`<span>${t.time}</span>`:''),
     t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:'',
+    !preview&&lastDoneLabel(t)?`<span class="last-done">🕒 ${lastDoneLabel(t)}</span>`:'',
     typeof remindLabel==='function'&&remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
     CasaHousePlan.minutesFor(t)?`<span title="Tiempo aproximado">⏱ ${CasaHousePlan.minutesFor(t)} min</span>`:'',
     // El consejo va en la línea de detalles para no quitarle ancho al título
@@ -1987,6 +1988,12 @@ function taskDoneLog(t){
   return log.slice().reverse();
 }
 const doneWhen=e=>{const d=parse(e.day).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:e.day.slice(0,4)===today().slice(0,4)?undefined:'numeric'}),h=e.at>1e12&&ds(new Date(e.at))===e.day?new Date(e.at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';return d+(h?' · '+h:'')+(e.by?' · '+e.by:'')};
+// «Última vez»: hace cuánto se hizo una tarea que se repite (a la vista en las listas, no solo en la ficha)
+function lastDoneLabel(t){
+  if(!t||t.done||!t.repeat||t.repeat==='none')return '';const d=t.lastDone;
+  if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>=today())return '';
+  const n=Math.round((parse(today())-parse(d))/864e5);return 'Última vez '+(n===1?'ayer':'hace '+n+' días');
+}
 function taskDoneHtml(t){const log=taskDoneLog(t);if(!log.length)return '';return`<details class="ts-done"><summary>✓ Hecha ${esc(doneWhen(log[0]))}${log.length>1?` · ${log.length} veces`:''}</summary><ul>${log.map(e=>`<li>${esc(doneWhen(e))}</li>`).join('')}</ul></details>`}
 // Se puede desmarcar hoy: una tarea suelta hecha, o una que se repite marcada hoy
 const canUndoDone=t=>!!t&&(t.done||!!(t.undoPrev&&t.undoPrev.day===today()&&t.lastDone===today()));
