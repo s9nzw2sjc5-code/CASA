@@ -61,13 +61,20 @@ function tzRow(t,{done=false,showDate=false,simple=false,unpick=false}={}){
  const meta=[t.urgent&&!done?'<span class="urgent-tag" title="Urgente">❗</span>':'',wet?'<span class="tz-wet">🌧️ mejor en día seco</span>':'',`<span>${esc(z.name)}</span>`,min?`<span class="tz-min">${min} min</span>`:'',
   unpick&&!done?'<span class="tz-picked">Elegida para hoy</span>':late?`<span>${esc(relDate(t.date))}</span>`:showDate&&t.date&&!done?`<span>${esc(relDate(t.date))}</span>`:'',
   done?`<span>Hecha ${taskDoneDay(t)===today()?'hoy':esc(relDate(taskDoneDay(t)).toLowerCase())}${tzDoneTime(t)}</span>`:'',
+  !done&&!unpick&&lastDoneLabel(t)?`<span class="last-done">🕒 ${esc(lastDoneLabel(t))}</span>`:'',
   remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
   ].filter(Boolean).join('<i aria-hidden="true">·</i>');
  const check=`<button class="check round ${done?'on':''}" ${canToggle?`data-act="${done&&!t.done?'undoDone':'toggleTask'}" data-id="${esc(t.id)}" aria-label="${esc((done?'Desmarcar ':'Completar ')+t.title)}"`:`disabled aria-label="Hecha"`}></button>`;
- return`<li class="row tz-row ${done?'is-done':''} ${t.urgent&&!done?'is-urgent':''}">${check}<button class="tz-main" data-act="editTask" data-id="${esc(t.id)}"><span class="tz-title">${esc(t.title)}</span>${simple&&!(t.urgent&&!done)&&!late?'':`<span class="tz-meta">${meta}</span>`}</button>${unpick?`<button class="tz-unpick" data-act="unpickToday" data-id="${esc(t.id)}" aria-label="${esc('Quitar de hoy: '+t.title)}">Quitar</button>`:'<span class="tz-go" aria-hidden="true">›</span>'}</li>`;
+ return`<li class="row tz-row ${done?'is-done':''} ${t.urgent&&!done?'is-urgent':''}">${check}<button class="tz-main" data-act="editTask" data-id="${esc(t.id)}"><span class="tz-title">${esc(t.title)}</span>${simple&&!(t.urgent&&!done)&&!late&&!(!done&&lastDoneLabel(t))?'':`<span class="tz-meta">${meta}</span>`}</button>${unpick?`<button class="tz-unpick" data-act="unpickToday" data-id="${esc(t.id)}" aria-label="${esc('Quitar de hoy: '+t.title)}">Quitar</button>`:'<span class="tz-go" aria-hidden="true">›</span>'}</li>`;
 }
 const tzList=rows=>`<ul class="list tz-list">${rows.join('')}</ul>`;
-const organizeButton=()=>`<button class="tz-organize" data-act="taskOrganize"><span>Organizar limpieza</span><span aria-hidden="true">›</span></button>`;
+// Debajo de la lista, sin menús: cada botón hace directamente lo que dice (un toque y su hoja de confirmar)
+function lateCleaningCount(){try{return priorityPlan().plan.filter(p=>p.from<today()).length}catch(e){return 0}}
+function organizeButton(){
+ const late=lateCleaningCount(),b=(act,i,t,d)=>`<button type="button" data-act="${act}"><span aria-hidden="true">${i}</span><span><b>${t}</b><small>${d}</small></span><span aria-hidden="true">›</span></button>`;
+ return`<section class="tz-tools" aria-label="Cambio de planes"><p class="tz-h2" role="heading" aria-level="2">¿Cambio de planes?</p><div class="tz-org">${late?b('taskPriority','⚡','Repartir lo atrasado',`${plural(late,'tarea atrasada','tareas atrasadas')}, repartidas sin cargar ningún día`):''}${b('skipCleaningDay','🌙','Hoy no puedo','Solo lo básico; lo demás, desde mañana')}${b('awaySheet','✈️','Me voy unos días','La limpieza se reparte desde la vuelta')}</div>
+ <p class="tz-links"><button class="link" data-act="taskMode" data-v="routines">🧽 Plan y rutinas</button><button class="link" data-act="tipsLibrary">💡 Consejos</button></p></section>`;
+}
 const personNote=()=>ui.personFilter==='all'?'':`<p class="hint tz-person">Viendo solo lo de ${esc((person(ui.personFilter)||{name:'Conjunto'}).name)} · <button class="link" data-act="pFilter" data-v="all">Ver de todos</button></p>`;
 
 // Lo elegido para hoy y para mañana (se guarda en la casa). «Mañana» se guarda aparte y al día siguiente cuenta como elegido.
@@ -136,7 +143,6 @@ function vTasksToday({organize=true}={}){
   h+=`<h2 class="tz-h2">Sugerencias</h2><p class="hint">Lo que más falta hace, primero. Elige qué haces hoy: lo demás espera en su sitio y no se acumula en Hoy.</p>`+tzList(shown.map(tzSugRow));
   if(sug.length>shown.length)h+=`<button class="btn sec tz-more" data-act="tzSugAll">Ver todas las sugerencias (${sug.length})</button>`;
  }
- if(sug.some(g=>g.lead.late>0))h+=`<p class="hint tz-auto">¿Prefieres que la app lo reparta por ti? <button class="link" data-act="taskPriority">⚡ Repartir automáticamente</button></p>`;
  return organize?h+organizeButton():h;
 }
 // Estado de cada zona en esta semana (de lunes a domingo; lo atrasado cuenta como pendiente)
@@ -161,17 +167,17 @@ function vTasksZones(){
  if(soon.length)h+=`<h2 class="tz-h2">Próximamente</h2><div class="tz-soon">${soon.map(x=>`<button class="tz-soon-row" data-act="editTask" data-id="${esc(x.id)}"><span class="tz-ic sm">${tzIcon(taskZone(x).id)}</span><span><b>${esc(x.title)}</b> · ${esc(tzDay(x.date))}</span><span class="tz-go" aria-hidden="true">›</span></button>`).join('')}</div>`;
  return h+organizeButton();
 }
-// 3 · Una zona, como una rutina: lo de esta semana, lo que viene y «Continuar otro día»
+// 3 · Una zona, como una rutina: lo de esta semana y lo que viene (para mover cosas, el mismo «Reorganizar» de siempre)
 function vTaskZonePage(id){
  const s=zoneStats().find(s=>s.zone.id===id),z=TASK_ZONES.find(z=>z.id===id);
  if(!z){ui.taskZone=null;return vTareas()}
  const pend=(s?s.pending:[]).sort(byDateTime),done=(s?s.done:[]),doneIds=new Set(done.map(x=>x.id)),later=(s?s.later:[]).filter(x=>!doneIds.has(x.id)).sort(byDateTime),total=pend.length+done.length,t=today();
- const canWait=pend.some(x=>x.date<=t&&!x.urgent);
+ const late=pend.some(x=>x.date<=t&&!x.urgent);
  let h=`<div class="tz-page"><button class="tz-back" data-act="taskZone" data-v=""><span aria-hidden="true">←</span> Limpieza</button>
   <h1 class="tz-ptitle">${esc(z.name)}</h1><p class="tz-count">Esta semana · ${done.length} de ${total} hechas</p>${progressBar(done.length,total,z.name)}`;
  h+=total?tzList([...pend.map(x=>tzRow(x,{simple:true})),...done.map(x=>tzRow(x,{done:true,simple:true}))]):`<div class="empty tz-empty">Nada para esta semana en ${esc(z.name.toLowerCase())}.</div>`;
  if(later.length)h+=`<h2 class="tz-h2">Más adelante</h2>`+tzList(later.slice(0,6).map(x=>tzRow(x,{showDate:true})));
- h+=`<p class="hint tz-center">Puedes parar y continuar después.</p><button class="btn sec tz-wide" data-act="taskZoneLater" data-v="${z.id}"${canWait?'':' disabled'}>Continuar otro día</button>`;
+ if(late)h+=`<p class="hint tz-center">¿No te da tiempo? Lo que quede se reparte sin amontonarse.</p><button class="btn sec tz-wide" data-act="taskPriority">⚡ Repartir lo atrasado</button>`;
  h+=z.id==='otras'?'':`<button class="link tz-center tz-edit" data-act="housePlan">Editar rutina</button>`;
  return h+'</div>';
 }
@@ -194,30 +200,29 @@ function vTareasNew(){
  if(view==='todas')return head+vTareasAll(true);
  return head+(view==='zonas'?vTasksZones():vTasksToday());
 }
-// «Organizar limpieza»: todo lo que había arriba de Tareas, reunido en un sitio
-function taskOrganizeSheet(){
- const opts=[['prio','⚡','Reorganizar por prioridad','Repartir lo acumulado en los próximos días'],['reorg','↕','Reorganizar pendientes','Mover varias a la vez o «Estoy fuera»'],['plan','🧽','Plan de limpieza','Zonas, días y unir tus tareas'],['routines','🧹','Limpieza por frecuencia','Diarias, semanales, por estación y tus rutinas'],['tips','💡','Consejos de limpieza','Cómo hacer cada tarea'],['people','👥','Personas','Quién hace cada cosa']];
- const ov=sheet('Organizar limpieza',`<div class="tz-org">${opts.map(([k,i,t,d])=>`<button type="button" data-org="${k}"><span aria-hidden="true">${i}</span><span><b>${t}</b><small>${d}</small></span><span aria-hidden="true">›</span></button>`).join('')}</div>`,{autoFocus:false});
- ov.querySelector('[data-s=ok]')?.remove();ov.querySelector('[data-s=cancel]').textContent='Cerrar';
- ov.addEventListener('click',e=>{const b=e.target.closest('[data-org]');if(!b)return;ov.remove();const k=b.dataset.org;
-  if(k==='prio')taskPrioritySheet();
-  else if(k==='reorg'){ui.taskZone=null;reorgSel=new Set();render();$('#app').scrollTop=0}
-  else if(k==='plan')ACT.housePlan();else if(k==='routines')ACT.taskMode({v:'routines'});else if(k==='tips')ACT.tipsLibrary();else if(k==='people')ACT.people()});
+// «Estoy fuera N días» (antes dentro de «Reorganizar pendientes»)
+function awaySheet(){
+ const ov=sheet('✈️ Me voy unos días',`<p class="hint">Lo que toca mientras estás fuera se corre esos días. La limpieza no se amontona: se reparte desde el día de la vuelta. Solo cambia lo de la persona que estés viendo.</p><label class="reorg-days"><input class="field" type="number" inputmode="numeric" min="1" max="90" id="reorgAway" value="7" aria-label="Días fuera"><span>días</span></label>`,{saveLabel:'Reprogramar',autoFocus:false,onSave:()=>{
+  const days=Math.round(Number(ov.querySelector('#reorgAway')?.value));
+  if(!(days>=1&&days<=90)){toast('Pon cuántos días vas a estar fuera (1 a 90)');return false}
+  const{moved:n,blocked,back,spread}=awayTasks(days);
+  const note=blocked?` · ${blocked} urgente${blocked===1?'':'s'} ❗ sin posponer`:'';
+  if(!n){toast(blocked?`Solo hay urgentes ❗ y no se posponen`:'No hay nada pendiente en esos días');return}
+  save();toastUndo(`✈️ ${n} ${n===1?'tarea reprogramada':'tareas reprogramadas'} · vuelves ${relDate(back).toLowerCase()}${spread?` · limpieza repartida desde la vuelta`:''}${note}`,8000);
+ }});
  return ov;
 }
 const TASKS_ACT={
  taskView:d=>{ui.taskView=d.v;ui.taskZone=null;render();$('#app').scrollTop=0},
  taskZone:d=>{ui.taskZone=d.v||null;render();$('#app').scrollTop=0},
- taskOrganize:()=>taskOrganizeSheet(),
  taskPriority:()=>taskPrioritySheet(),
+ awaySheet:()=>awaySheet(),
  tzDoneToggle:()=>{ui.tzDoneOpen=!ui.tzDoneOpen},
  pickToday:d=>pickToday(d.id,true),
  dayBtn:d=>dayBtn(d.id,d.day),
  sugDay:d=>{const ids=String(d.ids||'').split(',').filter(Boolean),tm=picksFor(addDays(today(),1)),on=!(d.day==='manana'&&ids.every(id=>tm.includes(id)));setPicks(ids,d.day,on)},
  unpickToday:d=>pickToday(d.id,false),
  tzSugAll:()=>{ui.tzSugAll=!ui.tzSugAll;render()},
- // Lo de hoy y atrasado de esta zona pasa a mañana (las urgentes ❗ no se posponen); se puede deshacer
- taskZoneLater:d=>{const t=today(),ids=taskMine().filter(x=>!x.done&&x.date&&x.date<=t&&taskZone(x).id===d.v).map(x=>x.id);if(!ids.length)return;const was=reorgSel;moveTasks(ids,addDays(t,1));if(was===null&&reorgSel!==null){reorgSel=null;render()}},
 };
 // «Más opciones» de Todas se queda abierto o cerrado al volver a pintar la pantalla
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.task-options'))ui.taskOptsOpen=e.target.open},true);
@@ -335,7 +340,7 @@ function tzZoneSelectHtml(t){
  return`<div class="ts-full"><label for="f_zone">Vincular a</label><select class="field" id="f_zone"><option value="">Automático · ${esc(auto.name)}</option>${TASK_ZONES.map(z=>`<option value="${z.id}" ${t.tzZone===z.id?'selected':''}>${z.icon} ${esc(z.name)}</option>`).join('')}</select></div>`;
 }
 
-/* ---------- Reorganizar por prioridad: repartir lo acumulado sin sobrecargar ningún día ---------- */
+/* ---------- Repartir lo atrasado (Reorganizar): repartir lo acumulado sin sobrecargar ningún día ---------- */
 // Minutos por día: entre semana poco, el fin de semana más (como el plan de limpieza)
 const PRIO_CAP=()=>25;
 const prioMinutes=x=>CasaHousePlan.minutesFor(x)||(x&&x.mamaKey&&(CasaMama.ROUTINES.find(r=>r.key===x.mamaKey)||{}).min)||15;
@@ -346,7 +351,7 @@ function taskPrioritySheet(){
  const days=[...new Set(plan.map(p=>p.to))].sort(),moved=plan.filter(p=>p.to!==p.from).length;
  const body=`<p class="hint">Lo importante y lo más atrasado, primero. Reparto suave: unos 25 min extra entre semana y 60 el sábado y el domingo, además de lo básico y contando la limpieza ya programada. Si una tarea que se repite vuelve a tocar pronto, se salta la vez perdida y sigue su ritmo. Los avisos importantes no se mueven.</p>
   <div class="prio-days">${days.map(d=>`<div class="prio-day"><h4>${esc(tzDay(d))} <small>· ${load[d]||0} min</small></h4><ul>${plan.filter(p=>p.to===d).map(p=>`<li>${p.important?'📅 ':''}${esc(p.title)} <small>${p.min} min${p.skip?' · salta la vez perdida':p.from<t?' · de '+esc(relDate(p.from).toLowerCase()):''}</small></li>`).join('')}</ul></div>`).join('')}</div>`;
- const ov=sheet('⚡ Reorganizar por prioridad',body,{saveLabel:moved?`Aplicar (${moved})`:'Aplicar',autoFocus:false,onSave:()=>{
+ const ov=sheet('⚡ Repartir lo atrasado',body,{saveLabel:moved?`Aplicar (${moved})`:'Aplicar',autoFocus:false,onSave:()=>{
   if(plan.some(p=>{const x=find(S.tasks,p.id);return !x||x.done||x.date!==p.from||!CasaCleaningPace.cleaning(x)})){toast('Las tareas han cambiado. Abre de nuevo el reparto.');return false}const by=new Map(plan.map(p=>[p.id,p.to]));let n=0;
   for(const x of S.tasks)if(by.has(x.id)&&x.date!==by.get(x.id)){x.date=by.get(x.id);n++}
   (S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).some(id=>by.has(id)))r.date=CasaCleaningLinks.effectiveDate(S,r)});
@@ -379,7 +384,7 @@ function mamaCard(){
   list=CasaMama.nudges(mamaInput(today(),new Date().getHours()));
  }catch(e){console.error(e);return''}
  if(!list.length)return'';
- const btn=a=>!a?'':a.kind==='task'?`<button class="btn sec" data-act="toggleTask" data-id="${esc(a.id)}">✓ Hecho</button>`:a.kind==='priority'?`<button class="btn sec" data-act="taskPriority">⚡ Repartir por prioridad</button>`:a.kind==='routines'?`<button class="btn sec" data-act="mamaRoutines">Añadir rutina de mañana y noche</button>`:a.kind==='timer'?`<button class="btn sec" data-act="timerSheet">⏲️ Poner temporizador</button>`:`<button class="btn sec" data-act="tab" data-v="${{tareas:'tareas',ringo:'ringo',importantes:'recordar',compras:'compras'}[a.kind]||'tareas'}">Ver</button>`;
+ const btn=a=>!a?'':a.kind==='task'?`<button class="btn sec" data-act="toggleTask" data-id="${esc(a.id)}">✓ Hecho</button>`:a.kind==='priority'?`<button class="btn sec" data-act="taskPriority">⚡ Repartir lo atrasado</button>`:a.kind==='routines'?`<button class="btn sec" data-act="mamaRoutines">Añadir rutina de mañana y noche</button>`:a.kind==='timer'?`<button class="btn sec" data-act="timerSheet">⏲️ Poner temporizador</button>`:`<button class="btn sec" data-act="tab" data-v="${{tareas:'tareas',ringo:'ringo',importantes:'recordar',compras:'compras'}[a.kind]||'tareas'}">Ver</button>`;
  return`<details class="mama"${ui.mamaOpen===false?'':' open'}><summary><b>🔔 Recordatorios de hoy</b><span class="tz-caret" aria-hidden="true">⌄</span></summary><ul>${list.map(n=>`<li><span aria-hidden="true">${n.icon}</span><div><p>${esc(n.text)}</p>${btn(n.action)}</div></li>`).join('')}</ul></details>`;
 }
 // Rutina de mañana y noche: tareas diarias cortas (se pueden borrar o cambiar como cualquier tarea)

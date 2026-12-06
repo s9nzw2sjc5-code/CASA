@@ -228,6 +228,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .tz-done .tz-list{border:0!important;border-radius:0 0 14px 14px}
 .tz-organize{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;margin:14px 0 4px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-weight:700;font-size:1rem;color:var(--ink)}
 .tz-organize span:last-child{color:var(--muted);font-size:1.4rem}
+.tz-tools{margin-top:18px}.tz-tools .tz-h2{font-weight:700}.tz-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:14px 0 4px}
 .tz-zones{display:grid;gap:10px}
 .tz-zone{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);text-align:left;color:var(--ink)}
 .tz-ic{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:1.5rem;background:color-mix(in srgb,var(--c-tareas) 10%,var(--surface))}
@@ -1100,6 +1101,7 @@ function taskRow(t,occ,{dayBtns=false}={}){
     urgent?'<span class="urgent-tag">❗ Urgente</span>':'',
     chosen?'<span class="tz-picked">Elegida para hoy</span>':t.date&&!occ?`<span>${relDate(t.date)}${t.time?' a las '+t.time:''}</span>`:(t.time&&t.date?`<span>${t.time}</span>`:''),
     t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:'',
+    !preview&&lastDoneLabel(t)?`<span class="last-done">🕒 ${lastDoneLabel(t)}</span>`:'',
     typeof remindLabel==='function'&&remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
     CasaHousePlan.minutesFor(t)?`<span title="Tiempo aproximado">⏱ ${CasaHousePlan.minutesFor(t)} min</span>`:'',
     // El consejo va en la línea de detalles para no quitarle ancho al título
@@ -1207,7 +1209,7 @@ function vHoy(){
   // Lo atrasado no se lista en Hoy: solo un aviso que lleva a Tareas, donde sí aparece
   if(lateRows.length)h+=`<button class="late-note" data-act="tab" data-v="tareas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lateRows.length}</b><small>Están en Tareas</small></span><span aria-hidden="true">›</span></button>`;
   h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?ul(nowRows.map(x=>x.lastDone===t?tzRow(x,{done:true}):taskRow(x))):`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`);
-  h+=`<div class="task-options"><p class="hint">Aquí está lo básico y lo que elijas. En Tareas verás sugerencias de lo que más falta hace y cuánto lleva sin hacerse.</p><button class="btn" data-act="tab" data-v="tareas">Elegir qué hago hoy</button><button class="btn sec" data-act="skipCleaningDay">Saltar hoy · solo lo básico</button><button class="link" data-act="tab" data-v="tareas">Ver limpieza</button></div>`;
+  h+=`<div class="task-options"><p class="hint">Aquí está lo básico y lo que elijas. En Tareas verás sugerencias de lo que más falta hace y cuánto lleva sin hacerse.</p><button class="btn" data-act="tab" data-v="tareas">Elegir qué hago hoy</button><button class="btn sec" data-act="skipCleaningDay">🌙 Hoy no puedo</button></div>`;
   if(repRems.length)h+=sec('⏰','Recordatorios','var(--c-recordar)',ul(repRems.map(remRow)));
   const petSoon=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
   if(petSoon.length)h+=sec('🐶','Ringo','var(--c-ringo)',ul(petSoon.map(petRow)),'<button class="link" data-act="tab" data-v="ringo">Ver todo</button>');
@@ -1217,7 +1219,7 @@ function vHoy(){
   return h;
 }
 
-/* «Reorganizar pendientes»: null = fuera del modo; Set = tareas marcadas (solo en memoria) */
+/* «Seleccionar varias» (en Todas): null = fuera del modo; Set = tareas marcadas (solo en memoria) */
 let reorgSel=null;
 const byDateTime=(a,b)=>String(a.date||'9').localeCompare(String(b.date||'9'))||String(a.time||'99:99').localeCompare(String(b.time||'99:99'));
 // Cada tarea pendiente cae en una sola sección: atrasadas, hoy, mañana, próximos días o sin fecha
@@ -1240,10 +1242,6 @@ function reorgPanel(pend){
       <div class="reorg-top"><button class="link" data-act="reorgAll">${all?'Quitar selección':'Seleccionar todas'}</button><span>${picked} de ${rows.length} marcadas</span></div>
       <div class="reorg-actions"><button class="btn sec" data-act="reorgMove" data-v="today"${dis}>Mover a hoy</button><button class="btn sec" data-act="reorgMove" data-v="tomorrow"${dis}>Mover a mañana</button></div>
       <div class="reorg-date"><input class="field" type="date" id="reorgDate" aria-label="Fecha concreta"><button class="btn sec" data-act="reorgMove" data-v="date"${dis}>Mover a esa fecha</button></div>
-    </div>
-    <div class="reorg-bar reorg-away">
-      <div class="reorg-away-title"><b>✈️ Estoy fuera</b><span>Lo que toca mientras estás fuera se corre esos días. La limpieza no se amontona: se reparte desde el día de la vuelta.</span></div>
-      <div class="reorg-date"><label class="reorg-days"><input class="field" type="number" inputmode="numeric" min="1" max="90" id="reorgAway" value="7" aria-label="Días fuera"><span>días</span></label><button class="btn" data-act="reorgAway">Reprogramar todo</button></div>
     </div>
     ${rows.length?ul(rows.map(reorgRow)):'<div class="empty">No hay tareas pendientes que reorganizar.</div>'}
   </section>`;
@@ -1298,10 +1296,8 @@ function vTareasAll(inTabs){
   const pend=list.filter(x=>!x.done),done=list.filter(x=>x.done);
   let h=inTabs?'':`<h1>Tareas</h1><p class="sub">${pend.length} pendiente${pend.length===1?'':'s'}</p>`;
   if(!inTabs)h+=`${heroStats([[pend.filter(x=>x.date===t).length,'hoy'],[pend.filter(x=>x.date&&x.date<t).length,'de antes'],[pend.filter(x=>!x.date).length,'sin fecha'],[done.length,'hechas']])}`;
-  h+=`<div class="chips home-task-modes"><button class="chip on" data-act="taskMode" data-v="tasks">Tareas</button><button class="chip" data-act="taskMode" data-v="routines">🧹 Rutinas de limpieza</button></div>`;
   h+=`<div class="task-toolbar"><small>${esc({pend:'Pendientes',done:'Hechas',all:'Todas'}[ui.taskFilter]||'Pendientes')} · ${ui.personFilter==='all'?'Todos':esc(person(ui.personFilter)?.name||'Conjunto')}</small><button class="link" data-act="taskFilters">Filtrar</button></div>`;
-  if(reorgSel!==null)h+=`<button class="link" data-act="reorgStart">Cerrar reorganización</button>`;
-  else h+=`<details class="task-options"${ui.taskOptsOpen?' open':''}><summary>Más opciones</summary><div class="task-options-list"><button data-act="reorgStart">Reorganizar pendientes</button><button data-act="housePlan">Plan de limpieza</button><button data-act="tipsLibrary">Consejos</button><button data-act="people">Personas</button></div></details>`;
+  h+=reorgSel!==null?`<button class="link" data-act="reorgStart">Terminar de seleccionar</button>`:`<button class="link" data-act="reorgStart">☑️ Seleccionar varias para moverlas</button>`;
   if(reorgSel!==null)return h+reorgPanel(pend);
   h+=`<div class="quick"><input class="field" id="qNoDate" placeholder="Añadir algo sin fecha" enterkeyhint="done"><button class="btn" data-act="quickNoDate">Añadir</button></div>`;
   const groups=[];
@@ -1310,7 +1306,7 @@ function vTareasAll(inTabs){
   const shown=groups.filter(g=>g[1].length);
   if(!shown.length)h+=`<div class="empty" style="margin-top:16px">${ui.taskFilter==='done'?'Todavía no has completado ninguna tarea.':'No hay tareas. Pulsa + para crear la primera.'}</div>`;
   shown.forEach(([n,a])=>{h+=`<h2>${n}</h2>`+ul(a.map(x=>taskRow(x)))});
-  return h+houseSeasonSection();
+  return h+houseSeasonSection()+(typeof organizeButton==='function'?organizeButton():'');
 }
 
 function stapleCard(s){
@@ -1993,6 +1989,12 @@ function taskDoneLog(t){
   return log.slice().reverse();
 }
 const doneWhen=e=>{const d=parse(e.day).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:e.day.slice(0,4)===today().slice(0,4)?undefined:'numeric'}),h=e.at>1e12&&ds(new Date(e.at))===e.day?new Date(e.at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';return d+(h?' · '+h:'')+(e.by?' · '+e.by:'')};
+// «Última vez»: hace cuánto se hizo una tarea que se repite (a la vista en las listas, no solo en la ficha)
+function lastDoneLabel(t){
+  if(!t||t.done||!t.repeat||t.repeat==='none')return '';const d=t.lastDone;
+  if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>=today())return '';
+  const n=Math.round((parse(today())-parse(d))/864e5);return 'Última vez '+(n===1?'ayer':'hace '+n+' días');
+}
 function taskDoneHtml(t){const log=taskDoneLog(t);if(!log.length)return '';return`<details class="ts-done"><summary>✓ Hecha ${esc(doneWhen(log[0]))}${log.length>1?` · ${log.length} veces`:''}</summary><ul>${log.map(e=>`<li>${esc(doneWhen(e))}</li>`).join('')}</ul></details>`}
 // Se puede desmarcar hoy: una tarea suelta hecha, o una que se repite marcada hoy
 const canUndoDone=t=>!!t&&(t.done||!!(t.undoPrev&&t.undoPrev.day===today()&&t.lastDone===today()));
@@ -2011,16 +2013,6 @@ const ACT={
   reorgStart:()=>{reorgSel=reorgSel===null?new Set():null;render()},
   reorgPick:d=>{if(reorgSel===null)return;reorgSel.has(d.id)?reorgSel.delete(d.id):reorgSel.add(d.id);render()},
   reorgAll:()=>{if(reorgSel===null)return;const ids=S.tasks.filter(x=>!x.done&&forPerson(x)).map(x=>x.id),all=ids.length&&ids.every(id=>reorgSel.has(id));ids.forEach(id=>all?reorgSel.delete(id):reorgSel.add(id));render()},
-  reorgAway:()=>{
-    if(reorgSel===null)return;
-    const days=Math.round(Number($('#reorgAway')?.value));
-    if(!(days>=1&&days<=90)){toast('Pon cuántos días vas a estar fuera (1 a 90)');return}
-    const{moved:n,blocked,back,spread}=awayTasks(days);
-    const note=blocked?` · ${blocked} urgente${blocked===1?'':'s'} ❗ sin posponer`:'';
-    if(!n){toast(blocked?`Solo hay urgentes ❗ y no se posponen`:'No hay nada pendiente en esos días');return}
-    reorgSel=new Set();save();
-    toastUndo(`✈️ ${n} ${n===1?'tarea reprogramada':'tareas reprogramadas'} · vuelves ${relDate(back).toLowerCase()}${spread?` · limpieza repartida desde la vuelta`:''}${note}`,8000);
-  },
   reorgMove:d=>{
     if(reorgSel===null)return;
     const visible=new Set(S.tasks.filter(x=>!x.done&&forPerson(x)).map(x=>x.id)),ids=[...reorgSel].filter(id=>visible.has(id));

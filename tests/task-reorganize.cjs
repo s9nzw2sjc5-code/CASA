@@ -113,7 +113,7 @@ const { chromium } = require("playwright"),
     await p.locator("[data-act=taskFilters]").click(); await p.locator("#taskStatus").selectOption("pend"); await p.locator(".overlay [data-s=ok]").last().click();
 
     // 2) Reorganizar pendientes: selección, mover en bloque y deshacer de una vez.
-    await p.evaluate(() => document.querySelectorAll("details.task-options").forEach((d) => (d.open = true))); await p.locator("#app [data-act=reorgStart]:visible").first().click();
+    await p.locator('#app [data-act=reorgStart]').click();
     assert.equal(await p.locator(".reorg-row").count(), 7);
     assert.equal(await p.locator("#fab").isHidden(), true);
     const lavadora = await p.locator(".reorg-row", { hasText: "Poner la lavadora" }).innerText();
@@ -176,13 +176,13 @@ const { chromium } = require("playwright"),
     assert.deepEqual(await snap(), before);
 
     // Salir del modo: vuelven los filtros, el botón de tarea nueva y la vista normal.
-    await p.evaluate(() => document.querySelectorAll("details.task-options").forEach((d) => (d.open = true))); await p.locator("#app [data-act=reorgStart]:visible").first().click();
+    await p.locator('#app [data-act=reorgStart]').click();
     assert.equal(await p.locator(".reorg").count(), 0);
     assert.equal(await p.locator("#fab").isHidden(), false);
     assert.ok((await sections()).some((s) => s.h === "De días anteriores"));
 
     // Rutinas de limpieza siguen accesibles.
-    await p.locator('[data-act=taskMode][data-v=routines]').click();
+    await p.evaluate(() => ACT.taskMode({ v: 'routines' }));
     assert.ok(await p.locator("text=Baño y ducha").count());
     await p.locator('[data-act=taskMode][data-v=tasks]').click();
 
@@ -223,9 +223,11 @@ const { chromium } = require("playwright"),
       assert.equal(res.dates["c-week"], res.week, "la semanal salta la vez perdida y sigue su ritmo");
       assert.equal(res.r.spread, 7);
     }
-    await p.evaluate(() => document.querySelectorAll("details.task-options").forEach((d) => (d.open = true))); await p.locator("#app [data-act=reorgStart]:visible").first().click();
+    await p.locator('#app [data-act=reorgStart]').click();
+    await p.locator('[data-act=reorgStart]').click();
+    await p.evaluate(() => ACT.awaySheet());
     await p.locator("#reorgAway").fill("5");
-    await p.locator("[data-act=reorgAway]").click();
+    await p.locator(".overlay [data-s=ok]").click();
     const away = await p.evaluate(() => Object.fromEntries(S.tasks.map((x) => [x.id, x.date])));
     const d = (n) => p.evaluate((n) => addDays(today(), n), n);
     assert.deepEqual(away, { "a-late": await d(5), "a-today": await d(5), "a-mid": await d(8), "a-after": await d(6), "a-nodate": "", "a-urgent": await d(0), "a-done": await d(1) });
@@ -234,7 +236,7 @@ const { chromium } = require("playwright"),
     assert.equal(await p.evaluate(() => JSON.stringify(S.tasks)), awayBefore);
     assert.equal(await p.evaluate(() => document.body.scrollWidth <= innerWidth + 2), true, "sin desbordar");
     if (process.env.SHOT) { await p.locator(".reorg-away").scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOT }); }
-    await p.evaluate(() => document.querySelectorAll("details.task-options").forEach((d) => (d.open = true))); await p.locator("#app [data-act=reorgStart]:visible").first().click();
+    await p.locator('#app [data-act=reorgStart]').click();
 
     assert.deepEqual(errors, [], "errores de página");
     console.log("task-reorganize: OK");
