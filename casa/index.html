@@ -1253,6 +1253,7 @@ function shiftTasks(ids,date){
   if(!moved.length)return{moved:0,blocked:blocked.length};
   const movedIds=new Set(moved.map(x=>x.id));
   moved.forEach(x=>{x.date=date});
+  if(typeof picksAfterMove==='function')picksAfterMove([...movedIds],date);
   // Las rutinas vinculadas toman la fecha de su tarea pendiente más próxima (como en Rutinas de limpieza)
   (S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).some(id=>movedIds.has(id)))r.date=CasaCleaningLinks.effectiveDate(S,r)});
   return{moved:moved.length,blocked:blocked.length};
@@ -1795,7 +1796,7 @@ function taskSheet(t,date,extra){
   // ❗ y 📅: solo el icono; se resalta cuando está activo
   ov0.querySelectorAll('.ts-flags .urgent-check').forEach(l=>{const i=l.querySelector('input'),sync=()=>l.classList.toggle('on',i.checked);sync();i.addEventListener('change',sync)});
   // ⏭️ pasa la tarea a mañana al momento (sin tocar lo demás); lo urgente no se pospone
-  const tmBtn=ov0.querySelector('[data-ts-tomorrow]');if(tmBtn)tmBtn.addEventListener('click',()=>{const x=find(S.tasks,t.id);if(!x)return;const d=addDays(today(),1);if(CasaHousePlan.blocksPostpone(x,d,today())){toast('Es urgente ❗: no se puede posponer');return}x.date=d;save();ov0.remove();toastUndo('Pasada a mañana')});
+  const tmBtn=ov0.querySelector('[data-ts-tomorrow]');if(tmBtn)tmBtn.addEventListener('click',()=>{const x=find(S.tasks,t.id);if(!x)return;const d=addDays(today(),1);if(CasaHousePlan.blocksPostpone(x,d,today())){toast('Es urgente ❗: no se puede posponer');return}x.date=d;if(typeof picksAfterMove==='function')picksAfterMove([x.id],d);save();ov0.remove();toastUndo('Pasada a mañana')});
 }
 function gcalUrl(r){
   const d=r.date.replace(/-/g,'');let dates;
@@ -1964,7 +1965,7 @@ function answerNotice(d){
     if(d.kind==='task'&&current.urgent&&!(current.date&&current.date>next)){toast('Es urgente ❗: no se puede posponer');return}
     if(current.date===next){toast('Ya está previsto para mañana');return}
     current.noticePostponements=[...(current.noticePostponements||[]),{from:current.date||'',to:next,at:Date.now()}];
-    current.date=next;save();toastUndo('Pospuesto hasta mañana');
+    current.date=next;if(d.kind==='task'&&typeof picksAfterMove==='function')picksAfterMove([current.id],next);save();toastUndo('Pospuesto hasta mañana');
   });
 }
 
@@ -2069,7 +2070,7 @@ const ACT={
   editHist:d=>{const e=petHistory().find(x=>x.id===d.id);if(e)histSheet(e)},
   newEvent:d=>eventSheet(null,d.date),
   editEvent:d=>eventSheet(find(S.events,d.id)),
-  toTomorrow:d=>{const t=find(S.tasks,d.id);if(!t)return;if(CasaHousePlan.blocksPostpone(t,addDays(today(),1),today())){toast('Es urgente ❗: no se puede posponer');return}t.date=addDays(today(),1);save();toastUndo('Pasada a mañana')},
+  toTomorrow:d=>{const t=find(S.tasks,d.id);if(!t)return;if(CasaHousePlan.blocksPostpone(t,addDays(today(),1),today())){toast('Es urgente ❗: no se puede posponer');return}t.date=addDays(today(),1);if(typeof picksAfterMove==='function')picksAfterMove([t.id],t.date);save();toastUndo('Pasada a mañana')},
   // La limpieza que no es básica se elige para hoy (sale en Hoy y sigue su ritmo); lo demás cambia de fecha
   // Todo lo atrasado (no urgente, sin contar la limpieza flexible) pasa a hoy de una vez; «Deshacer» lo devuelve
   lateAllToday:()=>{const t=today(),ids=S.tasks.filter(x=>!x.done&&!x.urgent&&x.date&&x.date<t&&!(typeof softClean==='function'&&softClean(x))&&!CasaCleaningPace.basic(x)).map(x=>x.id);if(!ids.length)return;ids.forEach(id=>{find(S.tasks,id).date=t});save();toastUndo(ids.length===1?'Pasada a hoy':ids.length+' tareas pasadas a hoy')},

@@ -96,6 +96,19 @@ function setPicks(ids,day,on,label){
  S.cook={...c,lightDay:td,lightKeep:now,nextPicks:next.length||c.nextPicks?{day:tm,ids:next}:null};save();
  const name=label||`«${find(S.tasks,ids[0]).title}»`;toast(on?`${name} para ${day==='hoy'?'hoy':'mañana'}`:`${name} quitada de ${day==='hoy'?'hoy':'mañana'}`);
 }
+// Al cambiar la fecha de tareas (⏭️, «Mover a…», responder a un aviso): dejan de estar elegidas para hoy si se van a otro día.
+// La limpieza elegida que pasa a mañana queda elegida para mañana, y la que pasa a hoy, elegida para hoy. Sin guardar (lo hace quien llama).
+function picksAfterMove(ids,date){
+ const td=today(),tm=addDays(td,1),drop=new Set(ids);if(!ids.length)return;
+ picksSettle();const c2=S.cook||{};
+ let now=dayPicks(),next=c2.nextPicks&&c2.nextPicks.day===tm?c2.nextPicks.ids||[]:[];
+ const soft=ids.filter(id=>{const x=find(S.tasks,id);return x&&softClean(x)});
+ if(date!==td)now=now.filter(k=>!drop.has(k));
+ if(date!==tm)next=next.filter(k=>!drop.has(k));
+ if(date===td)now=[...new Set([...now,...soft])];
+ if(date===tm)next=[...new Set([...next,...soft])];
+ S.cook={...c2,lightDay:td,lightKeep:now,nextPicks:next.length||c2.nextPicks?{day:tm,ids:next}:null};
+}
 const pickToday=(id,on)=>setPicks([id],'hoy',on);
 const pickTomorrow=(id,on)=>setPicks([id],'manana',on);
 // Botones «Hoy» y «Mañana», uno al lado del otro. La limpieza se elige (sin cambiar su fecha); lo demás cambia de fecha.
@@ -110,9 +123,9 @@ function dayButtons(t){
 function dayBtn(id,day){
  const t=find(S.tasks,id);if(!t)return;const td=today(),tm=addDays(td,1);
  if(softClean(t)){if(day==='hoy')pickToday(id,!dayPicks().includes(id));else pickTomorrow(id,!picksFor(tm).includes(id));return}
- if(day==='hoy'){t.date=td;save();toastUndo('Pasada a hoy');return}
+ if(day==='hoy'){t.date=td;picksAfterMove([id],td);save();toastUndo('Pasada a hoy');return}
  if(CasaHousePlan.blocksPostpone(t,tm,td)){toast('Es urgente ❗: no se puede posponer');return}
- t.date=tm;save();toastUndo('Pasada a mañana');
+ t.date=tm;picksAfterMove([id],tm);save();toastUndo('Pasada a mañana');
 }
 // Tareas duplicadas (mismo nombre) pendientes a la vez: se enseñan una vez y al marcarla se marcan todas
 const taskDups=new Map();
