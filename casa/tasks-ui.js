@@ -582,7 +582,9 @@ function taskRemindHtml(t){
  const r=t.remind&&t.remind.at>Date.now()-3600e3?t.remind:null,d=r?new Date(r.at):null;
  // Recordatorio puesto por Mari (o para ella): el otro lo ve, pero no lo puede cambiar
  if(r&&!canControlRemind(r))return`<div class="ts-remind locked" data-rm-locked><p>${esc(remindLabel(t))} · puesto por ${esc(personName(r.by||avisosAdmin()))}<br><small>Solo ${esc(personName(avisosAdmin()))} puede cambiarlo o quitarlo.</small></p></div>`;
- const day=d?localDay(d):(t.date||today()),hour=d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):(t.time||'09:00');
+ let day=d?localDay(d):(t.date||today()),hour=d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):(t.time||'09:00');
+ // Sin recordatorio aún: si la hora propuesta ya ha pasado (p. ej. hoy a las 9:00 por la tarde), se propone la próxima hora en punto con margen; si no, no se podría guardar
+ if(!d&&!(new Date(day+'T'+hour).getTime()>Date.now()+60e3)){const n=new Date(Date.now()+30*60e3);n.setMinutes(0,0,0);n.setHours(n.getHours()+1);day=localDay(n);hour=String(n.getHours()).padStart(2,'0')+':00'}
  const sel=r?(r.to.length>1?'ambos':r.to[0]):(ui.me||'yo');
  return`<div class="ts-remind"><label class="av-type"><input type="checkbox" id="f_rm" ${r?'checked':''}><span>🔔 Recordatorio${r?': '+esc(remindLabel(t).replace(/^🔔 /,'')):''}</span></label>
   <div class="ts-rm-f" ${r?'':'hidden'}><div class="grid2"><div><label for="f_rm_d">Día</label><input class="field" type="date" id="f_rm_d" value="${day}"></div><div><label for="f_rm_h">Hora</label><input class="field" type="time" id="f_rm_h" value="${hour}"></div></div>
