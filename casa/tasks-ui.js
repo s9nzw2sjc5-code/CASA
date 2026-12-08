@@ -65,7 +65,7 @@ function tzRow(t,{done=false,showDate=false,simple=false,unpick=false}={}){
   remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
   ].filter(Boolean).join('<i aria-hidden="true">·</i>');
  const check=`<button class="check round ${done?'on':''}" ${canToggle?`data-act="${done&&!t.done?'undoDone':'toggleTask'}" data-id="${esc(t.id)}" aria-label="${esc((done?'Desmarcar ':'Completar ')+t.title)}"`:`disabled aria-label="Hecha"`}></button>`;
- return`<li class="row tz-row ${done?'is-done':''} ${t.urgent&&!done?'is-urgent':''}">${check}<button class="tz-main" data-act="editTask" data-id="${esc(t.id)}"><span class="tz-title">${esc(t.title)}</span>${simple&&!(t.urgent&&!done)&&!late&&!(!done&&lastDoneLabel(t))?'':`<span class="tz-meta">${meta}</span>`}</button>${unpick?`<button class="tz-unpick" data-act="unpickToday" data-id="${esc(t.id)}" aria-label="${esc('Quitar de hoy: '+t.title)}">Quitar</button>`:'<span class="tz-go" aria-hidden="true">›</span>'}</li>`;
+ return`<li class="row tz-row ${done?'is-done':''} ${t.urgent&&!done?'is-urgent':''}">${check}<button class="tz-main" data-act="editTask" data-id="${esc(t.id)}"><span class="tz-title">${esc(t.title)}</span>${simple&&!(t.urgent&&!done)&&!late&&!(!done&&lastDoneLabel(t))?'':`<span class="tz-meta">${meta}</span>`}</button>${unpick?`<button class="tz-unpick" data-act="unpickToday" data-id="${esc(t.id)}" aria-label="${esc('Quitar de hoy: '+t.title)}">Quitar</button>`:late?`<button class="day-btn tz-today" data-act="toToday" data-id="${esc(t.id)}" aria-label="${esc('Pasar a hoy: '+t.title)}">Hoy</button>`:'<span class="tz-go" aria-hidden="true">›</span>'}</li>`;
 }
 const tzList=rows=>`<ul class="list tz-list">${rows.join('')}</ul>`;
 // Debajo de la lista, sin menús: cada botón hace directamente lo que dice (un toque y su hoja de confirmar)
@@ -80,7 +80,12 @@ const personNote=()=>ui.personFilter==='all'?'':`<p class="hint tz-person">Viend
 // Lo elegido para hoy y para mañana (se guarda en la casa). «Mañana» se guarda aparte y al día siguiente cuenta como elegido.
 const picksFor=day=>{const c=S.cook||{},out=[];if(c.lightDay===day)out.push(...(c.lightKeep||[]));if(c.nextPicks&&c.nextPicks.day===day)out.push(...(c.nextPicks.ids||[]));return [...new Set(out.filter(Boolean))]};
 const dayPicks=()=>picksFor(today());
-const softClean=x=>CasaCleaningPace.cleaning(x)&&!CasaCleaningPace.basic(x);
+// Una tarea suelta apuntada a mano (marcada «own» al crearla; «Limpiar el coche», «Recoger un paquete») no es limpieza flexible aunque lo diga el nombre:
+// es algo concreto para ese día y tiene que verse en Hoy y en Para hoy, no esconderse entre las sugerencias
+const oneOffTask=x=>!!x&&!!x.own&&x.plan!=='casa'&&!x.mamaKey&&(!x.repeat||x.repeat==='none');
+const softClean=x=>CasaCleaningPace.cleaning(x)&&!CasaCleaningPace.basic(x)&&!oneOffTask(x);
+// Lo que entra en sugerencias y repartos de limpieza: sin las tareas sueltas
+const flexMine=()=>taskMine().filter(x=>!(oneOffTask(x)&&CasaCleaningPace.cleaning(x)));
 // Lo elegido ayer «para mañana» pasa a ser lo elegido hoy, para poder guardar lo de mañana sin perderlo
 function picksSettle(){const t=today(),c=S.cook||{};if(c.nextPicks&&c.nextPicks.day<=t){const keep=c.nextPicks.day===t?dayPicks():(c.lightDay===t?c.lightKeep||[]:[]);S.cook={...c,lightDay:t,lightKeep:keep,nextPicks:null}}}
 // Elegir o quitar varias de una vez (un solo guardado). day: 'hoy' o 'manana'
@@ -133,7 +138,7 @@ function vTasksToday({organize=true}={}){
  const urgentFirst=collapseDups(chosen.filter(x=>x.urgent).concat(chosen.filter(x=>!x.urgent)));
  const mins=chosen.filter(x=>picks.has(x.id)).reduce((n,x)=>n+prioMinutes(x),0);
  // Se agrupa contando lo elegido: si ya has elegido una de un grupo, el grupo entero deja de sugerirse hoy
- const sug=CasaCleaningPace.group(CasaCleaningPace.suggest(mine,t,nextOcc)).filter(g=>!g.items.some(s=>picks.has(s.task.id))),shown=ui.tzSugAll?sug:sug.slice(0,6);
+ const sug=CasaCleaningPace.group(CasaCleaningPace.suggest(mine.filter(x=>!(oneOffTask(x)&&CasaCleaningPace.cleaning(x))),t,nextOcc)).filter(g=>!g.items.some(s=>picks.has(s.task.id))),shown=ui.tzSugAll?sug:sug.slice(0,6);
  let h=personNote()+`<p class="tz-count">${plural(urgentFirst.length,'para hoy','para hoy')} · ${plural(doneToday.length,'hecha','hechas')}${mins?` · elegido ≈ ${mins} min`:''}</p>${progressBar(doneToday.length,urgentFirst.length+doneToday.length,'Hecho hoy')}`;
  h+=`<h2 class="tz-h2">Para hoy</h2>`;
  if(urgentFirst.length)h+=tzList(urgentFirst.map(x=>tzRow(x,{unpick:picks.has(x.id)})));
@@ -344,7 +349,7 @@ function tzZoneSelectHtml(t){
 // Minutos por día: entre semana poco, el fin de semana más (como el plan de limpieza)
 const PRIO_CAP=()=>25;
 const prioMinutes=x=>CasaHousePlan.minutesFor(x)||(x&&x.mamaKey&&(CasaMama.ROUTINES.find(r=>r.key===x.mamaKey)||{}).min)||15;
-function priorityPlan(){return CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:[...taskMine().filter(CasaCleaningPace.basic).map(t=>t.id),...dayPicks(),...picksFor(addDays(today(),1))]})}
+function priorityPlan(){return CasaCleaningPace.plan(flexMine(),today(),nextOcc,prioMinutes,{start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:[...taskMine().filter(CasaCleaningPace.basic).map(t=>t.id),...dayPicks(),...picksFor(addDays(today(),1))]})}
 function taskPrioritySheet(){
  let result;try{result=priorityPlan()}catch(e){toast(e.message);return}const {plan,load}=result,t=today();
  if(!plan.length){toast('No hay tareas acumuladas que reorganizar');return}
@@ -376,7 +381,7 @@ const avisosCtx=()=>({today:today(),addDays,me:ui.me||'',houseKey:(S.cook&&S.coo
  devices:(S.cook&&S.cook.avisosDevices)||{},
  storeDevice:(sub,mute)=>{if(!ui.me)return;S.cook=S.cook||{};S.cook.avisosDevices={...(S.cook.avisosDevices||{}),[ui.me]:{sub,mute:mute||[],at:Date.now()}};save()},timers:(S.cook&&S.cook.timers)||[],tasks:S.tasks||[],events:(S.events||[]).filter(e=>e&&!e.done),
  pets:(S.pet||[]).map(x=>({id:x.id,name:x.name,due:petDue(x),time:x.time||''})),
- soft:softClean,picks:dayPicks(),picksTomorrow:picksFor(addDays(today(),1)),suggest:day=>CasaCleaningPace.suggest(taskMine().filter(t=>!t.done),day,nextOcc,{picked:day===today()?dayPicks():[],ahead:0}).filter(s=>s.late>=0),
+ soft:softClean,picks:dayPicks(),picksTomorrow:picksFor(addDays(today(),1)),suggest:day=>CasaCleaningPace.suggest(flexMine().filter(t=>!t.done),day,nextOcc,{picked:day===today()?dayPicks():[],ahead:0}).filter(s=>s.late>=0),
  nudges:day=>CasaMama.nudges({...mamaInput(day,9),tasks:(S.tasks||[]).filter(t=>t&&!t.done&&(!CasaCleaningPace.cleaning(t)||CasaCleaningPace.basic(t)))}),minutes:prioMinutes});
 function mamaCard(){
  let list=[];
