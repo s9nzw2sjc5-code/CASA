@@ -46,7 +46,7 @@ const { chromium } = require("playwright"),
       ];
       ui.view = "hoy"; render();
     });
-    const imp = await p.locator("section.hsec.imp").innerText();
+    const imp = await p.locator("#app .la-next").first().innerText(); // las citas de hoy, en tarjeta oscura
     assert.match(imp, /Ringo: Peluquería/);
     const acu = await p.locator("details.acuerdate").innerText();
     assert.match(acu, /Acuérdate/);

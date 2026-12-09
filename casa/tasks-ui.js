@@ -179,10 +179,11 @@ function vTasksZones(){
  const stats=zoneStats(),t=today(),{end}=taskWeek();
  let h=personNote()+`<p class="tz-count">Toda la casa, de un vistazo</p>`;
  if(!stats.length)h+=`<div class="empty tz-empty">Todavía no hay tareas. Crea el plan de limpieza desde «Organizar limpieza».</div>`;
- h+=`<div class="tz-zones">${stats.map(s=>{const p=s.pending.length,d=s.done.length,status=p?`${plural(p,'pendiente','pendientes')}${d?' · '+plural(d,'hecha','hechas'):''}`:d?'Al día':'Nada esta semana';
-  return`<button class="tz-zone" data-act="taskZone" data-v="${s.zone.id}"><span class="tz-ic">${tzIcon(s.zone.id)}</span><span class="tz-zbody"><b>${esc(s.zone.name)}</b><small>${status}</small>${p||d?progressBar(d,p+d,s.zone.name):''}</span><span class="tz-go" aria-hidden="true">›</span></button>`}).join('')}</div>`;
+ h+=`<div class="tz-zones la-zones">${stats.map(s=>{const p=s.pending.length,d=s.done.length,status=p?`${plural(p,'pendiente','pendientes')}${d?' · '+plural(d,'hecha','hechas'):''}`:d?'Al día':'Nada esta semana';
+  const hint=p?s.pending.slice().sort(byDateTime).slice(0,2).map(x=>x.title).join(', '):status;
+  return`<button class="tz-zone la-zone" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[s.zone.id])||'#6B7489'}" data-act="taskZone" data-v="${s.zone.id}" aria-label="${esc(s.zone.name)}: ${status}"><span class="la-em" aria-hidden="true">${s.zone.icon}</span>${p?`<span class="la-n ${s.pending.some(x=>x.date&&x.date<t)?'hot':''}">${p}</span>`:'<span class="la-n ok">✓</span>'}<b>${esc(s.zone.name)}</b><small>${esc(hint)}</small>${p||d?progressBar(d,p+d,s.zone.name):''}</button>`}).join('')}</div>`;
  const soon=taskMine().filter(x=>!x.done&&x.date>t&&x.date<=addDays(end,7)).sort(byDateTime).slice(0,4);
- if(soon.length)h+=`<h2 class="tz-h2">Próximamente</h2><div class="tz-soon">${soon.map(x=>`<button class="tz-soon-row" data-act="editTask" data-id="${esc(x.id)}"><span class="tz-ic sm">${tzIcon(taskZone(x).id)}</span><span><b>${esc(x.title)}</b> · ${esc(tzDay(x.date))}</span><span class="tz-go" aria-hidden="true">›</span></button>`).join('')}</div>`;
+ if(soon.length)h+=`<h2 class="tz-h2">Próximos días</h2><div class="tz-soon la-chips">${soon.map(x=>{const z=taskZone(x);return`<button class="tz-soon-row la-chip" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[z.id])||'#6B7489'}" data-act="editTask" data-id="${esc(x.id)}"><span aria-hidden="true">${typeof laIcon==='function'?laIcon(x,z):z.icon}</span><b>${esc(x.title)}</b><span class="la-chip-d">${esc(tzDay(x.date).toLowerCase())}</span></button>`}).join('')}</div>`;
  return h+organizeButton();
 }
 // 3 · Una zona, como una rutina: lo de esta semana y lo que viene (para mover cosas, el mismo «Reorganizar» de siempre)
@@ -191,7 +192,7 @@ function vTaskZonePage(id){
  if(!z){ui.taskZone=null;return vTareas()}
  const pend=(s?s.pending:[]).sort(byDateTime),done=(s?s.done:[]),doneIds=new Set(done.map(x=>x.id)),later=(s?s.later:[]).filter(x=>!doneIds.has(x.id)).sort(byDateTime),total=pend.length+done.length,t=today();
  const late=pend.some(x=>x.date<=t&&!x.urgent);
- let h=`<div class="tz-page"><button class="tz-back" data-act="taskZone" data-v=""><span aria-hidden="true">←</span> Limpieza</button>
+ let h=`<div class="tz-page"><button class="tz-back" data-act="taskZone" data-v=""><span aria-hidden="true">←</span> Tareas</button>
   <h1 class="tz-ptitle">${esc(z.name)}</h1><p class="tz-count">Esta semana · ${done.length} de ${total} hechas</p>${progressBar(done.length,total,z.name)}`;
  h+=total?tzList([...pend.map(x=>tzRow(x,{simple:true})),...done.map(x=>tzRow(x,{done:true,simple:true}))]):`<div class="empty tz-empty">Nada para esta semana en ${esc(z.name.toLowerCase())}.</div>`;
  if(later.length)h+=`<h2 class="tz-h2">Más adelante</h2>`+tzList(later.slice(0,6).map(x=>tzRow(x,{showDate:true})));
@@ -214,7 +215,8 @@ function vTareasNew(){
  if(ui.taskZone)return vTaskZonePage(ui.taskZone);
  const view=['hoy','zonas','todas'].includes(ui.taskView)?ui.taskView:'hoy';
  // Los consejos según el tiempo (no tender ni barrer fuera si llueve, calefacción, radiadores…), justo debajo del título
- const head=`<h1>Limpieza</h1><p class="sub">Paso a paso, a tu ritmo</p>${houseWxCard('tips')}<div class="tz-seg" role="tablist">${[['hoy','Para hoy'],['zonas','Por zonas'],['todas','Todas']].map(([k,l])=>`<button role="tab" aria-selected="${view===k}" class="${view===k?'on':''}" data-act="taskView" data-v="${k}">${l}</button>`).join('')}</div>`;
+ const {end:wEnd}=taskWeek(),wPend=taskMine().filter(x=>!x.done&&x.date&&x.date<=wEnd).length;
+ const head=`<div class="la-head"><div><h1 class="la-hi">Tareas</h1><p class="la-sub">${wPend?plural(wPend,'pendiente','pendientes')+' esta semana':'Todo al día esta semana 🎉'}</p></div><div class="la-avs">${(S.people||[]).slice(0,2).map((x,i)=>`<span class="la-av" style="--pc:${typeof laPersonColor==='function'?laPersonColor(x.id,i):'#888'}" title="${esc(x.name)}">${esc((x.name||'?').charAt(0).toUpperCase())}</span>`).join('')}</div></div><div class="tz-seg" role="tablist">${[['hoy','Para hoy'],['zonas','Por zonas'],['todas','Todas']].map(([k,l])=>`<button role="tab" aria-selected="${view===k}" class="${view===k?'on':''}" data-act="taskView" data-v="${k}">${l}</button>`).join('')}</div>${houseWxCard('tips')}`;
  if(view==='todas')return head+vTareasAll(true);
  return head+(view==='zonas'?vTasksZones():vTasksToday());
 }
@@ -472,20 +474,28 @@ async function avisosOn(){
 }
 const AVISO_TYPES=[['resumen','Resumen del día'],['elegir','Elegir qué limpio hoy (por la mañana)'],['elegido','Lo elegido que queda (por la noche)'],['urgente','Lo urgente'],['hora','Tareas con hora'],['citas','Citas (30 min antes)'],['ringo','Ringo'],['manana','Lo de mañana'],['timers','Temporizadores (lavadora, secadora…)'],['alarma','Avisos a una hora'],['mensaje','Mensajes del otro («… dice»)']];
 function avisosSheet(){
- const h=CasaAvisos.hours(),P=CasaAvisos.prefs(),me=meName();
- const ov=sheet(`🔔 Avisos${me?' de '+esc(me):''} en este móvil`,`<p class="hint">Cada persona los activa o quita en su móvil. Llegan aunque Casa esté cerrada.</p><p class="av-status" data-av-status>Comprobando quién tiene los avisos activados…</p><div data-av-list></div>
-  <div class="av-types">${AVISO_TYPES.map(([k,l])=>`<label class="av-type"><input type="checkbox" data-av-type="${k}" ${P.types[k]!==false?'checked':''}><span>${l}</span></label>`).join('')}</div>
-  <label class="av-type"><input type="checkbox" id="av_mine" ${P.mine?'checked':''}><span>Solo mis tareas y las de los dos</span></label>
-
-  <div class="grid2"><div><label for="av_m">Resumen del día</label><input class="field" type="time" id="av_m" value="${esc(h.morning)}"></div>
-  <div><label for="av_n">Lo urgente</label><input class="field" type="time" id="av_n" value="${esc(h.noon)}"></div>
-  <div><label for="av_e">Lo de mañana</label><input class="field" type="time" id="av_e" value="${esc(h.evening)}"></div></div>
-  <p class="hint">Además: las tareas con hora a su hora, y las citas 30 minutos antes.</p>
+ const h=CasaAvisos.hours(),P=CasaAvisos.prefs(),me=meName(),on=k=>P.types[k]!==false?'checked':'';
+ // Vista previa del resumen de la mañana con lo de hoy
+ const t=today(),todo=(S.tasks||[]).filter(x=>!x.done&&x.date===t&&forPerson(x)),evs=(S.events||[]).filter(e=>occursOn(e,t)&&e.time);
+ const prev=todo.length||evs.length?`${plural(todo.length+evs.length,'cosa','cosas')} hoy: ${[...todo.slice(0,3).map(x=>x.title.toLowerCase()),...evs.slice(0,1).map(e=>e.title.toLowerCase()+' a las '+e.time)].join(', ')}${todo.length>3?'…':''}`:'Hoy no tienes nada pendiente 🌿';
+ const sw=k=>`<input type="checkbox" class="la-sw" data-av-type="${k}" ${on(k)} aria-label="${esc((AVISO_TYPES.find(a=>a[0]===k)||[k,k])[1])}">`;
+ const tile=(k,ic,l,extra,c)=>`<label class="la-atile" style="--zc:${c}"><span class="la-atop"><span class="la-em" aria-hidden="true">${ic}</span>${sw(k)}</span><b>${l}</b>${extra}</label>`;
+ const time=(id,v,l)=>`<input class="la-time" type="time" id="${id}" value="${esc(v)}" aria-label="${l}">`;
+ const row=(k,ic,l,sub)=>`<label class="la-arow"><span class="la-arow-ic" aria-hidden="true">${ic}</span><span><b>${l}</b>${sub?`<small>${sub}</small>`:''}</span>${sw(k)}</label>`;
+ const ov=sheet(`🔔 Avisos${me?' de '+esc(me):''}`,`<div class="la-lock"><span class="la-lock-ap" aria-hidden="true">🏠</span><span><b>Casa · Tu día</b><span>${esc(prev)}</span></span><small>${esc(h.morning)}</small></div>
+  <div class="la-avstat" data-av-status><span>Comprobando quién los tiene activados…</span></div>
+  <p class="la-h">¿Qué quieres que te avise?</p>
+  <div class="la-agrid">${tile('resumen','☀️','Resumen del día',time('av_m',h.morning,'Hora del resumen del día'),'#FF6B3D')}${tile('urgente','🚨','Lo urgente',time('av_n',h.noon,'Hora de lo urgente'),'#F43F5E')}${tile('manana','🌙','Lo de mañana',time('av_e',h.evening,'Hora de lo de mañana'),'#7A5CFF')}${tile('citas','📅','Citas','<small>30 min antes</small>','#2B9BFF')}${tile('hora','⏰','Tareas con hora','<small>A su hora</small>','#1FAF7A')}${tile('ringo','🐶','Ringo','<small>Vacunas, pastillas…</small>','#F08A24')}</div>
+  <p class="la-h">Más avisos</p>
+  <div class="la-arows">${row('timers','⏲️','Lavadora y temporizadores','Cuando terminan')}${row('alarma','🔔','Avisos a una hora','Los que pones a mano')}${row('mensaje','💬','Mensajes del otro','«… dice»')}${row('elegir','🧹','Elegir qué limpio hoy','Por la mañana')}${row('elegido','🌙','Lo elegido que queda','Por la noche')}
+   <label class="la-arow"><span class="la-arow-ic" aria-hidden="true">👤</span><span><b>Solo lo mío y lo de los dos</b><small>Lo del otro, a su móvil</small></span><input type="checkbox" class="la-sw" id="av_mine" ${P.mine?'checked':''}></label></div>
+  <div data-av-list></div>
+  <p class="hint">Cada persona los activa o quita en su móvil. Llegan aunque Casa esté cerrada.</p>
   <div class="avisos-actions"><button type="button" class="btn sec" data-av-test>Enviar una prueba</button><button type="button" class="btn sec" data-av-off>Desactivar en este móvil</button></div>`,
   {saveLabel:'Guardar',autoFocus:false,onSave:ov=>{CasaAvisos.setHours({morning:val(ov,'av_m')||'09:00',noon:val(ov,'av_n')||'13:00',evening:val(ov,'av_e')||'21:00'});CasaAvisos.setPrefs({types:Object.fromEntries([...ov.querySelectorAll('[data-av-type]')].map(i=>[i.dataset.avType,i.checked])),mine:ov.querySelector('#av_mine').checked});CasaAvisos.syncNow(avisosCtx()).catch(()=>{});toast('Avisos de este móvil guardados')}});
  const box2=ov.querySelector('[data-av-list]');if(box2)box2.innerHTML=remindersListHtml();
  ov.addEventListener('click',e=>{const b=e.target.closest('[data-rm-cancel]');if(!b)return;e.preventDefault();remindCancel(b.dataset.rmCancel);const bx=ov.querySelector('[data-av-list]');if(bx)bx.innerHTML=remindersListHtml()});
- CasaAvisos.status(avisosCtx()).then(r=>{const box=ov.querySelector('[data-av-status]');if(!box)return;const ids=[...new Set([(ui.me||'yo'),((partner()||{}).id||'juanma')])];box.innerHTML=ids.map(id=>`${(r.people||{})[id]?'✅':'⚠️'} ${esc(personName(id))}: ${(r.people||{})[id]?'avisos activados':'sin activar en su móvil'}`).join('<br>')});
+ CasaAvisos.status(avisosCtx()).then(r=>{const box=ov.querySelector('[data-av-status]');if(!box)return;const ids=[...new Set([(ui.me||'yo'),((partner()||{}).id||'juanma')])];box.innerHTML=ids.map((id,i)=>{const ok=(r.people||{})[id];return`<span class="la-avp ${ok?'ok':'warn'}"><span class="la-av" style="--pc:${typeof laPersonColor==='function'?laPersonColor(id,i):'#888'}">${esc((personName(id)||'?').charAt(0).toUpperCase())}</span><span><b>${esc(personName(id))}</b><small>${ok?'✅ Activados':'⚠️ Sin activar'}</small></span></span>`}).join('')});
  ov.querySelector('[data-av-test]').onclick=async()=>{try{await CasaAvisos.test();toast('Prueba enviada: debería llegar en unos segundos')}catch(e){toast(String(e&&e.message||e))}};
  ov.querySelector('[data-av-off]').onclick=async()=>{await CasaAvisos.disable();ov.remove();toast('Avisos desactivados en este móvil');render()};
  return ov;
