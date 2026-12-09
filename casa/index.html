@@ -1611,6 +1611,7 @@ function petSheet(x,preset){
     const last=ov.querySelector('#f_last').value,nx=ov.querySelector('#f_nx').value;
     const fmt=d=>parse(d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     if(nx){box.style.display='block';box.innerHTML=`<span>Próxima vez: <b>${fmt(nx)}</b><br><small style="color:var(--muted)">Usa la fecha que has puesto a mano. Quítala para que se calcule sola.</small></span>`;return}
+    if(last&&last>today()){box.style.display='block';box.innerHTML=`<span>Próxima vez: <b>${fmt(last)}</b><br><small style="color:var(--muted)">Esa fecha aún no ha llegado: se guarda como próxima vez${ev>0?' y luego se repite sola':''}.</small></span>`;return}
     if(!(ev>0)){box.style.display='none';return}
     const d=addInterval(last||today(),ev,u);
     box.style.display='block';box.innerHTML=`<span>Próxima vez: <b>${fmt(d)}</b><br><small style="color:var(--muted)">${last?'Calculada desde la última vez':'Calculada desde hoy, porque no has puesto «última vez»'}</small></span>`;
