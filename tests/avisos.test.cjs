@@ -85,3 +85,14 @@ test('Ringo: un solo aviso con antelación (vacuna anual, 2 semanas antes)', () 
   assert.match(items[0].body, /dentro de 2 semanas.*Pide cita/);
   assert.equal(A.build({ ...ctx, today: add(D, 1), pets }).filter((x) => /Vacuna/.test(x.title)).length, 0);
 });
+test('Ringo: cita apuntada avisa 1 semana antes y la víspera, además de 1 hora antes', () => {
+  const pets = [{ id: 'c', name: 'Vacuna de la rabia', due: add(D, 7), time: '10:30', appt: true }];
+  const week = A.build({ ...ctx, pets }).filter((x) => /Vacuna/.test(x.title));
+  assert.equal(week.length, 1); assert.match(week[0].body, /1 semana.*10:30/);
+  const eve = A.build({ ...ctx, today: add(D, 6), pets }).filter((x) => /Vacuna/.test(x.title));
+  assert.deepEqual(eve.map((x) => x.tag).sort(), ['casa-p-c-' + add(D, 7), 'casa-pa1-c-' + add(D, 7)].sort());
+  assert.equal(local(eve.find((x) => /pa1/.test(x.tag)).at), '21:00');
+  assert.equal(local(eve.find((x) => /casa-p-/.test(x.tag)).at), '9:30');
+  // Sin cita apuntada (solo calculada): no hay aviso previo
+  assert.equal(A.build({ ...ctx, pets: [{ ...pets[0], appt: false }] }).filter((x) => /Vacuna/.test(x.title)).length, 0);
+});

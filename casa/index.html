@@ -1590,7 +1590,7 @@ function petSheet(x,preset){
     <div id="calcNext" class="summary" style="margin-top:12px;display:none"></div>
     <div class="grid2"><div><label for="f_nx">Próxima vez o cita (opcional)</label><input class="field" type="date" id="f_nx" value="${x.next||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nx,f_nxh">Quitar fecha</button></div>
     <div><label for="f_nxh">Hora</label><input class="field" type="time" id="f_nxh" value="${x.time||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nxh">Quitar hora</button></div></div>
-    <p class="hint">Si tienes cita, pon aquí su día y su hora: manda sobre el cálculo. Si no, se calcula con «Última vez» + «Repetir cada».</p>
+    <p class="hint">Si tienes cita, pon aquí su día y su hora: manda sobre el cálculo y te avisa 1 semana antes, la víspera y 1 hora antes. Si no, se calcula con «Última vez» + «Repetir cada».</p>
     <label for="f_w">Avisarme</label><select class="field" id="f_w">${opt(PET_WARN,String(x.warn||0))}</select>
     <label class="urgent-check" title="Urgente"><input type="checkbox" id="f_urg" aria-label="Urgente" ${x.urgent?'checked':''}><span aria-hidden="true">❗</span></label>
     <label for="f_n">Notas</label><textarea class="field" id="f_n" placeholder="Ej.: dosis, marca, clínica">${esc(x.notes)}</textarea>

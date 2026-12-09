@@ -45,8 +45,11 @@
   if(neglected.length){const x=neglected[0],d=valid(x.lastDone)?days(x.lastDone,t):null;add(65,'🧽',`«${x.title}» lleva ${d?d+' días':'mucho tiempo'} sin hacerse.`,{kind:'task',id:x.id})}
   // 6) Ringo
   for(const p of (input.pets||[]).filter(p=>valid(p.due)&&p.due<=t).slice(0,1))add(70,'🐶',`Ringo: «${p.name}»${p.due<t?' (con retraso)':''}.`,{kind:'ringo'});
+  // 6a) Ringo: cita apuntada (veterinario, vacuna…) en los próximos 7 días
+  const appts=(input.pets||[]).filter(p=>p.appt&&valid(p.due)&&p.due>t&&days(t,p.due)<=7).sort((a,b)=>(a.due+(a.time||''))<(b.due+(b.time||''))?-1:1);
+  for(const p of appts.slice(0,1)){const n=days(t,p.due);add(n===1?72:67,'🐶',`Ringo: cita «${p.name}» ${n===1?'mañana':'el '+(input.dayName?String(input.dayName(p.due)).toLowerCase():p.due)}${p.time?' a las '+p.time:''}.`,{kind:'ringo'})}
   // 6b) Ringo: aviso con antelación (p. ej. la vacuna anual, para pedir cita a tiempo)
-  for(const p of (input.pets||[]).filter(p=>valid(p.due)&&p.due>t&&Number(p.warn)>0&&days(t,p.due)<=Number(p.warn)).sort((a,b)=>a.due<b.due?-1:1).slice(0,1)){const n=days(t,p.due);add(66,'🐶',`Ringo: «${p.name}» toca ${n===1?'mañana':'en '+n+' días'}${input.dayName?' ('+input.dayName(p.due)+')':''}. Pide cita si hace falta.`,{kind:'ringo'})}
+  for(const p of (input.pets||[]).filter(p=>!appts.includes(p)&&valid(p.due)&&p.due>t&&Number(p.warn)>0&&days(t,p.due)<=Number(p.warn)).sort((a,b)=>a.due<b.due?-1:1).slice(0,1)){const n=days(t,p.due);add(66,'🐶',`Ringo: «${p.name}» toca ${n===1?'mañana':'en '+n+' días'}${input.dayName?' ('+input.dayName(p.due)+')':''}. Pide cita si hace falta.`,{kind:'ringo'})}
   // 7) Fechas importantes cercanas
   for(const x of dated.filter(x=>input.isImportant&&input.isImportant(x)&&x.date>t&&x.date<=plus(t,3)).slice(0,1))add(68,'📅',`${input.dayName?input.dayName(x.date):x.date}: «${x.title}».`,{kind:'importantes'});
   // 8) La compra
