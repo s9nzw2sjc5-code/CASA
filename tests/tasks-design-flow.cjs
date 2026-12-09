@@ -51,13 +51,13 @@ const { chromium } = require("playwright"),
 
     // 1) Para hoy (por defecto): lo fijo de hoy (urgentes primero) y, debajo, sugerencias de limpieza para elegir
     assert.equal(await p.locator(".tz-seg .on").innerText(), "Para hoy");
-    assert.match(await p.locator(".tz-count").innerText(), /2 para hoy · 1 hecha/);
+    assert.match(await p.locator(".tz-count").innerText(), /3 para hoy · 1 hecha/);
     const today1 = await p.locator(".tz-list").first().locator(".tz-title").allInnerTexts();
-    assert.deepEqual(today1, ["Limpiar la fuente de Ringo", "Pagar la luz"], "lo urgente, arriba; la limpieza no se mete sola");
+    assert.deepEqual(today1, ["Limpiar la fuente de Ringo", "Baño principal: inodoro, lavabo, ducha y espejo", "Pagar la luz"], "lo urgente, arriba; lo que toca hoy, en la lista");
     const sugs = await p.locator(".tz-sug-row .tz-title").allInnerTexts();
-    assert.deepEqual([...sugs].filter((x) => !/^Nevera/.test(x)).sort(), ["Baño principal: inodoro, lavabo, ducha y espejo", "Limpiar el espejo"], "lo que toca; la nevera solo si toca en 3 días");
+    assert.deepEqual([...sugs].filter((x) => !/^Nevera/.test(x)).sort(), ["Limpiar el espejo"], "lo atrasado; la nevera solo si toca en 3 días");
     const banoRow = await p.locator(".tz-row", { hasText: "Baño principal" }).innerText();
-    assert.match(banoRow, /Baños[\s\S]*20 min[\s\S]*Toca hoy/);
+    assert.match(banoRow, /Baños[\s\S]*20 min/);
     assert.match(await p.locator(".tz-row", { hasText: "Limpiar el espejo" }).innerText(), /Baños[\s\S]*Tocaba hace 1 día/);
     assert.doesNotMatch(await p.locator(".tz-list").first().innerText(), /Juanma|Mari|Conjunto/, "sin quién se encarga");
     assert.match(await p.locator(".tz-row", { hasText: "fuente" }).innerText(), /Ringo/);
@@ -66,7 +66,7 @@ const { chromium } = require("playwright"),
     // Marcar desde aquí
     await p.locator('.tz-row [data-act=toggleTask][data-id="luz"]').click();
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "luz").done), true);
-    assert.match(await p.locator(".tz-count").innerText(), /1 para hoy · 2 hechas/);
+    assert.match(await p.locator(".tz-count").innerText(), /2 para hoy · 2 hechas/);
     await p.locator('.tz-done summary').click();
     await p.locator('.tz-done [data-act=toggleTask][data-id="luz"]').click();
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "luz").done), false, "se desmarca desde Hechas hoy");
