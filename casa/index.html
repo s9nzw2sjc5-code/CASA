@@ -1468,10 +1468,13 @@ function vRecordar(){
 
 /* ---------- Ringo ---------- */
 const UNITS={d:'días',w:'semanas',m:'meses'};
+// Los cuidados de Ringo también se repiten por años (vacuna de la rabia: una vez al año)
+const PET_UNITS={...UNITS,y:'años'},PET_WARN=[[0,'El mismo día'],[7,'1 semana antes'],[14,'2 semanas antes'],[30,'1 mes antes']];
 const PET_KINDS={pastilla:['💊','Pastilla'],veterinario:['🩺','Veterinario'],collar:['🦮','Collar'],vacuna:['💉','Vacuna'],higiene:['🛁','Higiene'],salud:['🤒','Salud'],peso:['⚖️','Peso'],paseo:['🦴','Actividad'],otro:['🐾','Otro']};
 function addInterval(s,n,u){
   if(u==='d')return addDays(s,n);
   if(u==='w')return addDays(s,7*n);
+  if(u==='y')return addInterval(s,12*n,'m');
   const d=parse(s),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);
   d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return ds(d);
 }
@@ -1485,7 +1488,7 @@ function petWhen(d){
 }
 function petRow(x){
   const d=petDue(x),k=PET_KINDS[x.kind]||PET_KINDS.otro;
-  const meta=[x.urgent?'<span class="urgent-tag">❗ Urgente</span>':'',d?petWhen(d)+(x.time&&x.next?`<span>a las ${x.time}</span>`:''):'<span>Sin fecha: añádela cuando la tengas</span>',x.every>0?`<span>Cada ${x.every} ${x.every===1?{d:'día',w:'semana',m:'mes'}[x.unit]:UNITS[x.unit]}</span>`:''].join('');
+  const meta=[x.urgent?'<span class="urgent-tag">❗ Urgente</span>':'',d?petWhen(d)+(x.time&&x.next?`<span>a las ${x.time}</span>`:''):'<span>Sin fecha: añádela cuando la tengas</span>',x.warn>0&&d&&d>today()?`<span>🔔 Aviso ${x.warn>=30?'1 mes':x.warn%7?x.warn+' días':x.warn/7===1?'1 semana':x.warn/7+' semanas'} antes</span>`:'',x.every===1&&x.unit==='y'?'<span>Cada año</span>':x.every>0?`<span>Cada ${x.every} ${x.every===1?{d:'día',w:'semana',m:'mes',y:'año'}[x.unit]:PET_UNITS[x.unit]}</span>`:''].join('');
   return`<li class="row ${x.urgent?'is-urgent':''}"><span style="font-size:1.5rem;flex:none" aria-hidden="true">${k[0]}</span>
     <div class="row-main" data-act="editPet" data-id="${x.id}"><div class="row-title">${esc(x.name)}</div><div class="row-meta">${meta}</div></div>
     <button class="btn" style="padding:8px 12px;font-size:.88rem" data-act="petDone" data-id="${x.id}">Hecho</button></li>`;
@@ -1577,29 +1580,31 @@ function petSheet(x,preset){
   const due=n?'':petDue(x);
   const hist=n?'':petHistory().filter(e=>e.careId===x.id).slice(0,8).map(e=>`<li class="row"><div class="row-main"><div class="row-title">${parse(e.date).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'long',year:'numeric'})}</div>${e.notes?`<div class="row-meta"><span>${esc(e.notes)}</span></div>`:''}</div></li>`).join('');
   const ov=sheet(n?'Nuevo cuidado de Ringo':'Editar cuidado',`
-    ${n?`<div class="chips" style="margin-bottom:4px"><button type="button" class="chip" data-tpl="pastilla">💊 Desparasitación</button><button type="button" class="chip" data-tpl="collar">🦮 Collar Seresto</button><button type="button" class="chip" data-tpl="veterinario">🩺 Veterinario</button><button type="button" class="chip" data-tpl="vacuna">💉 Vacuna</button></div>`:''}
+    ${n?`<div class="chips" style="margin-bottom:4px"><button type="button" class="chip" data-tpl="pastilla">💊 Desparasitación</button><button type="button" class="chip" data-tpl="collar">🦮 Collar Seresto</button><button type="button" class="chip" data-tpl="veterinario">🩺 Veterinario</button><button type="button" class="chip" data-tpl="vacuna">💉 Vacuna de la rabia</button></div>`:''}
     <label for="f_t">Cuidado</label><input class="field" id="f_t" value="${esc(x.name)}" placeholder="Ej.: Pastilla de desparasitación">
     <label for="f_k">Tipo</label><select class="field" id="f_k">${opt(Object.entries(PET_KINDS).map(([k,v])=>[k,v[0]+' '+v[1]]),x.kind)}</select>
     <div class="grid2"><div><label for="f_last">Última vez</label><input class="field" type="date" id="f_last" value="${x.last||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_last">Quitar fecha</button></div>
-    <div><label for="f_e">Repetir cada</label><div style="display:flex;gap:6px"><input class="field" type="number" min="1" inputmode="numeric" id="f_e" value="${x.every||''}" placeholder="Nº" style="width:64px;flex:none"><select class="field" id="f_u">${opt(Object.entries(UNITS),x.unit||'m')}</select></div></div></div>
+    <div><label for="f_e">Repetir cada</label><div style="display:flex;gap:6px"><input class="field" type="number" min="1" inputmode="numeric" id="f_e" value="${x.every||''}" placeholder="Nº" style="width:64px;flex:none"><select class="field" id="f_u">${opt(Object.entries(PET_UNITS),x.unit||'m')}</select></div></div></div>
     <div id="calcNext" class="summary" style="margin-top:12px;display:none"></div>
     <div class="grid2"><div><label for="f_nx">Próxima fecha (opcional)</label><input class="field" type="date" id="f_nx" value="${x.next||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nx,f_nxh">Quitar fecha</button></div>
     <div><label for="f_nxh">Hora</label><input class="field" type="time" id="f_nxh" value="${x.time||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nxh">Quitar hora</button></div></div>
     <p class="hint">Si la rellenas, manda sobre el cálculo (útil para una cita en el veterinario). Si no, se calcula con «Última vez» + «Repetir cada».</p>
+    <label for="f_w">Avisarme</label><select class="field" id="f_w">${opt(PET_WARN,String(x.warn||0))}</select>
     <label class="urgent-check" title="Urgente"><input type="checkbox" id="f_urg" aria-label="Urgente" ${x.urgent?'checked':''}><span aria-hidden="true">❗</span></label>
     <label for="f_n">Notas</label><textarea class="field" id="f_n" placeholder="Ej.: dosis, marca, clínica">${esc(x.notes)}</textarea>
-    ${due?`<label>Exportar</label><a class="btn sec" style="display:block;text-align:center;text-decoration:none" href="${esc(gcalUrl({title:'Ringo: '+x.name,date:due,time:x.next?x.time||'':'',notes:x.notes,repeat:'none'}))}" target="_blank" rel="noopener">Añadir la próxima fecha a Google Calendar</a>`:''}
+    ${due?`<label>Exportar</label><a class="btn sec" style="display:block;text-align:center;text-decoration:none" href="${esc(gcalUrl({title:'Ringo: '+x.name,date:due,time:x.next?x.time||'':'',notes:x.notes,repeat:x.every===1&&x.unit==='y'?'yearly':'none'}))}" target="_blank" rel="noopener">${x.every===1&&x.unit==='y'?'Añadir a Google Calendar (cada año)':'Añadir la próxima fecha a Google Calendar'}</a>`:''}
     ${hist?`<label>Historial</label>${ul([hist])}`:''}`,
   {onSave:ov=>{
     const name=val(ov,'f_t');if(!name){toast('Escribe el cuidado');return false}
     const ev=parseInt(val(ov,'f_e'),10);
-    const o={name,kind:val(ov,'f_k'),last:val(ov,'f_last'),every:ev>0?ev:0,unit:val(ov,'f_u'),next:val(ov,'f_nx'),time:val(ov,'f_nx')?val(ov,'f_nxh'):'',notes:val(ov,'f_n'),urgent:ov.querySelector('#f_urg').checked};
-    if(o.last&&o.last>today()){toast('La última vez debe ser hoy o una fecha pasada. Para una cita, usa Próxima fecha.');return false}
+    const o={name,kind:val(ov,'f_k'),last:val(ov,'f_last'),every:ev>0?ev:0,unit:val(ov,'f_u'),next:val(ov,'f_nx'),time:val(ov,'f_nx')?val(ov,'f_nxh'):'',warn:parseInt(val(ov,'f_w'),10)||0,notes:val(ov,'f_n'),urgent:ov.querySelector('#f_urg').checked};
+    // Una fecha futura en «Última vez» es la próxima: se guarda ahí en vez de rechazarla
+    let moved=false;if(o.last&&o.last>today()){if(!o.next)o.next=o.last;o.last=n?'':(x.last||'');moved=true}
     // Un cuidado urgente no se puede retrasar: su próxima fecha no puede pasar de la que tenía (salvo marcarlo como hecho)
     if(!n&&o.urgent&&x.urgent&&due){const nd=petDue(o);if(o.last===(x.last||'')&&(!nd||nd>(due>today()?due:today()))){toast('Es urgente ❗: no se puede posponer. Desmarca «Urgente» si de verdad hay que cambiarlo.');return false}}
     if(o.every>0&&!o.last&&!o.next)o.next=addInterval(today(),o.every,o.unit);
     if(n)S.pet.push({id:uid(),log:o.last?[o.last]:[],...o});else{const y=find(S.pet,x.id);if(y){Object.assign(y,o);if(o.last)y.log=[...new Set([...(y.log||[]),o.last])].sort()}}
-    save();toast(n?'Cuidado añadido':'Cuidado guardado');
+    save();toast((n?'Cuidado añadido':'Cuidado guardado')+(moved?'. La fecha futura queda como próxima vez':''));
   },onDelete:n?null:()=>{petHistory().filter(e=>e.careId===x.id&&e.src==='care').forEach(e=>S.petLog.push({id:uid(),date:e.date,kind:e.kind,title:e.title,notes:'',careId:x.id}));S.pet=S.pet.filter(y=>y.id!==x.id);save();toastUndo('Cuidado eliminado (el historial se conserva)')}});
   const calc=()=>{
     const box=ov.querySelector('#calcNext');const ev=parseInt(ov.querySelector('#f_e').value,10),u=ov.querySelector('#f_u').value;
@@ -1613,9 +1618,9 @@ function petSheet(x,preset){
   ['f_e','f_u','f_last','f_nx'].forEach(id=>{const f=ov.querySelector('#'+id);f.addEventListener('input',calc);f.addEventListener('change',calc)});
   ov.addEventListener('click',()=>setTimeout(calc,0));
   calc();
-  const TPL={pastilla:['Pastilla de desparasitación','pastilla','',''],collar:['Collar Seresto','collar','7','m'],veterinario:['Visita al veterinario','veterinario','',''],vacuna:['Vacuna','vacuna','','']};
+  const TPL={pastilla:['Pastilla de desparasitación','pastilla','',''],collar:['Collar Seresto','collar','7','m'],veterinario:['Visita al veterinario','veterinario','',''],vacuna:['Vacuna de la rabia','vacuna','1','y',14]};
   ov.addEventListener('click',e=>{const b=e.target.closest('[data-tpl]');if(!b)return;e.stopPropagation();const tp=TPL[b.dataset.tpl];
-    ov.querySelector('#f_t').value=tp[0];ov.querySelector('#f_k').value=tp[1];ov.querySelector('#f_e').value=tp[2];if(tp[3])ov.querySelector('#f_u').value=tp[3];ov.querySelector('#f_last').focus()},true);
+    ov.querySelector('#f_t').value=tp[0];ov.querySelector('#f_k').value=tp[1];ov.querySelector('#f_e').value=tp[2];if(tp[3])ov.querySelector('#f_u').value=tp[3];ov.querySelector('#f_w').value=String(tp[4]||0);ov.querySelector('#f_last').focus()},true);
 }
 
 /* ---------- copias de seguridad ---------- */

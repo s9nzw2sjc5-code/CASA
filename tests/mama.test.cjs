@@ -37,3 +37,8 @@ test('tono neutro: sin apelativos ni frases de madre', () => {
   const tasks = [{ id: 'u', title: 'X', date: T, urgent: true }, ...[1, 2, 3].map((i) => ({ id: 'l' + i, title: 'L' + i, date: '2026-11-1' + i }))];
   for (const h of [8, 15, 22]) assert.doesNotMatch(text({ hour: h, tasks, lowPantry: 5, pets: [{ name: 'P', due: T }] }) + text({ hour: h }), /cariño|cielo|hija|mi vida|corazón|toro|pereza|Pobrecito|agobies|te lo has ganado|agradecerás/i);
 });
+test('Ringo: aviso con antelación para la vacuna anual', () => {
+  assert.match(text({ pets: [{ name: 'Vacuna de la rabia', due: '2026-12-06', warn: 14 }] }), /Vacuna de la rabia.*en 14 días.*Pide cita/);
+  assert.doesNotMatch(text({ pets: [{ name: 'Vacuna de la rabia', due: '2026-12-07', warn: 14 }] }), /Vacuna de la rabia/);
+  assert.doesNotMatch(text({ pets: [{ name: 'Vacuna de la rabia', due: '2026-12-01' }] }), /Vacuna de la rabia/);
+});
