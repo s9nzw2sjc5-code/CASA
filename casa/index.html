@@ -885,6 +885,13 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 .la-arow,.sheet .la-arow{display:flex;color:var(--ink);font-size:inherit;font-weight:400;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;margin:0}.la-arow:last-child{border:0}
 .la-arow-ic{width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--muted) 12%,var(--surface));display:grid;place-items:center;font-size:1.05rem;flex:none}
 .la-arow>span:nth-child(2){flex:1;display:flex;flex-direction:column}.la-arow b{font-size:.92rem}.la-arow small{font-size:.76rem;color:var(--muted)}
+.la-folds{display:grid;gap:8px;margin-bottom:12px}
+.la-fold{margin:0!important;border-radius:20px;background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--line);padding:0 14px}
+.la-fold>summary{display:flex;align-items:center;gap:8px;min-height:50px;cursor:pointer;list-style:none}.la-fold>summary::-webkit-details-marker{display:none}
+.la-fold>summary b{font-size:.98rem}.la-fold .tz-caret{margin-left:auto;transition:transform .2s}.la-fold[open] .tz-caret{transform:rotate(180deg)}
+.la-fold-s{color:var(--muted);font-weight:600;font-size:.86rem;margin-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.la-fold-n{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--c-recordar);color:#1A1530;font-weight:800;font-size:.8rem;display:grid;place-items:center}
+.wx-fold>.wx{margin:0 -14px;border:0;box-shadow:none;background:none}
 .la-hint{margin-left:auto;font-size:.78rem;color:var(--muted);font-weight:600}
 .la-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .la-tile{position:relative;border-radius:22px;padding:12px;min-height:118px;display:flex;flex-direction:column;background:color-mix(in srgb,var(--zc) 16%,var(--surface))}
@@ -1284,6 +1291,7 @@ function vHoy(){
   const heroS=!total?'Nada pendiente para hoy.':`${plural(left,'tarea','tareas')} por hacer${mins?' · unos '+mins+' min':''}.${S.cook?.lightDay===t?'<br>Solo lo que has elegido.':''}`;
   const wk=(()=>{const st=addDays(t,-((d.getDay()+6)%7));return Array.from({length:7},(_,i)=>{const day=addDays(st,i),dd=new Date(day+'T12:00:00'),busy=S.tasks.some(x=>!x.done&&x.date===day)||S.events.some(e=>occursOn(e,day));return`<button class="la-day ${day===t?'on':''}" data-act="tab" data-v="semana" aria-label="${dd.toLocaleDateString('es-ES',{weekday:'long',day:'numeric'})}">${'LMXJVSD'[i]}<b>${dd.getDate()}</b>${busy?'<i></i>':''}</button>`}).join('')})();
   let h=`<div class="la-head hoy-date"><div><h1 class="la-hi">¡Hola${me.name?', '+esc(me.name):''}! 👋</h1><p class="la-sub">${d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="la-avs">${S.people.slice(0,2).map((x,i)=>`<span class="la-av" style="--pc:${laPersonColor(x.id,i)}" title="${esc(x.name)}">${esc((x.name||'?').charAt(0).toUpperCase())}</span>`).join('')}${typeof avisosBell==='function'?avisosBell():''}</div></div>
+    <div class="la-folds">${houseWxFold()}${mamaCard()}</div>
     <div class="la-week">${wk}</div>
     <div class="la-hero" aria-label="${done} de ${total} tareas de hoy hechas"><div class="la-ring" style="--p:${Math.round(pct*100)}"><span>${done}/${total}<small>hechas</small></span></div><div><h2>${heroT}</h2><p>${heroS}</p></div></div>`;
   h+=boardMsgCard();
@@ -1303,7 +1311,7 @@ function vHoy(){
   if(soon.length)h+=`<details class="hsec imp acuerdate" style="--sc:var(--c-recordar)"${ui.acuClosed?'':' open'}><summary class="hsec-h" data-act="acuToggle"><span class="hsec-ic" aria-hidden="true">🔔</span><h2>¡Acuérdate!!</h2><span class="imp-n">${soon.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="acu-sub">Citas importantes de los próximos 3 días</p>${ul(soon.map(x=>x.row))}</details>`;
   // El tiempo y sus consejos en lugar del cuadro de notas (las notas se apuntan en Importantes);
   // un mensaje que haya llegado se sigue viendo
-  h+=timerCard()+mamaCard()+houseWxCard('forecast');
+  h+=timerCard();
   h+=`<div class="task-options"><p class="hint">Aquí está lo básico y lo que elijas. En Tareas verás sugerencias de lo que más falta hace y cuánto lleva sin hacerse.</p><button class="btn" data-act="tab" data-v="tareas">Elegir qué hago hoy</button><button class="btn sec" data-act="skipCleaningDay">🌙 Hoy no puedo</button></div>`;
   if(repRems.length)h+=sec('⏰','Recordatorios','var(--c-recordar)',ul(repRems.map(remRow)));
   const petSoon=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));

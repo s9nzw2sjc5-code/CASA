@@ -56,7 +56,9 @@ const P = require("../casa/house-plan.js");
     const ok = () => p.locator(".overlay [data-s=ok]").last().click();
 
     // 1) Ubicación: se busca, se elige y queda en los datos de la casa (redondeada)
-    await p.evaluate(() => { ui.view = "hoy"; render(); }); // la previsión está en Hoy
+    await p.evaluate(() => { ui.view = "hoy"; render(); }); // la previsión está en Hoy, arriba y plegada
+    assert.equal(await p.locator("#app .la-folds > details.wx-fold").getAttribute("open"), null, "plegado de entrada");
+    await p.locator("#app details.wx-fold > summary").click();
     assert.match(await p.locator(".wx").innerText(), /Indica dónde está la casa/);
     assert.equal(forecastCalls, 0);
     await p.locator("[data-act=wxPlace]").click();
