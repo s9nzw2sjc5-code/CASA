@@ -21,4 +21,6 @@ https://s9nzw2sjc5-code.github.io/CASA/ y en uso a diario.
 - Prueba el cambio en local antes de subirlo (Playwright con Chromium en
   `/opt/pw-browsers/chromium`; para probar sin Firebase, sustituye `config.js` por
   `window.claude={use:async()=>null}`).
-- Sube la versión de `CACHE` en `casa/sw.js` para que los móviles se actualicen.
+- Sube la versión en `casa/version.js` (el único sitio) para que los móviles se actualicen.
+  No escribas versiones ni listas de archivos en `casa/sw.js` ni `?v=` en los `<script>`:
+  los pone `tools/build-pages.mjs` al publicar.

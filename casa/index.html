@@ -917,33 +917,34 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 <div class="toast" id="toast" role="status"></div>
 
 <!-- Fuera de Claude: configuración y sincronización propias -->
+<script src="version.js"></script>
 <script src="config.js"></script>
-<script src="push.js?v=185"></script>
-<script src="sync.js?v=185"></script>
-<script src="receipts.js?v=185"></script>
-<script src="receipt-image.js?v=185"></script>
-<script src="receipt-layout.js?v=185"></script>
-<script src="receipt-ocr.js?v=185"></script>
-<script src="product-photo.js?v=185"></script>
-<script src="product-photo-ui.js?v=185"></script>
-<script src="shopping-recommendations.js?v=185"></script>
-<script src="household-insights.js?v=185"></script>
-<script src="document-files.js?v=185"></script>
-<script src="document-photo.js?v=185"></script>
-<script src="cleaning-pace.js?v=185"></script>
-<script src="cleaning-links.js?v=185"></script>
-<script src="home-model.js?v=185"></script>
-<script src="cocina.js?v=185"></script>
-<script src="cleaning-view.js?v=185"></script>
-<script src="home-ui.js?v=185"></script>
-<script src="household-ui.js?v=185"></script>
-<script src="receipt-extras.js?v=185"></script>
-<script src="house-plan.js?v=185"></script>
-<script src="house-plan-ui.js?v=185"></script>
-<script src="lidl-ui.js?v=185"></script>
-<script src="mama.js?v=185"></script>
-<script src="avisos.js?v=185"></script>
-<script src="tasks-ui.js?v=185"></script>
+<script src="push.js"></script>
+<script src="sync.js"></script>
+<script src="receipts.js"></script>
+<script src="receipt-image.js"></script>
+<script src="receipt-layout.js"></script>
+<script src="receipt-ocr.js"></script>
+<script src="product-photo.js"></script>
+<script src="product-photo-ui.js"></script>
+<script src="shopping-recommendations.js"></script>
+<script src="household-insights.js"></script>
+<script src="document-files.js"></script>
+<script src="document-photo.js"></script>
+<script src="cleaning-pace.js"></script>
+<script src="cleaning-links.js"></script>
+<script src="home-model.js"></script>
+<script src="cocina.js"></script>
+<script src="cleaning-view.js"></script>
+<script src="home-ui.js"></script>
+<script src="household-ui.js"></script>
+<script src="receipt-extras.js"></script>
+<script src="house-plan.js"></script>
+<script src="house-plan-ui.js"></script>
+<script src="lidl-ui.js"></script>
+<script src="mama.js"></script>
+<script src="avisos.js"></script>
+<script src="tasks-ui.js"></script>
 <script>
 /* ---------- utilidades ---------- */
 const $=s=>document.querySelector(s);
@@ -998,7 +999,7 @@ function toast(msg,undo,ms){
 }
 
 /* ---------- estado y guardado ---------- */
-const APP_VERSION=185;
+const APP_VERSION=self.CASA_VERSION; // viene de version.js
 const LS='casa-app-v1';
 function fresh(){return{v:1,updated:0,
   people:[{id:'yo',name:'Mari'},{id:'juanma',name:'Juanma'}],
