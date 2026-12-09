@@ -8,7 +8,7 @@
  // Cada cuántos días se repite una tarea (para saber si «lleva mucho sin hacerse»)
  function period(t){
   if(t.repeat==='daily')return 1;if(t.repeat==='weekly')return 7;if(t.repeat==='monthly')return 30;if(t.repeat==='yearly')return 365;
-  if(t.repeat==='custom'&&Number(t.every)>0)return Number(t.every)*({d:1,w:7,m:30}[t.unit]||30);
+  if(t.repeat==='custom'&&Number(t.every)>0)return Number(t.every)*({d:1,w:7,m:30,y:365}[t.unit]||30);
   return 0;
  }
  // Rutina de mañana y de noche (al estilo FlyLady): poquito, todos los días
@@ -17,7 +17,7 @@
   {key:'mama-noche',title:'Rutina de noche: cocina recogida y fregadero limpio',repeat:'daily',min:10},
   {key:'mama-basura',title:'Sacar la basura y el reciclaje',repeat:'custom',every:2,unit:'d',min:5},
  ];
- /* input: {today, hour, tasks, pets:[{name,due}], listPending, lowPantry, forecast:[{date,rain,mm}],
+ /* input: {today, hour, tasks, pets:[{name,due,warn}], listPending, lowPantry, forecast:[{date,rain,mm}],
            isWash(t), isWet(day), isImportant(t), minutes(t), dayName(date), hasRoutines} */
  function nudges(input){
   const t=input.today,h=Number(input.hour)||0,tasks=(input.tasks||[]).filter(x=>x&&!x.done),out=[];
@@ -45,6 +45,8 @@
   if(neglected.length){const x=neglected[0],d=valid(x.lastDone)?days(x.lastDone,t):null;add(65,'🧽',`«${x.title}» lleva ${d?d+' días':'mucho tiempo'} sin hacerse.`,{kind:'task',id:x.id})}
   // 6) Ringo
   for(const p of (input.pets||[]).filter(p=>valid(p.due)&&p.due<=t).slice(0,1))add(70,'🐶',`Ringo: «${p.name}»${p.due<t?' (con retraso)':''}.`,{kind:'ringo'});
+  // 6b) Ringo: aviso con antelación (p. ej. la vacuna anual, para pedir cita a tiempo)
+  for(const p of (input.pets||[]).filter(p=>valid(p.due)&&p.due>t&&Number(p.warn)>0&&days(t,p.due)<=Number(p.warn)).sort((a,b)=>a.due<b.due?-1:1).slice(0,1)){const n=days(t,p.due);add(66,'🐶',`Ringo: «${p.name}» toca ${n===1?'mañana':'en '+n+' días'}${input.dayName?' ('+input.dayName(p.due)+')':''}. Pide cita si hace falta.`,{kind:'ringo'})}
   // 7) Fechas importantes cercanas
   for(const x of dated.filter(x=>input.isImportant&&input.isImportant(x)&&x.date>t&&x.date<=plus(t,3)).slice(0,1))add(68,'📅',`${input.dayName?input.dayName(x.date):x.date}: «${x.title}».`,{kind:'importantes'});
   // 8) La compra

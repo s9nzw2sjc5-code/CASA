@@ -78,3 +78,10 @@ test('limpieza elegida: sin acumular, elige por la mañana y lo que queda por la
   items = A.build({ ...base, picks: ['b'], tasks: tasks.map((t) => t.id === 'b' ? { ...t, date: add(D, 7), lastDone: D } : t) });
   assert.equal(tag('casa-elegido-' + D), undefined);
 });
+test('Ringo: un solo aviso con antelación (vacuna anual, 2 semanas antes)', () => {
+  const pets = [{ id: 'v', name: 'Vacuna de la rabia', due: add(D, 14), time: '', warn: 14 }];
+  const items = A.build({ ...ctx, pets }).filter((x) => /Vacuna/.test(x.title));
+  assert.equal(items.length, 1);
+  assert.match(items[0].body, /dentro de 2 semanas.*Pide cita/);
+  assert.equal(A.build({ ...ctx, today: add(D, 1), pets }).filter((x) => /Vacuna/.test(x.title)).length, 0);
+});

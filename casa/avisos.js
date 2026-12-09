@@ -46,7 +46,10 @@
    // A su hora: tareas con hora y citas (30 min antes)
    for(const t of dayTasks.filter(t=>t.time))push(at(day,t.time),'⏰ '+t.title,'Ahora: '+t.time,'casa-t-'+t.id+'-'+day,'hora');
    for(const e of (ctx.events||[]).filter(e=>e.date===day&&e.time)){const d=at(day,e.time);d.setMinutes(d.getMinutes()-30);push(d,'📅 '+e.title,'A las '+e.time+(e.place?' · '+e.place:''),'casa-e-'+e.id+'-'+day,'citas')}
-   for(const p of (ctx.pets||[]).filter(p=>p.due===day))push(at(day,p.time||H.morning),'🐶 Ringo: '+p.name,p.time?'A las '+p.time:'Toca hoy','casa-p-'+p.id+'-'+day,'ringo');
+   // Con hora (cita en el veterinario): aviso 1 hora antes, para llegar a tiempo
+   for(const p of (ctx.pets||[]).filter(p=>p.due===day)){const d=at(day,p.time||H.morning);if(p.time)d.setMinutes(d.getMinutes()-60);push(d,'🐶 Ringo: '+p.name,p.time?'Cita a las '+p.time:'Toca hoy','casa-p-'+p.id+'-'+day,'ringo')}
+   // Aviso con antelación (vacuna anual…): un solo aviso, el día que se pidió («2 semanas antes»)
+   for(const p of (ctx.pets||[]).filter(p=>Number(p.warn)>0&&typeof p.due==='string'&&p.due>day&&ctx.addDays(day,Number(p.warn))===p.due)){const w=Number(p.warn);push(at(day,H.morning),'🐶 Ringo: '+p.name,'Toca '+(w>=30?'dentro de 1 mes':w%7?'en '+w+' días':w===7?'dentro de 1 semana':'dentro de '+w/7+' semanas')+' ('+p.due.split('-').reverse().slice(0,2).join('/')+'). Pide cita si hace falta.','casa-pw-'+p.id+'-'+p.due,'ringo')}
    // Noche: lo de mañana
    const next=fixed.filter(t=>t.date===ctx.addDays(day,1));
    if(next.length)push(at(day,H.evening),'🌙 Mañana toca',next.slice(0,4).map(t=>t.title).join(' · ')+(next.length>4?' y '+(next.length-4)+' más':''),'casa-noche-'+day,'manana');
