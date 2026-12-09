@@ -78,7 +78,7 @@
   {key:'cocina-semanal',min:15,zone:'cocina',kind:'week',day:0,tip:'cocina',title:'Cocina: encimera, frente de los muebles y fregadero',notes:'10–15 minutos. Termina secando el grifo para que no queden marcas de cal.'},
   {key:'bano-principal',min:20,zone:'banoPrincipal',kind:'week',day:1,tip:'bano',title:'Baño principal: inodoro, lavabo, ducha y espejo',notes:'Deja actuar el producto en el inodoro mientras limpias el lavabo.'},
   {key:'aseo-entrada',min:5,zone:'aseo',kind:'week',day:1,tip:'bano',title:'Aseo de la entrada: repaso rápido',notes:'Lavabo, inodoro y espejo: 5 minutos.'},
-  {key:'dormitorio',min:25,zone:'dormitorio',kind:'week',day:2,tip:'sabanas',title:'Dormitorio principal: polvo, ventilar y cambiar las sábanas',notes:'Ventila 10 minutos mientras quitas el polvo.'},
+  {key:'dormitorio',min:20,zone:'dormitorio',kind:'week',day:2,tip:'sabanas',title:'Dormitorio principal: polvo y ventilar',notes:'Ventila 10 minutos mientras quitas el polvo. Las sábanas se cambian el domingo.'},
   {key:'salon',min:15,zone:'salon',kind:'week',day:3,tip:'sofa',title:'Salón: aspirar el sofá y bajo los muebles'},
   {key:'lavadero',min:10,zone:'lavadero',kind:'week',day:4,title:'Lavadero: limpiar la pila y el suelo'},
   {key:'secadora-filtro',min:5,zone:'secadora',kind:'week',day:4,tip:'secadoraFiltro',title:'Secadora: vaciar el filtro de pelusa y el depósito',notes:'Lo ideal es hacerlo después de cada secado: seca mejor, gasta menos y evita riesgo de incendio.'},
@@ -86,6 +86,9 @@
   {key:'repaso-semana',min:5,zone:null,kind:'week',day:6,title:'Repaso de la semana: mirar pendientes y reorganizar',notes:'5 minutos: en Limpieza → Para hoy, abajo, «Repartir lo atrasado» pasa lo atrasado a días con hueco.'},
   // Colada entre semana: dos lavadoras y dos días de doblar, para no llegar al fin de semana con la cesta llena
   {key:'lavadora-1',min:10,zone:'ropa',kind:'week',day:0,tip:'lavar',title:'Día de colada: poner lavadoras',notes:'La tarjeta del tiempo te dice dónde tender hoy.'},
+  // Sábanas y toallas, cada una en su día (no van juntas en la misma lavadora)
+  {key:'lavadora-sabanas',min:15,zone:'ropa',kind:'week',day:6,tip:'lavar',title:'Cambiar las sábanas y poner su lavadora',notes:'Los domingos. Las sábanas solas, sin toallas: se lavan mejor y no sueltan pelusa.'},
+  {key:'lavadora-toallas',min:10,zone:'ropa',kind:'week',day:2,tip:'lavar',title:'Poner la lavadora de toallas',notes:'Las toallas solas, sin sábanas.'},
   {key:'doblar-1',min:15,zone:'ropa',kind:'week',day:1,tip:'doblar',title:'Doblar y guardar la ropa limpia'},
   {key:'lavadora-2',min:10,zone:'ropa',kind:'week',day:3,tip:'lavar',title:'Segundo día de colada: poner lavadoras',notes:'La tarjeta del tiempo te dice dónde tender hoy.'},
   {key:'doblar-2',min:15,zone:'ropa',kind:'week',day:4,tip:'doblar',title:'Doblar y guardar la ropa limpia (2.ª vez)'},
@@ -242,7 +245,7 @@
   return {tasks,skipped};
  }
  // Títulos de versiones anteriores del plan: si la tarea no se ha renombrado, se actualiza al nuevo
- const LEGACY={'lavadora-1':['Poner una lavadora'],'lavadora-2':['Poner otra lavadora'],'caldera':['Caldera: comprobar la presión y pedir la revisión anual']};
+ const LEGACY={'dormitorio':['Dormitorio principal: polvo, ventilar y cambiar las sábanas'],'lavadora-1':['Poner una lavadora'],'lavadora-2':['Poner otra lavadora'],'caldera':['Caldera: comprobar la presión y pedir la revisión anual']};
  function legacyTitles(state){return (state.tasks||[]).filter(t=>t.plan==='casa'&&(LEGACY[t.planKey]||[]).includes(t.title)).map(t=>({id:t.id,title:ITEMS.find(i=>i.key===t.planKey).title}))}
 
  /* ---------- todo en Tareas: recordatorios, mantenimientos y rutinas antiguas ---------- */
@@ -300,7 +303,7 @@
  // Tarea propia → plantilla del plan que le corresponde (el primer patrón que coincide)
  const JOIN=[[/fuente.*filtro|filtro.*fuente/,'fuente-filtro'],[/fuente/,'fuente-limpiar'],[/riel/,'rieles'],[/persiana/,'cintas-persianas'],[/por fuera/,'ventanas-fuera'],[/cristal|ventana/,'cristales-dentro'],
   [/(bano|aseo).*invitad|invitad.*(bano|aseo)/,'bano-invitados'],[/(bano|aseo).*entrada|entrada.*(bano|aseo)/,'aseo-entrada'],[/junta|mampara/,'juntas-bano'],[/bano|aseo|inodoro|ducha/,'bano-principal'],
-  [/invitad/,'cuarto-invitados'],[/sabana|dormitorio|cuarto|habitacion/,'dormitorio'],
+  [/invitad/,'cuarto-invitados'],[/sabana/,'lavadora-sabanas'],[/toalla/,'lavadora-toallas'],[/dormitorio|cuarto|habitacion/,'dormitorio'],
   [/nevera|frigorifico/,'nevera'],[/horno|microondas/,'horno'],[/campana/,'campana'],[/cocina|encimera|fregadero/,'cocina-semanal'],
   [/planta|regar|patio/,'patio'],[/terraza/,'terraza'],[/escalera/,'escaleras'],[/entrada|recibidor|portal/,'entrada'],[/salon|sofa/,'salon'],
   [/filtro.*lavadora|lavadora.*filtro/,'lavadora-filtro'],[/secadora/,'secadora-filtro'],[/doblar|ropa limpia|guardar la ropa/,'doblar-1'],[/lavadora|colada/,'lavadora-1'],[/lavadero/,'lavadero'],
@@ -362,7 +365,7 @@
  const OUTDOOR_MAYBE=/\b(entrada|porche|acera)\b/;
  const INDOOR=/\b(bano|banos|aseo|cuarto de bano|inodoro|ducha|lavabo|recibidor|cocina|dormitorio|habitacion|salon|sotano|armario|dentro)\b/;
  const isOutdoor=t=>{const n=norm(t.title);return OUTDOOR.test(n)||OUTDOOR_MAYBE.test(n)&&!INDOOR.test(n)};
- const isWash=t=>['lavadora-1','lavadora-2'].includes(baseKey(t.planKey))||/\blavadoras?\b/.test(norm(t.title))&&/\bponer\b/.test(norm(t.title));
+ const isWash=t=>['lavadora-1','lavadora-2','lavadora-sabanas','lavadora-toallas'].includes(baseKey(t.planKey))||/\blavadoras?\b/.test(norm(t.title))&&/\bponer\b/.test(norm(t.title));
  const deg=v=>Math.round(v)+' °C';
  function findTask(state,key,re){const all=(state.tasks||[]).filter(t=>t.planKey===key||re.test(norm(t.title)));return all.find(t=>!t.done)||all[0]||null}
 

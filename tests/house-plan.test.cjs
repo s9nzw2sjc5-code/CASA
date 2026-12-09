@@ -275,7 +275,7 @@ test('dos lavadoras con nombre: una tarea por lavadora y sin duplicar las que ya
   // Si ya había una tarea de colada, cuenta como la de la primera lavadora: solo se crea la segunda
   const old = [{ id: 'a', title: 'Día de colada: poner lavadoras', plan: 'casa', planKey: 'lavadora-1', date: TODAY, done: false }, { id: 'b', title: 'Mi colada de los jueves', plan: 'casa', planKey: 'lavadora-2', date: TODAY, done: false }];
   const more = P.buildPlan({ tasks: old }, { zones: ['ropa'], who: 'yo', today: TODAY, uid, laundry: L }).tasks.map(t => t.planKey).sort();
-  assert.deepEqual(more.filter(k => k.startsWith('lavadora')), ['lavadora-1:2', 'lavadora-2:2']);
+  assert.deepEqual(more.filter(k => /^lavadora-\d/.test(k)), ['lavadora-1:2', 'lavadora-2:2']);
   assert.deepEqual(P.washerUpdates({ tasks: old }, {}, L), [{ id: 'a', planKey: 'lavadora-1:1', title: 'Día de colada: lavadora de arriba' }, { id: 'b', planKey: 'lavadora-2:1' }]);
   // Cambiar los nombres renombra las tareas que no se habían cambiado a mano
   const named = [{ id: 'c', title: 'Día de colada: lavadora de abajo', plan: 'casa', planKey: 'lavadora-1:2' }];
@@ -395,4 +395,21 @@ test('barrer la entrada con lluvia: mejor en un día seco', () => {
   const r = recs.find((r) => /Barrer entrada/.test(r.text));
   assert.ok(r, 'aconseja moverla');
   assert.deepEqual(r.actions.map((a) => a.date), ['2026-11-19']);
+});
+
+test('sábanas y toallas: cada una en su lavadora y su día (sábanas el domingo)', () => {
+  const { tasks } = P.buildPlan({ tasks: [] }, { zones: ['ropa', 'dormitorio'], who: 'yo', today: TODAY, uid });
+  const by = k => tasks.find(t => t.planKey === k);
+  const wd = d => (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  assert.equal(wd(by('lavadora-sabanas').date), 6, 'sábanas, en domingo');
+  assert.notEqual(wd(by('lavadora-toallas').date), 6, 'toallas, otro día');
+  assert.equal(by('lavadora-sabanas').repeat, 'weekly');
+  assert.ok(!/sabana/.test(P.norm(by('dormitorio').title)), 'el dormitorio ya no cambia las sábanas');
+  assert.ok(P.isWash(by('lavadora-sabanas')) && P.isWash(by('lavadora-toallas')));
+  assert.equal(P.suggestKey({ title: 'Lavar las sábanas' }), 'lavadora-sabanas');
+  assert.equal(P.suggestKey({ title: 'Lavadora de toallas' }), 'lavadora-toallas');
+  // El dormitorio con el título de antes se actualiza al nuevo (si no se había cambiado a mano)
+  assert.deepEqual(P.legacyTitles({ tasks: [{ id: 'd', plan: 'casa', planKey: 'dormitorio', title: 'Dormitorio principal: polvo, ventilar y cambiar las sábanas' }] }), [{ id: 'd', title: 'Dormitorio principal: polvo y ventilar' }]);
+  // Ya creadas: no se duplican
+  assert.ok(!P.buildPlan({ tasks }, { zones: ['ropa', 'dormitorio'], who: 'yo', today: TODAY, uid }).tasks.some(t => /^lavadora-(sabanas|toallas)$/.test(t.planKey)));
 });
