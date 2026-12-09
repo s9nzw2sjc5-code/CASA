@@ -73,10 +73,10 @@ await p.evaluate(()=>{ui.view='hoy';render()});
 const hoyTxt=await p.locator('#app').innerText();
 assert.equal((hoyTxt.match(/Fregar piso arriba/g)||[]).length,1,'una sola vez');
 assert(!/Lavadoras|Poner la lavadora|Doblar/.test(hoyTxt),'solo lo elegido');
-assert(!/Atrasada/.test(await p.locator('.task-row',{hasText:'Fregar piso arriba'}).innerText()));
-await p.locator('.task-row',{hasText:'Fregar piso arriba'}).locator('[data-act=toggleTask]').click();
+assert(!/Atrasada/.test(await p.locator('.la-tile',{hasText:'Fregar piso arriba'}).innerText()));
+await p.locator('.la-tile',{hasText:'Fregar piso arriba'}).locator('[data-act=toggleTask]').click();
 assert.deepEqual(await p.evaluate(()=>S.tasks.filter(t=>/^f/.test(t.id)).map(t=>t.lastDone===today())),[true,true],'al marcarla se marcan las dos');
-await p.locator('.task-row',{hasText:/Toallas|toallas/}).first().locator('[data-act=toTomorrow]').click();
+await p.locator('.la-tile',{hasText:/Toallas|toallas/}).first().locator('[data-act=toTomorrow]').click();
 assert.equal(await p.evaluate(()=>S.tasks.filter(t=>/^(lt|ct|cm)/.test(t.id)&&t.date===today()).length),0,'⏭️ desde Hoy la pasa a mañana');
 await p.evaluate(()=>{ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.tzSugAll=false;render()});
 // La otra pantalla (Tareas → 🧹 Limpieza → Mostrar «Para hoy») enseña lo mismo y no lista lo atrasado

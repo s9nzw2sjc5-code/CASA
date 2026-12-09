@@ -826,6 +826,77 @@ body[data-view="tareas"] .cleaning-group{border-radius:12px;box-shadow:none;back
 body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;font-size:.9rem}
 .cleaning-view-select{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;font-size:.85rem}
 .cleaning-view-select select{max-width:65%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-height:44px}
+
+/* ===== Diseño «Tarjetas» (v193): Hoy, Tareas y Avisos más visuales ===== */
+.la-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:2px 2px 14px}
+.la-hi{font-size:1.85rem;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:0}
+.la-sub{margin:4px 0 0;color:var(--muted);font-weight:500;text-transform:none}
+.la-sub::first-letter{text-transform:uppercase}
+.la-avs{display:flex;align-items:center;flex:none}
+.la-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--pc);border:3px solid var(--bg);font-size:.95rem}
+.la-av+.la-av{margin-left:-12px}
+.la-avs .avisos-bell{margin-left:8px;background:var(--surface);border:1px solid var(--line);color:var(--ink);width:40px;height:40px;font-size:1.15rem}
+.la-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:14px}
+.la-day{border-radius:16px;padding:7px 0 8px;background:var(--surface);color:var(--muted);font-size:.7rem;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px;box-shadow:var(--shadow);min-height:0}
+.la-day b{font-size:1.05rem;color:var(--ink)}
+.la-day i{width:5px;height:5px;border-radius:50%;background:var(--c-hoy);margin-top:3px}
+.la-day.on{background:var(--c-hoy);color:rgba(255,255,255,.85)}.la-day.on b{color:#fff}.la-day.on i{background:#fff}
+.la-hero{display:flex;gap:16px;align-items:center;border-radius:28px;padding:16px 18px;color:#fff;background:linear-gradient(135deg,#FF6B3D,#F43F7F);box-shadow:0 14px 30px -12px rgba(244,63,127,.55)}
+.la-hero h2{margin:0;font-size:1.2rem;font-weight:800;line-height:1.2}
+.la-hero p{margin:4px 0 0;font-size:.88rem;opacity:.93;line-height:1.35}
+.la-ring{--p:0;width:80px;height:80px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(#fff calc(var(--p)*1%),rgba(255,255,255,.3) 0)}
+.la-ring span{width:64px;height:64px;border-radius:50%;background:#F8566A;display:grid;place-items:center;align-content:center;font-weight:800;font-size:1.2rem;line-height:1}
+.la-ring small{font-size:.62rem;font-weight:600;opacity:.85;margin-top:2px}
+.next-ev.la-next{flex-direction:row;align-items:center;gap:12px;background:#1C1830;color:#fff;border-radius:22px;padding:13px 16px;margin-top:12px;box-shadow:none}
+.la-next-ic{width:44px;height:44px;border-radius:14px;background:#2E2848;display:grid;place-items:center;font-size:1.45rem;flex:none}
+.la-next-t{display:flex;flex-direction:column;min-width:0}.la-next-t b{font-size:1.02rem}.la-next-t small{color:#B8B2CC;font-size:.82rem}
+.la-next-h{margin-left:auto;font-weight:800;font-size:1.15rem;color:#FFB86B}
+.hsec.la-plain{background:none;padding:0 2px}.hsec.la-plain .hsec-ic{display:none}.hsec.la-plain h2{font-size:1.1rem}
+.la-seg{display:flex;background:color-mix(in srgb,var(--muted) 14%,var(--bg));border-radius:18px;padding:5px;margin:0 0 14px}.la-seg button{flex:1;padding:10px 0;border-radius:14px;font-weight:700;font-size:.92rem;color:var(--muted);background:none;min-height:0}.la-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.la-zones{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}
+.tz-zone.la-zone{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;border-radius:22px;padding:13px;min-height:118px;background:color-mix(in srgb,var(--zc) 17%,var(--surface));border:0;box-shadow:none;color:var(--ink)}
+.la-zone b{font-size:1rem;margin-top:auto}.la-zone small{font-size:.75rem;color:var(--muted);font-weight:600;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+.la-zone .tz-bar{width:100%;margin-top:7px;background:color-mix(in srgb,var(--surface) 70%,transparent)}.la-zone .tz-bar span{background:var(--zc)}
+.la-n{position:absolute;top:10px;right:10px;min-width:28px;height:28px;padding:0 8px;border-radius:14px;background:var(--surface);display:grid;place-items:center;font-weight:800;font-size:.82rem}
+.la-n.hot{background:#E2501F;color:#fff}.la-n.ok{background:#1FAF7A;color:#fff}
+.la-chips{display:flex!important;flex-wrap:wrap;gap:8px}
+.tz-soon-row.la-chip{display:inline-flex;width:auto;align-items:center;gap:6px;border-radius:99px;padding:8px 13px;background:color-mix(in srgb,var(--zc) 17%,var(--surface));border:0;box-shadow:none;font-size:.88rem;color:var(--ink)}
+.la-chip-d{color:var(--muted);font-weight:600}
+.la-lock{display:flex;gap:10px;align-items:flex-start;background:#1C1830;color:#fff;border-radius:20px;padding:12px 14px;margin:4px 0 10px}
+.la-lock-ap{width:36px;height:36px;border-radius:10px;background:#FF6B3D;display:grid;place-items:center;font-size:1.2rem;flex:none}
+.la-lock>span:nth-child(2){display:flex;flex-direction:column;font-size:.86rem;line-height:1.35;min-width:0}.la-lock b{font-size:.9rem}.la-lock small{margin-left:auto;opacity:.6;font-size:.72rem;flex:none}
+.la-avstat{display:flex;gap:8px;margin-bottom:6px;font-size:.85rem;color:var(--muted)}
+.la-avp{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border-radius:16px;padding:8px 10px;font-size:.85rem}
+.la-avp.ok{background:color-mix(in srgb,#1FAF7A 16%,var(--surface))}.la-avp.warn{background:color-mix(in srgb,#F5B700 22%,var(--surface))}
+.la-avp .la-av{width:30px;height:30px;border:0;font-size:.8rem}.la-avp>span:last-child{display:flex;flex-direction:column}.la-avp small{font-size:.74rem;color:var(--muted);font-weight:600}
+.la-h{font-weight:800;font-size:1rem;margin:14px 2px 8px}
+.la-agrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.la-atile,.sheet .la-atile{display:flex;color:var(--ink);font-size:inherit;flex-direction:column;gap:4px;border-radius:20px;padding:12px;min-height:104px;background:color-mix(in srgb,var(--zc) 15%,var(--surface));cursor:pointer;margin:0}
+.la-atop{display:flex;justify-content:space-between;align-items:center}.la-atile .la-em{font-size:1.6rem;margin:0}
+.la-atile b{font-size:.92rem;margin-top:auto}.la-atile small{font-size:.75rem;color:var(--muted);font-weight:600}
+.la-time{align-self:flex-start;border:0;border-radius:10px;padding:3px 8px;background:var(--surface);color:var(--ink);font-weight:800;font-size:.85rem;font-family:inherit;min-height:0;width:auto}
+.la-sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:#CFC8C0;position:relative;flex:none;cursor:pointer;margin:0;transition:background .2s}
+.la-sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.la-sw:checked{background:#1FAF7A}.la-sw:checked::after{left:21px}.la-sw:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.la-arows{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:2px 12px}
+.la-arow,.sheet .la-arow{display:flex;color:var(--ink);font-size:inherit;font-weight:400;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;margin:0}.la-arow:last-child{border:0}
+.la-arow-ic{width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--muted) 12%,var(--surface));display:grid;place-items:center;font-size:1.05rem;flex:none}
+.la-arow>span:nth-child(2){flex:1;display:flex;flex-direction:column}.la-arow b{font-size:.92rem}.la-arow small{font-size:.76rem;color:var(--muted)}
+.la-hint{margin-left:auto;font-size:.78rem;color:var(--muted);font-weight:600}
+.la-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.la-tile{position:relative;border-radius:22px;padding:12px;min-height:118px;display:flex;flex-direction:column;background:color-mix(in srgb,var(--zc) 16%,var(--surface))}
+.la-tile-main{display:flex;flex-direction:column;flex:1;cursor:pointer;min-width:0}
+.la-em{font-size:1.9rem;line-height:1;margin-bottom:8px}
+.la-tile b{font-size:.95rem;line-height:1.22;margin-top:auto;overflow-wrap:anywhere}
+.la-tile small{font-size:.75rem;color:var(--muted);font-weight:600;margin-top:3px}
+.la-tile-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;min-height:24px}
+.la-tile .tomorrow-ic{font-size:1rem;padding:2px;min-height:0}
+.la-ck{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--zc) 55%,var(--muted));background:var(--surface);display:grid;place-items:center;font-weight:800;color:#fff;padding:0;min-height:0}
+.la-ck.on{background:#1FAF7A;border-color:#1FAF7A}
+.la-tile.is-done{opacity:.6}.la-tile.is-done b{text-decoration:line-through}
+.la-tile.is-urgent{box-shadow:inset 0 0 0 2px var(--danger)}
+.la-who{width:24px;height:24px;border-radius:12px;padding:0 6px;min-width:24px;display:inline-grid;place-items:center;font-size:.68rem;font-weight:800;color:#fff;background:var(--pc)}
+.la-who.both{width:auto;background:linear-gradient(90deg,var(--pc) 50%,var(--pc2) 50%)}
 </style>
 </head>
 <body>
@@ -1156,6 +1227,21 @@ function upcomingAppointments(t,days){
   }
   return out.sort((a,b)=>a.k.localeCompare(b.k));
 }
+// ===== Diseño «Tarjetas» (v193) =====
+const LA_PC=['#FF6B3D','#2B9BFF'];
+const laPersonColor=(id,i)=>{const k=(S.people||[]).findIndex(p=>p.id===id);return LA_PC[(k>=0?k:i||0)%2]};
+const LA_ZC={banos:'#8A5CFF',cocina:'#FF6B3D',salon:'#1FAF7A',dormitorios:'#E0A800',colada:'#2B9BFF',ventanas:'#3FB8C9',exterior:'#5DAA2F',estancias:'#9A7B5B',ringo:'#F08A24',casa:'#E64A8A',otras:'#6B7489'};
+function laEventIcon(e){const n=taskNorm(e.title+' '+(e.place||''));return /dentist/.test(n)?'🦷':/medic|doctor|centro de salud|hospital|analisis|quiron/.test(n)?'🩺':/cumple/.test(n)?'🎂':/veterin|ringo/.test(n)?'🐶':/pelu/.test(n)?'💇':/cena|comida|restaurante/.test(n)?'🍽️':/viaje|vuelo|tren|aeropuerto/.test(n)?'✈️':/reunion|trabajo/.test(n)?'💼':'📅'}
+function laWho(t){const id=t.who||'yo';if(id==='ambos'){const a=S.people.slice(0,2);return`<span class="la-who both" title="Los dos" style="--pc:${LA_PC[0]};--pc2:${LA_PC[1]}">${a.map(x=>esc((x.name||'?').charAt(0).toUpperCase())).join('·')}</span>`}const p=person(id);return p?`<span class="la-who" style="--pc:${laPersonColor(id)}" title="${esc(p.name)}">${esc((p.name||'?').charAt(0).toUpperCase())}</span>`:''}
+function laIcon(x,z){if(z.id!=='otras'&&z.id!=='casa')return z.icon;const n=taskNorm(x.title);const k=[[/basura|reciclaje|contenedor/,'🗑️'],[/llamar|telefono/,'📞'],[/pagar|factura|banco|recibo|ibi|seguro/,'💶'],[/regalo|cumple/,'🎁'],[/coche|itv|taller|gasolina/,'🚗'],[/medic|dentist|farmacia|cita/,'🩺'],[/compra|comprar|mercadona|super/,'🛒'],[/correos|paquete|pedido|devolver/,'📦'],[/plantas|regar/,'🪴'],[/aspirar/,'🧹'],[/fregar|barrer/,'🧽'],[/polvo/,'🪶'],[/email|correo|papeles|documento/,'📄']].find(([r])=>r.test(n));return k?k[1]:z.icon}
+function laTile(x,t){
+  const z=taskZone(x),done=x.done||x.lastDone===t,min=CasaHousePlan.minutesFor(x),canToggle=done?canUndoDone(x):true;
+  const meta=[done?'Hecha'+(typeof tzDoneTime==='function'?tzDoneTime(x):''):(z.id==='otras'?'':z.name),!done&&x.time?x.time:'',!done&&min?min+' min':''].filter(Boolean).join(' · ');
+  return`<li class="la-tile ${done?'is-done':''} ${x.urgent&&!done?'is-urgent':''}" style="--zc:${LA_ZC[z.id]||LA_ZC.otras}">
+    <button class="la-ck ${done?'on':''}" ${canToggle?`data-act="toggleTask" data-id="${x.id}"`:'disabled'} aria-label="${done?'Desmarcar':'Completar'} ${esc(x.title)}">${done?'✓':''}</button>
+    <div class="la-tile-main" data-act="editTask" data-id="${x.id}"><span class="la-em" aria-hidden="true">${laIcon(x,z)}</span><b>${x.urgent&&!done?'❗ ':''}${esc(x.title)}</b><small>${esc(meta)}</small></div>
+    <div class="la-tile-foot">${laWho(x)}${!done&&!x.urgent&&x.date===t?`<button class="tomorrow-ic" data-act="toTomorrow" data-id="${x.id}" aria-label="Pasar ${esc(x.title)} a mañana" title="Pasar a mañana">⏭️</button>`:''}</div></li>`;
+}
 function vHoy(){
   const t=today(),d=new Date(),hr=d.getHours(),nowHM=pad(hr)+':'+pad(d.getMinutes());
   const greet=hr>=6&&hr<13?'Buenos días':hr>=13&&hr<21?'Buenas tardes':'Buenas noches';
@@ -1180,7 +1266,7 @@ function vHoy(){
   const soon=upcomingAppointments(t,3);
   // Lo urgente (❗) que toca hoy o está atrasado va arriba, en Importante, y no se repite más abajo
   const urgentTasks=S.tasks.filter(x=>x.urgent&&!x.done&&x.date&&x.date<=t).sort((a,b)=>a.date.localeCompare(b.date)),urgentPets=S.pet.filter(x=>{const dd=petDue(x);return x.urgent&&dd&&dd<=t});
-  const impN=imp.length+todayAppts.length+todayImpTasks.length+todayPetAppts.length+urgentTasks.length+urgentPets.length;
+  const impN=imp.length+todayImpTasks.length+todayPetAppts.length+urgentTasks.length+urgentPets.length;
   const low=S.staples.filter(s=>stapleLow(s)&&!stapleInList(s));
   const pend=S.items.filter(i=>!i.done).length;
   const evs=S.events.filter(e=>occursOn(e,t)).sort((a,b)=>(a.time||'00:00').localeCompare(b.time||'00:00'));
@@ -1188,27 +1274,33 @@ function vHoy(){
   const C=113.1;
   const stat=(n,l,v)=>`<button class="hstat" data-act="tab" data-v="${v}"><b>${n}</b><small>${l}</small></button>`;
   const msg=S.cook?.lightDay===t?'Hoy, solo lo que has elegido. El resto tiene su hueco.':'Lo básico para hoy. La limpieza a fondo puede esperar a su momento.';
-  let h=`<div class="hoy-hero">
-    <div class="hoy-top"><span class="hoy-greet">${greet} 👋</span>
-      <div class="ring-box" aria-label="${done} de ${total} tareas de hoy hechas"><svg class="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" class="ring-bg"/><circle cx="22" cy="22" r="18" class="ring-fg" stroke-dasharray="${(pct*C).toFixed(1)} ${C}"${pct?'':' style="opacity:0"'}/></svg><span class="ring-n">${done}/${total}</span></div></div>
-    <div class="hoy-date"><span class="hoy-num">${d.getDate()}</span><span class="hoy-wd"><b>${d.toLocaleDateString('es-ES',{weekday:'long'})}</b>${d.toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</span>${typeof avisosBell==='function'?avisosBell():''}</div>
-    <div class="hoy-stats">${stat(now.length+late.length,'tareas','tareas')}${stat(evs.length,'eventos','semana')}${stat(rems.length,'avisos','recordar')}${stat(pend,'compras','compras')}</div>
-    <p class="hoy-msg">${msg}</p></div>`;
-  // El tiempo y sus consejos en lugar del cuadro de notas (las notas se apuntan en Importantes);
-  // un mensaje que haya llegado se sigue viendo
-  h+=boardMsgCard()+timerCard()+mamaCard()+houseWxCard('forecast');
-  if(impN)h+=`<section class="hsec imp" style="--sc:var(--c-recordar)"><div class="hsec-h"><span class="hsec-ic" aria-hidden="true">❗</span><h2>Importante hoy</h2><span class="imp-n">${impN}</span></div>${ul([...todayAppts.map(e=>eventRow(e,t,'Hoy')),...urgentTasks.map(x=>taskRow(x)),...todayImpTasks.map(x=>taskRow(x,t)),...urgentPets.map(petRow),...todayPetAppts.map(petRow),...imp.map(remRow)])}</section>`;
-  if(soon.length)h+=`<details class="hsec imp acuerdate" style="--sc:var(--c-recordar)"${ui.acuClosed?'':' open'}><summary class="hsec-h" data-act="acuToggle"><span class="hsec-ic" aria-hidden="true">🔔</span><h2>¡Acuérdate!!</h2><span class="imp-n">${soon.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="acu-sub">Citas importantes de los próximos 3 días</p>${ul(soon.map(x=>x.row))}</details>`;
-  h+=`<div class="quick"><input class="field" id="qTask" placeholder="Añadir tarea para hoy" enterkeyhint="done"><button class="btn" data-act="quickTask">Añadir</button></div>`;
-  const sec=(ic,title,color,body,extra)=>`<section class="hsec" style="--sc:${color}"><div class="hsec-h"><span class="hsec-ic" aria-hidden="true">${ic}</span><h2>${title}</h2>${extra||''}</div>${body}</section>`;
+  // Diseño «Tarjetas»: saludo, semana, anillo de progreso, próxima cita y baldosas
+  const me=person(ui.me)||S.people[0]||{name:''};
+  const mins=now.reduce((n,x)=>n+(CasaHousePlan.minutesFor(x)||0),0),left=now.length;
+  const heroT=!total?'Día libre 🌿':done>=total?'¡Todo hecho! 🎉':done?`Vas bien: quedan ${left} 💪`:(left<=4?'Día tranquilo 🌤️':'Día movidito ⚡');
+  const heroS=!total?'Nada pendiente para hoy.':`${plural(left,'tarea','tareas')} por hacer${mins?' · unos '+mins+' min':''}.${S.cook?.lightDay===t?'<br>Solo lo que has elegido.':''}`;
+  const wk=(()=>{const st=addDays(t,-((d.getDay()+6)%7));return Array.from({length:7},(_,i)=>{const day=addDays(st,i),dd=new Date(day+'T12:00:00'),busy=S.tasks.some(x=>!x.done&&x.date===day)||S.events.some(e=>occursOn(e,day));return`<button class="la-day ${day===t?'on':''}" data-act="tab" data-v="semana" aria-label="${dd.toLocaleDateString('es-ES',{weekday:'long',day:'numeric'})}">${'LMXJVSD'[i]}<b>${dd.getDate()}</b>${busy?'<i></i>':''}</button>`}).join('')})();
+  let h=`<div class="la-head hoy-date"><div><h1 class="la-hi">¡Hola${me.name?', '+esc(me.name):''}! 👋</h1><p class="la-sub">${d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="la-avs">${S.people.slice(0,2).map((x,i)=>`<span class="la-av" style="--pc:${laPersonColor(x.id,i)}" title="${esc(x.name)}">${esc((x.name||'?').charAt(0).toUpperCase())}</span>`).join('')}${typeof avisosBell==='function'?avisosBell():''}</div></div>
+    <div class="la-week">${wk}</div>
+    <div class="la-hero" aria-label="${done} de ${total} tareas de hoy hechas"><div class="la-ring" style="--p:${Math.round(pct*100)}"><span>${done}/${total}<small>hechas</small></span></div><div><h2>${heroT}</h2><p>${heroS}</p></div></div>`;
+  h+=boardMsgCard();
+  const sec=(ic,title,color,body,extra,cls='')=>`<section class="hsec ${cls}" style="--sc:${color}"><div class="hsec-h"><span class="hsec-ic" aria-hidden="true">${ic}</span><h2>${title}</h2>${extra||''}</div>${body}</section>`;
+  if(impN)h+=`<section class="hsec imp" style="--sc:var(--c-recordar)"><div class="hsec-h"><span class="hsec-ic" aria-hidden="true">❗</span><h2>Importante hoy</h2><span class="imp-n">${impN}</span></div>${ul([...urgentTasks.map(x=>taskRow(x)),...todayImpTasks.map(x=>taskRow(x,t)),...urgentPets.map(petRow),...todayPetAppts.map(petRow),...imp.map(remRow)])}</section>`;
+  const laNext=e=>`<button class="next-ev la-next" data-act="editEvent" data-id="${e.id}"><span class="la-next-ic" aria-hidden="true">${laEventIcon(e)}</span><span class="la-next-t"><b>${esc(e.title)}</b><small>${e.time?'Hoy':'Hoy · todo el día'}${e.place?' · '+esc(e.place):''}</small></span>${e.time?`<span class="la-next-h">${e.time}</span>`:''}</button>`;
+  h+=todayAppts.map(laNext).join('');
   const nextEv=evs.find(e=>!todayAppts.includes(e)&&(!e.time||(e.end||e.time)>=nowHM));
-  if(nextEv)h+=`<button class="next-ev" data-act="editEvent" data-id="${nextEv.id}"><span class="ne-k">${nextEv.time?'Próximo evento · '+nextEv.time+(nextEv.end?'–'+nextEv.end:''):'Hoy · todo el día'}</span><b>${esc(nextEv.title)}</b>${nextEv.place?`<span>📍 ${esc(nextEv.place)}</span>`:''}</button>`;
+  if(nextEv)h+=laNext(nextEv);
   const otherEv=evs.filter(e=>e!==nextEv&&!todayAppts.includes(e));
   if(otherEv.length)h+=sec('📅',nextEv?'Más eventos hoy':'Eventos de hoy','var(--c-evento)',ul(otherEv.map(e=>eventRow(e,t))));
   const lateRows=late.filter(x=>!x.urgent),nowRows=[...(typeof collapseDups==='function'?collapseDups:(l=>l))(now.filter(x=>!x.urgent&&!todayImpTasks.includes(x))),...doneToday];
   // Lo atrasado se ve aquí mismo, con «Pasar a hoy» en cada una (las 5 más antiguas; el resto, en Tareas)
   if(lateRows.length){const lr=lateRows.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||"99:99").localeCompare(String(b.time||"99:99")));h+=sec('⚠️','De días anteriores','var(--danger)',ul(lr.slice(0,5).map(x=>taskRow(x))),`${lr.length>1?`<button class="link" data-act="lateAllToday">Todas a hoy</button>`:''}`)+(lr.length>5?`<button class="late-note" data-act="tab" data-v="tareas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lr.length}</b><small>Ver las ${lr.length} en Tareas</small></span><span aria-hidden="true">›</span></button>`:'')}
-  h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?ul(nowRows.map(x=>x.lastDone===t?tzRow(x,{done:true}):taskRow(x))):`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`);
+  h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?`<ul class="la-tiles">${nowRows.map(x=>laTile(x,t)).join('')}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,'<span class="la-hint">Toca ○ para marcar</span>','la-plain');
+  h+=`<div class="quick"><input class="field" id="qTask" placeholder="Añadir tarea para hoy" enterkeyhint="done"><button class="btn" data-act="quickTask">Añadir</button></div>`;
+  if(soon.length)h+=`<details class="hsec imp acuerdate" style="--sc:var(--c-recordar)"${ui.acuClosed?'':' open'}><summary class="hsec-h" data-act="acuToggle"><span class="hsec-ic" aria-hidden="true">🔔</span><h2>¡Acuérdate!!</h2><span class="imp-n">${soon.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="acu-sub">Citas importantes de los próximos 3 días</p>${ul(soon.map(x=>x.row))}</details>`;
+  // El tiempo y sus consejos en lugar del cuadro de notas (las notas se apuntan en Importantes);
+  // un mensaje que haya llegado se sigue viendo
+  h+=timerCard()+mamaCard()+houseWxCard('forecast');
   h+=`<div class="task-options"><p class="hint">Aquí está lo básico y lo que elijas. En Tareas verás sugerencias de lo que más falta hace y cuánto lleva sin hacerse.</p><button class="btn" data-act="tab" data-v="tareas">Elegir qué hago hoy</button><button class="btn sec" data-act="skipCleaningDay">🌙 Hoy no puedo</button></div>`;
   if(repRems.length)h+=sec('⏰','Recordatorios','var(--c-recordar)',ul(repRems.map(remRow)));
   const petSoon=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
@@ -1332,6 +1424,7 @@ function dayData(d,imp){
 }
 function dayRows(d,imp){const o=dayData(d,imp);const k=v=>v||'99:99';return[...o.es.map(e=>[e.time||'00:00',eventRow(e,d)]),...o.ts.map(x=>[k(x.time),taskRow(x,d)]),...o.rs.map(r=>[k(r.time),remRow(r,d)]),...o.ps.map(x=>[k(x.next?x.time:''),petRow(x)])].sort((a,b)=>a[0].localeCompare(b[0])).map(a=>a[1])}
 function vSemana(){return vMes()}
+const laAgendaSeg=v=>`<div class="la-seg" role="tablist"><button role="tab" class="${v==='semana'?'on':''}" data-act="tab" data-v="semana" aria-selected="${v==='semana'}">📅 Calendario</button><button role="tab" class="${v==='recordar'?'on':''}" data-act="tab" data-v="recordar" aria-selected="${v==='recordar'}">⭐ Importantes</button></div>`;
 function vMes(){
   const t=today(),now=new Date();
   const first=new Date(now.getFullYear(),now.getMonth()+(ui.month||0),1);
@@ -1340,7 +1433,7 @@ function vMes(){
   if(!ui.calDay||ui.calDay<mStart||ui.calDay>mEnd)ui.calDay=(t>=mStart&&t<=mEnd)?t:mStart;
   const title=first.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
   const mc=(()=>{let e=0,tk=0,pp=0;for(let i=1;i<=days;i++){const o=dayData(ds(new Date(y,m,i)),true);e+=o.es.length;tk+=o.rs.length;pp+=o.ps.length}return[[e,'eventos'],[tk,'avisos'],[pp,'Ringo']]})();
-  let h=`<h1>Calendario</h1><p class="sub">${title.charAt(0).toUpperCase()+title.slice(1)}</p>${heroStats(mc)}`+`
+  let h=laAgendaSeg('semana')+`<h1>Calendario</h1><p class="sub">${title.charAt(0).toUpperCase()+title.slice(1)}</p>${heroStats(mc)}`+`
   <div class="week-nav"><button class="iconbtn" data-act="month" data-v="-1" aria-label="Mes anterior">‹</button><span class="lbl">${title.charAt(0).toUpperCase()+title.slice(1)}</span>${ui.month?`<button class="chip" data-act="month" data-v="0">Hoy</button>`:''}<button class="iconbtn" data-act="month" data-v="1" aria-label="Mes siguiente">›</button></div>
   <div class="mgrid" role="grid">${['L','M','X','J','V','S','D'].map(x=>`<div class="mhead">${x}</div>`).join('')}`;
   const lead=(first.getDay()+6)%7;
@@ -1363,7 +1456,7 @@ function isImportantTask(t){if(!t)return false;if(t.important===true)return true
 function vRecordar(){
   // Importantes guarda la información de la casa; todo lo que hay que hacer está en Tareas
   const imp=S.tasks.filter(t=>!t.done&&isImportantTask(t)).sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999'))||String(a.time||'99').localeCompare(String(b.time||'99')));
-  let h=`<h1>Importantes</h1><p class="sub">Fechas, documentos, teléfonos y notas</p>${heroStats([[imp.length,'fechas'],[(S.documents||[]).filter(d=>!d.archived).length,'documentos'],[(S.contacts||[]).length,'teléfonos'],[S.notes.length,'notas']])}`;
+  let h=laAgendaSeg('recordar')+`<h1>Importantes</h1><p class="sub">Fechas, documentos, teléfonos y notas</p>${heroStats([[imp.length,'fechas'],[(S.documents||[]).filter(d=>!d.archived).length,'documentos'],[(S.contacts||[]).length,'teléfonos'],[S.notes.length,'notas']])}`;
   // Fechas importantes: son tareas (salen también en Tareas y en el Calendario) marcadas «📅 En Importantes»
   h+=`<section class="imp-dates"><div class="head-row"><h2>📅 Fechas importantes</h2><button type="button" class="link" data-act="newImportant">+ Añadir</button></div>${imp.length?ul(imp.map(x=>taskRow(x))):'<p class="hint">Apunta aquí lo que no se puede olvidar: pagos, citas, ITV, cumpleaños… También saldrá en Tareas y en el Calendario.</p>'}</section>`;
   h+=`<button type="button" class="btn sec home-entry" data-act="homeHub">🗂️ Electrodomésticos y documentos</button>`;
@@ -1607,9 +1700,8 @@ const TABS=[
   ['hoy','Hoy','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
   ['tareas','Tareas','<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'],
   ['compras','Compras','<path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>'],
-  ['semana','Calendario','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
-  ['ringo','Ringo','<circle cx="5.5" cy="10.5" r="1.8"/><circle cx="9.3" cy="6" r="1.8"/><circle cx="14.7" cy="6" r="1.8"/><circle cx="18.5" cy="10.5" r="1.8"/><path d="M12 12.5c-3 0-5.8 3.4-5.8 5.8 0 1.6 1.2 2.4 2.8 2.4 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.6 0 2.8-.8 2.8-2.4 0-2.4-2.8-5.8-5.8-5.8z"/>'],
-  ['recordar','Importantes','<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>']
+  ['semana','Agenda','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
+  ['ringo','Ringo','<circle cx="5.5" cy="10.5" r="1.8"/><circle cx="9.3" cy="6" r="1.8"/><circle cx="14.7" cy="6" r="1.8"/><circle cx="18.5" cy="10.5" r="1.8"/><path d="M12 12.5c-3 0-5.8 3.4-5.8 5.8 0 1.6 1.2 2.4 2.8 2.4 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.6 0 2.8-.8 2.8-2.4 0-2.4-2.8-5.8-5.8-5.8z"/>']
 ];
 // Conserva las imágenes ya cargadas cuando cambian cantidades o llega la sincronización.
 function replaceAppContent(html){
@@ -1665,11 +1757,12 @@ function render(){
   const t=today();
   // Tareas: lo fijo de hoy y lo elegido sin hacer (la limpieza sin elegir no suma)
   const picked=typeof dayPicks==='function'?dayPicks():[],soft=x=>typeof softClean==='function'&&softClean(x);
-  const badges={tareas:S.tasks.filter(x=>!x.done&&x.date&&(soft(x)?x.date===t&&x.lastDone!==t:x.date<=t)).length,recordar:S.reminders.filter(r=>!r.done&&r.date&&r.date<=t).length,ringo:S.pet.filter(x=>{const d=petDue(x);return d&&d<=t}).length,compras:(S.pantry||[]).filter(pantryLow).length};
+  const badges={tareas:S.tasks.filter(x=>!x.done&&x.date&&(soft(x)?x.date===t&&x.lastDone!==t:x.date<=t)).length,semana:S.reminders.filter(r=>!r.done&&r.date&&r.date<=t).length,ringo:S.pet.filter(x=>{const d=petDue(x);return d&&d<=t}).length,compras:(S.pantry||[]).filter(pantryLow).length};
   const embedded=(()=>{try{return window.self!==window.top}catch(e){return true}})();
   ui.navPos='bottom';ui.navAsked=true;document.body.classList.remove('nav-top');
   $('#app').insertAdjacentHTML('afterbegin',`<nav class="toptabs" aria-label="Secciones">${TABS.map(([k,l,ic])=>`<button class="toptab ${ui.view===k?'on':''}" style="--tc:var(--c-${k})${k==='recordar'?';--ti:#1A1530':''}" data-act="tab" data-v="${k}"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join('')}</nav>`);
-  $('#tabs').innerHTML=TABS.map(([k,l,ic])=>`<button class="tab ${ui.view===k?'on':''}" style="--tc:var(--c-${k})${k==='recordar'?';--ti:#1A1530':''}" data-act="tab" data-v="${k}" ${ui.view===k?'aria-current="page"':''}><span class="ic"><svg viewBox="0 0 24 24">${ic}</svg>${badges[k]?`<span class="badge">${badges[k]}</span>`:''}</span>${l}</button>`).join('');
+  const tabOn=k=>ui.view===k||k==='semana'&&ui.view==='recordar';
+  $('#tabs').innerHTML=TABS.map(([k,l,ic])=>`<button class="tab ${tabOn(k)?'on':''}" style="--tc:var(--c-${k})${k==='recordar'?';--ti:#1A1530':''}" data-act="tab" data-v="${k}" ${tabOn(k)?'aria-current="page"':''}><span class="ic"><svg viewBox="0 0 24 24">${ic}</svg>${badges[k]?`<span class="badge">${badges[k]}</span>`:''}</span>${l}</button>`).join('');
   $('#fab').hidden=!['hoy','tareas','ringo','semana'].includes(ui.view)||(ui.view==='tareas'&&reorgSel!==null);
   try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(e){}
   refreshHomeViews();

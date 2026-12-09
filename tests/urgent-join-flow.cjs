@@ -162,7 +162,7 @@ const { chromium } = require("playwright"),
     await p.locator('#tabs [data-v="semana"]').click();
     assert.equal(await p.locator("#app [data-act=homeHub]").count(), 0);
     assert.equal(await p.locator("#app [data-act=newMaintenance]").count(), 0);
-    await p.locator('#tabs [data-v="recordar"]').click();
+    await p.locator('#app .la-seg [data-v="recordar"]').click(); // Importantes, dentro de Agenda
     assert.equal(await p.locator("#app [data-act=homeHub]").count(), 1);
     assert.doesNotMatch(await p.locator("#app").innerText(), /Mantenimiento de casa/, "los mantenimientos ya son tareas");
 

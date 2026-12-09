@@ -83,7 +83,7 @@ const P = require("../casa/house-plan.js");
     await p.waitForFunction(() => ui.wxTipsOpen === true);
     await p.evaluate(() => render());
     assert.equal(await p.locator("#app details.wx-tips").getAttribute("open"), "");
-    assert.ok(await p.evaluate(() => { const t = document.querySelector("#app .wx-tips"), seg = document.querySelector("#app .tz-seg"); return t && seg && (t.compareDocumentPosition(seg) & Node.DOCUMENT_POSITION_FOLLOWING); }), "antes de las pestañas");
+    assert.ok(await p.evaluate(() => { const t = document.querySelector("#app .wx-tips"), seg = document.querySelector("#app .tz-seg"); return t && seg && (seg.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); }), "justo debajo de las pestañas");
 
     // 2) La tarea de tender pasa al próximo día seco y se puede deshacer
     const tomorrow = await p.evaluate(() => addDays(today(), 1));
