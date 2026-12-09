@@ -42,3 +42,8 @@ test('Ringo: aviso con antelación para la vacuna anual', () => {
   assert.doesNotMatch(text({ pets: [{ name: 'Vacuna de la rabia', due: '2026-12-07', warn: 14 }] }), /Vacuna de la rabia/);
   assert.doesNotMatch(text({ pets: [{ name: 'Vacuna de la rabia', due: '2026-12-01' }] }), /Vacuna de la rabia/);
 });
+test('Ringo: la cita apuntada sale en los recordatorios la semana antes', () => {
+  assert.match(text({ pets: [{ name: 'Veterinario', due: '2026-11-23', time: '10:30', appt: true }] }), /cita «Veterinario» mañana a las 10:30/);
+  assert.match(text({ pets: [{ name: 'Veterinario', due: '2026-11-29', appt: true }] }), /cita «Veterinario» el 2026-11-29/);
+  assert.doesNotMatch(text({ pets: [{ name: 'Veterinario', due: '2026-11-30', appt: true }] }), /Veterinario/);
+});

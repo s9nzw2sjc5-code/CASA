@@ -384,7 +384,7 @@ function taskPrioritySheet(){
 function mamaInput(day,hour){
  const place=houseWxPlace(),c=place&&houseWxFor(place);
  return {today:day,hour,tasks:taskMine().filter(x=>!CasaCleaningPace.cleaning(x)||CasaCleaningPace.basic(x)),
-  pets:(S.pet||[]).map(x=>({name:x.name,due:petDue(x),warn:x.warn||0})),
+  pets:(S.pet||[]).map(x=>({name:x.name,due:petDue(x),warn:x.warn||0,appt:!!x.next,time:x.next&&x.time||''})),
   listPending:(S.items||[]).filter(i=>!i.done&&i.listId===cartList()).length,
   lowPantry:typeof pantryLow==='function'?(S.pantry||[]).filter(pantryLow).length:0,
   forecast:c?c.days:[],isWash:CasaHousePlan.isWash,isWet:CasaHousePlan.isWet,isImportant:isImportantTask,minutes:prioMinutes,dayName:tzDay,
@@ -394,7 +394,7 @@ function mamaInput(day,hour){
 const avisosCtx=()=>({today:today(),addDays,me:ui.me||'',houseKey:(S.cook&&S.cook.avisosKey)||'',
  devices:(S.cook&&S.cook.avisosDevices)||{},
  storeDevice:(sub,mute)=>{if(!ui.me)return;S.cook=S.cook||{};S.cook.avisosDevices={...(S.cook.avisosDevices||{}),[ui.me]:{sub,mute:mute||[],at:Date.now()}};save()},timers:(S.cook&&S.cook.timers)||[],tasks:S.tasks||[],events:(S.events||[]).filter(e=>e&&!e.done),
- pets:(S.pet||[]).map(x=>({id:x.id,name:x.name,due:petDue(x),time:x.time||'',warn:x.warn||0})),
+ pets:(S.pet||[]).map(x=>({id:x.id,name:x.name,due:petDue(x),time:x.time||'',warn:x.warn||0,appt:!!x.next})),
  soft:softClean,picks:taskMine().filter(x=>!x.done&&softClean(x)&&x.date===today()).map(x=>x.id),picksTomorrow:taskMine().filter(x=>!x.done&&softClean(x)&&x.date===addDays(today(),1)).map(x=>x.id),suggest:day=>CasaCleaningPace.suggest(flexMine().filter(t=>!t.done),day,nextOcc,{picked:day===today()?dayPicks():[],ahead:0}).filter(s=>s.late>=0),
  nudges:day=>CasaMama.nudges({...mamaInput(day,9),tasks:(S.tasks||[]).filter(t=>t&&!t.done&&(!CasaCleaningPace.cleaning(t)||CasaCleaningPace.basic(t)))}),minutes:prioMinutes});
 function mamaCard(){
