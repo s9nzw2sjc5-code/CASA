@@ -152,7 +152,9 @@ nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:re
 .finished-pantry-photo[hidden]{display:none}
 #finishedPantryMatches{max-height:42vh;overflow-y:auto;overscroll-behavior:contain}
 .finished-pantry-sheet .actions{position:sticky;bottom:0;background:var(--bg);padding:10px 0;z-index:1}
-.sheet .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sheet .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+/* iPhone: los campos de fecha y hora tienen un ancho mínimo propio y se salían de la pantalla */
+.sheet .grid2>div{min-width:0}.sheet input[type=date],.sheet input[type=time]{width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}
 .sheet .actions{display:flex;gap:10px;margin-top:20px}
 .sheet .actions .btn{flex:1}
 .sheet textarea{resize:vertical;min-height:70px}
@@ -1586,9 +1588,9 @@ function petSheet(x,preset){
     <div class="grid2"><div><label for="f_last">Última vez</label><input class="field" type="date" id="f_last" value="${x.last||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_last">Quitar fecha</button></div>
     <div><label for="f_e">Repetir cada</label><div style="display:flex;gap:6px"><input class="field" type="number" min="1" inputmode="numeric" id="f_e" value="${x.every||''}" placeholder="Nº" style="width:64px;flex:none"><select class="field" id="f_u">${opt(Object.entries(PET_UNITS),x.unit||'m')}</select></div></div></div>
     <div id="calcNext" class="summary" style="margin-top:12px;display:none"></div>
-    <div class="grid2"><div><label for="f_nx">Próxima fecha (opcional)</label><input class="field" type="date" id="f_nx" value="${x.next||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nx,f_nxh">Quitar fecha</button></div>
+    <div class="grid2"><div><label for="f_nx">Próxima vez o cita (opcional)</label><input class="field" type="date" id="f_nx" value="${x.next||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nx,f_nxh">Quitar fecha</button></div>
     <div><label for="f_nxh">Hora</label><input class="field" type="time" id="f_nxh" value="${x.time||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nxh">Quitar hora</button></div></div>
-    <p class="hint">Si la rellenas, manda sobre el cálculo (útil para una cita en el veterinario). Si no, se calcula con «Última vez» + «Repetir cada».</p>
+    <p class="hint">Si tienes cita, pon aquí su día y su hora: manda sobre el cálculo. Si no, se calcula con «Última vez» + «Repetir cada».</p>
     <label for="f_w">Avisarme</label><select class="field" id="f_w">${opt(PET_WARN,String(x.warn||0))}</select>
     <label class="urgent-check" title="Urgente"><input type="checkbox" id="f_urg" aria-label="Urgente" ${x.urgent?'checked':''}><span aria-hidden="true">❗</span></label>
     <label for="f_n">Notas</label><textarea class="field" id="f_n" placeholder="Ej.: dosis, marca, clínica">${esc(x.notes)}</textarea>
@@ -1597,9 +1599,10 @@ function petSheet(x,preset){
   {onSave:ov=>{
     const name=val(ov,'f_t');if(!name){toast('Escribe el cuidado');return false}
     const ev=parseInt(val(ov,'f_e'),10);
-    const o={name,kind:val(ov,'f_k'),last:val(ov,'f_last'),every:ev>0?ev:0,unit:val(ov,'f_u'),next:val(ov,'f_nx'),time:val(ov,'f_nx')?val(ov,'f_nxh'):'',warn:parseInt(val(ov,'f_w'),10)||0,notes:val(ov,'f_n'),urgent:ov.querySelector('#f_urg').checked};
+    const o={name,kind:val(ov,'f_k'),last:val(ov,'f_last'),every:ev>0?ev:0,unit:val(ov,'f_u'),next:val(ov,'f_nx'),time:'',warn:parseInt(val(ov,'f_w'),10)||0,notes:val(ov,'f_n'),urgent:ov.querySelector('#f_urg').checked};
     // Una fecha futura en «Última vez» es la próxima: se guarda ahí en vez de rechazarla
     let moved=false;if(o.last&&o.last>today()){if(!o.next)o.next=o.last;o.last=n?'':(x.last||'');moved=true}
+    o.time=o.next?val(ov,'f_nxh'):'';
     // Un cuidado urgente no se puede retrasar: su próxima fecha no puede pasar de la que tenía (salvo marcarlo como hecho)
     if(!n&&o.urgent&&x.urgent&&due){const nd=petDue(o);if(o.last===(x.last||'')&&(!nd||nd>(due>today()?due:today()))){toast('Es urgente ❗: no se puede posponer. Desmarca «Urgente» si de verdad hay que cambiarlo.');return false}}
     if(o.every>0&&!o.last&&!o.next)o.next=addInterval(today(),o.every,o.unit);
