@@ -249,6 +249,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .ts-remind.locked p{margin:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--c-recordar) 10%,var(--surface));font-size:.9rem}.ts-remind.locked small{color:var(--muted)}
 .av-h{margin:14px 0 6px}.av-list{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}.av-list li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}.av-list li>span{flex:1;display:grid;min-width:0}.av-list small{color:var(--muted);font-size:.78rem}
 
+.al-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.al-chips .chip{margin:0!important;display:inline-flex;align-items:center;min-height:38px;cursor:pointer;white-space:nowrap}.al-chips .chip input{position:absolute;opacity:0;pointer-events:none}.al-chips .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .ts-remind{margin:4px 0 8px}.ts-rm-f{padding:4px 0 6px}.tz-remind{color:var(--c-recordar);font-weight:600}
 
 .avisos-bell{margin-left:auto;align-self:center;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:1.35rem;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);color:#fff;flex:none}.avisos-bell.off{opacity:.85}.avisos-bell.warn::after{content:'';position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:#FFD23F}.avisos-bell{position:relative}
@@ -1480,6 +1481,8 @@ function addInterval(s,n,u){
   const d=parse(s),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);
   d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return ds(d);
 }
+// Avisos que tenía un cuidado antes de poder elegirlos (para mostrarlos marcados al editarlo)
+function petDefaultAlerts(x){const a=[];if(!x||!x.name)return[0];if(x.next){a.push(10080,1440);if(x.time)a.push(60)}else a.push(0);if(x.warn>0)a.push(x.warn*1440);return[...new Set(a)]}
 function petDue(x){if(x.next)return x.next;if(x.every>0&&x.last)return addInterval(x.last,x.every,x.unit||'m');return''}
 function petWhen(d){
   const n=diff(today(),d);
@@ -1591,7 +1594,7 @@ function petSheet(x,preset){
     <div class="grid2"><div><label for="f_nx">Próxima vez o cita (opcional)</label><input class="field" type="date" id="f_nx" value="${x.next||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nx,f_nxh">Quitar fecha</button></div>
     <div><label for="f_nxh">Hora</label><input class="field" type="time" id="f_nxh" value="${x.time||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nxh">Quitar hora</button></div></div>
     <p class="hint">Si tienes cita, pon aquí su día y su hora: manda sobre el cálculo y te avisa 1 semana antes, la víspera y 1 hora antes. Si no, se calcula con «Última vez» + «Repetir cada».</p>
-    <label for="f_w">Avisarme</label><select class="field" id="f_w">${opt(PET_WARN,String(x.warn||0))}</select>
+    ${alertsHtml(Array.isArray(x.alerts)?x.alerts:petDefaultAlerts(x),'Puedes marcar varios. Sin hora, se cuentan desde las 9:00 de ese día.')}
     <label class="urgent-check" title="Urgente"><input type="checkbox" id="f_urg" aria-label="Urgente" ${x.urgent?'checked':''}><span aria-hidden="true">❗</span></label>
     <label for="f_n">Notas</label><textarea class="field" id="f_n" placeholder="Ej.: dosis, marca, clínica">${esc(x.notes)}</textarea>
     ${due?`<label>Exportar</label><a class="btn sec" style="display:block;text-align:center;text-decoration:none" href="${esc(gcalUrl({title:'Ringo: '+x.name,date:due,time:x.next?x.time||'':'',notes:x.notes,repeat:x.every===1&&x.unit==='y'?'yearly':'none'}))}" target="_blank" rel="noopener">${x.every===1&&x.unit==='y'?'Añadir a Google Calendar (cada año)':'Añadir la próxima fecha a Google Calendar'}</a>`:''}
@@ -1599,16 +1602,18 @@ function petSheet(x,preset){
   {onSave:ov=>{
     const name=val(ov,'f_t');if(!name){toast('Escribe el cuidado');return false}
     const ev=parseInt(val(ov,'f_e'),10);
-    const o={name,kind:val(ov,'f_k'),last:val(ov,'f_last'),every:ev>0?ev:0,unit:val(ov,'f_u'),next:val(ov,'f_nx'),time:'',warn:parseInt(val(ov,'f_w'),10)||0,notes:val(ov,'f_n'),urgent:ov.querySelector('#f_urg').checked};
+    const o={name,kind:val(ov,'f_k'),last:val(ov,'f_last'),every:ev>0?ev:0,unit:val(ov,'f_u'),next:val(ov,'f_nx'),time:'',alerts:alertsRead(ov),notes:val(ov,'f_n'),urgent:ov.querySelector('#f_urg').checked};
     // Una fecha futura en «Última vez» es la próxima: se guarda ahí en vez de rechazarla
     let moved=false;if(o.last&&o.last>today()){if(!o.next)o.next=o.last;o.last=n?'':(x.last||'');moved=true}
     o.time=o.next?val(ov,'f_nxh'):'';
+    o.warn=Math.floor(Math.max(0,...o.alerts.filter(m=>m>=10080))/1440);
     // Un cuidado urgente no se puede retrasar: su próxima fecha no puede pasar de la que tenía (salvo marcarlo como hecho)
     if(!n&&o.urgent&&x.urgent&&due){const nd=petDue(o);if(o.last===(x.last||'')&&(!nd||nd>(due>today()?due:today()))){toast('Es urgente ❗: no se puede posponer. Desmarca «Urgente» si de verdad hay que cambiarlo.');return false}}
     if(o.every>0&&!o.last&&!o.next)o.next=addInterval(today(),o.every,o.unit);
     if(n)S.pet.push({id:uid(),log:o.last?[o.last]:[],...o});else{const y=find(S.pet,x.id);if(y){Object.assign(y,o);if(o.last)y.log=[...new Set([...(y.log||[]),o.last])].sort()}}
     save();toast((n?'Cuidado añadido':'Cuidado guardado')+(moved?'. La fecha futura queda como próxima vez':''));
   },onDelete:n?null:()=>{petHistory().filter(e=>e.careId===x.id&&e.src==='care').forEach(e=>S.petLog.push({id:uid(),date:e.date,kind:e.kind,title:e.title,notes:'',careId:x.id}));S.pet=S.pet.filter(y=>y.id!==x.id);save();toastUndo('Cuidado eliminado (el historial se conserva)')}});
+  alertsWire(ov);
   const calc=()=>{
     const box=ov.querySelector('#calcNext');const ev=parseInt(ov.querySelector('#f_e').value,10),u=ov.querySelector('#f_u').value;
     const last=ov.querySelector('#f_last').value,nx=ov.querySelector('#f_nx').value;
@@ -1624,7 +1629,7 @@ function petSheet(x,preset){
   calc();
   const TPL={pastilla:['Pastilla de desparasitación','pastilla','',''],collar:['Collar Seresto','collar','7','m'],veterinario:['Visita al veterinario','veterinario','',''],vacuna:['Vacuna de la rabia','vacuna','1','y',14]};
   ov.addEventListener('click',e=>{const b=e.target.closest('[data-tpl]');if(!b)return;e.stopPropagation();const tp=TPL[b.dataset.tpl];
-    ov.querySelector('#f_t').value=tp[0];ov.querySelector('#f_k').value=tp[1];ov.querySelector('#f_e').value=tp[2];if(tp[3])ov.querySelector('#f_u').value=tp[3];ov.querySelector('#f_w').value=String(tp[4]||0);ov.querySelector('#f_last').focus()},true);
+    ov.querySelector('#f_t').value=tp[0];ov.querySelector('#f_k').value=tp[1];ov.querySelector('#f_e').value=tp[2];if(tp[3])ov.querySelector('#f_u').value=tp[3];ov.querySelectorAll('[data-alerts] input').forEach(i=>{i.checked=[0,Number(tp[4]||0)*1440].includes(Number(i.value));i.closest('label').classList.toggle('on',i.checked)});ov.querySelector('#f_last').focus()},true);
 }
 
 /* ---------- copias de seguridad ---------- */
@@ -1837,6 +1842,7 @@ function eventSheet(e,date,preset){
     <label for="f_r">Repetir</label><select class="field" id="f_r">${opt(Object.entries(REP),e.repeat||'none')}</select>
     <div id="f_cw" style="display:none;gap:6px;margin-top:8px;align-items:center"><span>Cada</span><input class="field" type="number" min="1" inputmode="numeric" id="f_ce" value="${e.every||''}" style="width:72px;flex:none"><select class="field" id="f_cu">${opt(Object.entries(UNITS),e.unit||'m')}</select></div>
     <div id="calcRep" class="summary" style="margin-top:10px;display:none"></div>
+    ${alertsHtml(Array.isArray(e.alerts)?e.alerts:(n||e.time?[30]:[]))}
     <label for="f_n">Notas</label><textarea class="field" id="f_n">${esc(e.notes||'')}</textarea>
     ${n?'':exportBlock(e)}`,
   {onSave:ov=>{
@@ -1845,12 +1851,12 @@ function eventSheet(e,date,preset){
     const rep=val(ov,'f_r');const cus=customOf(ov,rep);if(cus===false)return false;
     const tm=val(ov,'f_h'),en=val(ov,'f_he');
     if(tm&&en&&en<=tm){toast('La hora de fin debe ser posterior a la de inicio');return false}
-    const o={title,date:d,time:tm,end:tm?en:'',place:val(ov,'f_pl'),who:val(ov,'f_w'),repeat:rep,notes:val(ov,'f_n'),...cus};
+    const o={title,date:d,time:tm,end:tm?en:'',place:val(ov,'f_pl'),who:val(ov,'f_w'),repeat:rep,notes:val(ov,'f_n'),alerts:alertsRead(ov),...cus};
     if(preset==='Ringo: Peluquería'){o.petAppointment='grooming';if(S.events.some(x=>x.title===o.title&&x.date===o.date&&x.time===o.time)){toast('Esa cita ya está apuntada');return false}}
     if(n)S.events.push({id:uid(),...o});else{const x=find(S.events,e.id);if(x)Object.assign(x,o)}
     save();toast(n?'Evento creado':'Evento guardado');
   },onDelete:n?null:()=>{S.events=S.events.filter(x=>x.id!==e.id);save();toastUndo('Evento eliminado')}});
-  repeatPreview(ov0);
+  repeatPreview(ov0);alertsWire(ov0);
 }
 function addChooser(date){
   const ov=sheet('¿Qué quieres añadir?',`<div class="grid2" style="margin-top:4px">
@@ -1875,6 +1881,7 @@ function taskSheet(t,date,extra){
     <label class="urgent-check imp-check" title="Verla en Importantes"><input type="checkbox" id="f_imp" aria-label="Fecha importante: verla en Importantes" ${isImportantTask(t)?'checked':''}><span aria-hidden="true">📅</span></label>
     ${!n&&!t.done?`<button type="button" class="tomorrow-ic ts-tomorrow" data-ts-tomorrow aria-label="Pasar a mañana" title="Pasar a mañana">⏭️</button>`:''}
     ${CasaHousePlan.tipFor(t)?`<button type="button" class="tip-inline ts-tip" data-ts-tip aria-label="Cómo hacerlo" title="Cómo hacerlo">💡</button>`:''}</div>
+    ${alertsHtml(t.alerts||[],'Avisos antes de la fecha y hora de la tarea. Puedes marcar varios.')}
     ${taskRemindHtml(t)}
     <textarea class="field ts-notes" id="f_n" rows="2" placeholder="Notas" aria-label="Notas">${esc(t.notes)}</textarea>
     ${n?'':taskDoneHtml(t)}`,
@@ -1887,13 +1894,13 @@ function taskSheet(t,date,extra){
     if(!n&&urgent&&t.urgent&&t.date&&(!d||CasaHousePlan.blocksPostpone(t,d,today()))){toast('Es urgente ❗: no se puede posponer. Desmarca «Urgente» si de verdad hay que cambiarla.');return false}
     let remind=taskRemindRead(ov);if(remind===false)return false;if(remind==='keep')remind=t.remind||null;
     const prevRemind=t.remind?{...t.remind}:null;
-    const o={title,date:d,time:d?val(ov,'f_h'):'',who:n?'ambos':(t.who||'ambos'),repeat:rep,notes:val(ov,'f_n'),urgent,important:ov.querySelector('#f_imp').checked,tzZone:val(ov,'f_zone'),remind,...cus};
+    const o={title,date:d,time:d?val(ov,'f_h'):'',who:n?'ambos':(t.who||'ambos'),repeat:rep,notes:val(ov,'f_n'),urgent,important:ov.querySelector('#f_imp').checked,tzZone:val(ov,'f_zone'),remind,alerts:alertsRead(ov),...cus};
     let saved;if(n){saved={id:uid(),done:false,...(t.applianceId?{applianceId:t.applianceId,maintenance:true}:{}),...(o.repeat==='none'&&!o.tzZone&&!t.tzZone&&!t.plan?{own:true}:{}),...o};S.tasks.push(saved)}else{saved=find(S.tasks,t.id);if(saved)Object.assign(saved,o)}
     if(saved)taskRemindSync(saved,prevRemind);
     const zn=o.tzZone&&o.tzZone!==prevZone?TASK_ZONES.find(z=>z.id===o.tzZone):null;
     save();toast(zn?`${n?'Tarea creada':'Tarea guardada'} · vinculada a ${zn.name}`:n?'Tarea creada':'Tarea guardada');
   },onDelete:n?null:()=>{if(t.remind&&t.remind.at>Date.now()&&!canControlRemind(t.remind)){toast('Esta tarea tiene un recordatorio de '+personName(t.remind.by||avisosAdmin())+': solo ella puede borrarla');return false}if(t.remind)CasaAvisos.cancel(avisosCtx(),'tr-'+t.id);S.tasks=S.tasks.filter(x=>x.id!==t.id);save();toastUndo('Tarea eliminada')},autoFocus:n});
-  taskRemindWire(ov0);
+  taskRemindWire(ov0);alertsWire(ov0);
   ov0.classList.add('task-sheet');if(n)ov0.dataset.newTask='1';repeatPreview(ov0);
   // 💡 abre el consejo en su propia ventana, sin alargar la ficha
   const tipBtn=ov0.querySelector('[data-ts-tip]');if(tipBtn)tipBtn.addEventListener('click',()=>houseTipSheet(t));
@@ -1920,6 +1927,15 @@ function exportBlock(r){
   return`<label>Exportar al calendario</label>
     <a class="btn sec" style="display:block;text-align:center;text-decoration:none" href="${esc(gcalUrl(r))}" target="_blank" rel="noopener">Añadir a Google Calendar</a>`;
 }
+/* ---------- Avisos de un evento, recordatorio, tarea o cuidado: varios a la vez ---------- */
+// Minutos antes de la hora (sin hora: antes de las 9:00 de ese día)
+const ALERT_OPTS=[[0,'A la hora'],[30,'30 min antes'],[60,'1 hora antes'],[120,'2 horas antes'],[1440,'El día antes'],[2880,'2 días antes'],[10080,'1 semana antes'],[20160,'2 semanas antes'],[43200,'1 mes antes']];
+function alertsHtml(sel,hint){
+  const on=new Set((sel||[]).map(Number));
+  return`<label>🔔 Avisarme</label><div class="al-chips" data-alerts>${ALERT_OPTS.map(([m,l])=>`<label class="chip ${on.has(m)?'on':''}"><input type="checkbox" value="${m}" ${on.has(m)?'checked':''}>${l}</label>`).join('')}</div><p class="hint" style="margin-top:2px">${hint||'Puedes marcar varios. Sin hora, se cuentan desde las 9:00 de ese día.'}</p>`;
+}
+function alertsWire(ov){const box=ov.querySelector('[data-alerts]');if(box)box.addEventListener('change',e=>{const l=e.target.closest('label');if(l)l.classList.toggle('on',e.target.checked)})}
+const alertsRead=ov=>[...ov.querySelectorAll('[data-alerts] input:checked')].map(i=>Number(i.value)).sort((a,b)=>a-b);
 function remSheet(r){
   const n=!r;r=r||{title:'',date:today(),time:'',repeat:'none',notes:''};
   const ov0=sheet(n?'Nuevo recordatorio':'Editar recordatorio',`
@@ -1930,16 +1946,17 @@ function remSheet(r){
     <label for="f_r">Repetir</label><select class="field" id="f_r">${opt(Object.entries(REP),r.repeat||'none')}</select>
     <div id="f_cw" style="display:none;gap:6px;margin-top:8px;align-items:center"><span>Cada</span><input class="field" type="number" min="1" inputmode="numeric" id="f_ce" value="${r.every||''}" style="width:72px;flex:none"><select class="field" id="f_cu">${opt(Object.entries(UNITS),r.unit||'m')}</select></div>
     <div id="calcRep" class="summary" style="margin-top:10px;display:none"></div>
+    ${alertsHtml(r.alerts||(n?[0]:[]))}
     <label for="f_n">Notas</label><textarea class="field" id="f_n">${esc(r.notes)}</textarea>${n?'':(r.date?exportBlock(r):'')}`,
   {onSave:ov=>{
     const title=val(ov,'f_t');if(!title){toast('Escribe qué quieres recordar');return false}
     const rep=val(ov,'f_r');let d=val(ov,'f_d');if(rep!=='none'&&!d)d=today();
     const cus=customOf(ov,rep);if(cus===false)return false;
-    const o={title,date:d,time:d?val(ov,'f_h'):'',repeat:rep,notes:val(ov,'f_n'),...cus};
+    const o={title,date:d,time:d?val(ov,'f_h'):'',repeat:rep,notes:val(ov,'f_n'),alerts:alertsRead(ov),...cus};
     if(n)S.reminders.push({id:uid(),done:false,...o});else{const x=find(S.reminders,r.id);if(x)Object.assign(x,o)}
     save();toast(n?'Recordatorio creado':'Recordatorio guardado');
   },onDelete:n?null:()=>{S.reminders=S.reminders.filter(x=>x.id!==r.id);save();toastUndo('Recordatorio eliminado')}});
-  repeatPreview(ov0);
+  repeatPreview(ov0);alertsWire(ov0);
 }
 function itemSheet(i){
   const fk=i.mid||'n:'+i.name,fv=isFav(fk,i.listId),u=i.units||1;

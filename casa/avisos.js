@@ -44,21 +44,37 @@
    // Mediodía: lo urgente que siga sin hacer
    if(urgent.length)push(at(day,H.noon),'❗ Urgente',urgent.slice(0,3).map(t=>t.title).join(' · '),'casa-urgente-'+day,'urgente');
    // A su hora: tareas con hora y citas (30 min antes)
-   for(const t of dayTasks.filter(t=>t.time))push(at(day,t.time),'⏰ '+t.title,'Ahora: '+t.time,'casa-t-'+t.id+'-'+day,'hora');
-   for(const e of (ctx.events||[]).filter(e=>e.date===day&&e.time)){const d=at(day,e.time);d.setMinutes(d.getMinutes()-30);push(d,'📅 '+e.title,'A las '+e.time+(e.place?' · '+e.place:''),'casa-e-'+e.id+'-'+day,'citas')}
+   for(const t of dayTasks.filter(t=>t.time&&!(Array.isArray(t.alerts)&&t.alerts.length)))push(at(day,t.time),'⏰ '+t.title,'Ahora: '+t.time,'casa-t-'+t.id+'-'+day,'hora');
+   for(const e of (ctx.events||[]).filter(e=>e.date===day&&e.time&&!Array.isArray(e.alerts))){const d=at(day,e.time);d.setMinutes(d.getMinutes()-30);push(d,'📅 '+e.title,'A las '+e.time+(e.place?' · '+e.place:''),'casa-e-'+e.id+'-'+day,'citas')}
    // Con hora (cita en el veterinario): aviso 1 hora antes, para llegar a tiempo
-   for(const p of (ctx.pets||[]).filter(p=>p.due===day)){const d=at(day,p.time||H.morning);if(p.time)d.setMinutes(d.getMinutes()-60);push(d,'🐶 Ringo: '+p.name,p.time?'Cita a las '+p.time:'Toca hoy','casa-p-'+p.id+'-'+day,'ringo')}
+   for(const p of (ctx.pets||[]).filter(p=>p.due===day&&!p.custom)){const d=at(day,p.time||H.morning);if(p.time)d.setMinutes(d.getMinutes()-60);push(d,'🐶 Ringo: '+p.name,p.time?'Cita a las '+p.time:'Toca hoy','casa-p-'+p.id+'-'+day,'ringo')}
    // Cita apuntada (veterinario, vacuna…): aviso 1 semana antes (por la mañana) y la víspera (por la noche)
-   for(const p of (ctx.pets||[]).filter(p=>p.appt&&typeof p.due==='string')){const when=p.due.split('-').reverse().slice(0,2).join('/')+(p.time?' a las '+p.time:'');
+   for(const p of (ctx.pets||[]).filter(p=>p.appt&&!p.custom&&typeof p.due==='string')){const when=p.due.split('-').reverse().slice(0,2).join('/')+(p.time?' a las '+p.time:'');
     if(ctx.addDays(day,7)===p.due)push(at(day,H.morning),'🐶 Ringo: '+p.name,'Cita dentro de 1 semana: '+when,'casa-pa7-'+p.id+'-'+p.due,'ringo');
     if(ctx.addDays(day,1)===p.due)push(at(day,H.evening),'🐶 Mañana, cita de Ringo: '+p.name,p.time?'A las '+p.time:'Mañana: '+when,'casa-pa1-'+p.id+'-'+p.due,'ringo')}
    // Aviso con antelación (vacuna anual…): un solo aviso, el día que se pidió («2 semanas antes»)
-   for(const p of (ctx.pets||[]).filter(p=>Number(p.warn)>0&&typeof p.due==='string'&&p.due>day&&ctx.addDays(day,Number(p.warn))===p.due)){const w=Number(p.warn);push(at(day,H.morning),'🐶 Ringo: '+p.name,'Toca '+(w>=30?'dentro de 1 mes':w%7?'en '+w+' días':w===7?'dentro de 1 semana':'dentro de '+w/7+' semanas')+' ('+p.due.split('-').reverse().slice(0,2).join('/')+'). Pide cita si hace falta.','casa-pw-'+p.id+'-'+p.due,'ringo')}
+   for(const p of (ctx.pets||[]).filter(p=>!p.custom&&Number(p.warn)>0&&typeof p.due==='string'&&p.due>day&&ctx.addDays(day,Number(p.warn))===p.due)){const w=Number(p.warn);push(at(day,H.morning),'🐶 Ringo: '+p.name,'Toca '+(w>=30?'dentro de 1 mes':w%7?'en '+w+' días':w===7?'dentro de 1 semana':'dentro de '+w/7+' semanas')+' ('+p.due.split('-').reverse().slice(0,2).join('/')+'). Pide cita si hace falta.','casa-pw-'+p.id+'-'+p.due,'ringo')}
    // Noche: lo de mañana
    const next=fixed.filter(t=>t.date===ctx.addDays(day,1));
    if(next.length)push(at(day,H.evening),'🌙 Mañana toca',next.slice(0,4).map(t=>t.title).join(' · ')+(next.length>4?' y '+(next.length-4)+' más':''),'casa-noche-'+day,'manana');
   }
+  // Avisos elegidos a mano (varios por cosa: a la hora, 1 h antes, el día antes…), dentro de las próximas 48 h
+  const end=at(ctx.addDays(ctx.today,2),'00:00').getTime();
+  for(const a of (ctx.alerts||[])){const base=at(a.date,a.time||H.morning);
+   for(const m of a.alerts||[]){const d=new Date(base.getTime()-Number(m)*60e3);if(d.getTime()>=end)continue;push(d,a.title,alertBody(m,a),'casa-al-'+a.id+'-'+a.date+'-'+m,a.kind||'hora')}}
   return out.sort((a,b)=>a.at.localeCompare(b.at)).slice(0,80);
+ }
+ // Texto del aviso: cuánto falta y cuándo es
+ function alertBody(m,a){
+  const when=(a.time?'a las '+a.time:'')+(a.place?' · '+a.place:'');
+  const dm=a.date.split('-').reverse().slice(0,2).join('/');
+  if(!m)return a.time?'Ahora: '+a.time:'Hoy';
+  if(m<60)return 'Dentro de '+m+' min'+(a.time?' ('+a.time+')':'');
+  if(m<1440)return 'Dentro de '+(m/60)+(m===60?' hora':' horas')+(a.time?' ('+a.time+')':'');
+  if(m===1440)return 'Mañana'+(when?' '+when:'');
+  if(m<10080)return 'Dentro de '+(m/1440)+' días: '+dm+(when?' '+when:'');
+  if(m<43200)return 'Dentro de '+(m/10080===1?'1 semana':m/10080+' semanas')+': '+dm+(when?' '+when:'');
+  return 'Dentro de 1 mes: '+dm+(when?' '+when:'');
  }
  async function subscription(){const sw=await navigator.serviceWorker.ready;return sw.pushManager.getSubscription()}
  let timer=null,lastSent='';
@@ -76,7 +92,7 @@
   try{if(localStorage.getItem(pendKey)==='1'){localStorage.removeItem(pendKey);if(root.render)root.render()}}catch(e){}
  }
  const api={
-  URL:URL_AVISOS,on,hours,build,prefs,TYPES,timerBody,
+  URL:URL_AVISOS,on,hours,build,alertBody,prefs,TYPES,timerBody,
   setPrefs(p){try{localStorage.setItem(prefsKey,JSON.stringify({...prefs(),...p}))}catch(e){}lastSent=''},
   // Subir ya (al poner o quitar un temporizador, o al cambiar preferencias)
   async syncNow(ctx){await sync(ctx,true)},

@@ -284,7 +284,7 @@
   let reminders=0,steps=0;
   for(const r of state.reminders||[]){
    if(done.has(r.id))continue
-   const date=validDate(r.date)?r.date:'',t={id:'rem-'+r.id,title:r.title||'Recordatorio',date,time:date&&r.time?r.time:'',who:r.who||'ambos',repeat:r.repeat||'none',notes:r.notes||'',done:!!r.done};
+   const date=validDate(r.date)?r.date:'',t={id:'rem-'+r.id,title:r.title||'Recordatorio',date,time:date&&r.time?r.time:'',who:r.who||'ambos',repeat:r.repeat||'none',notes:r.notes||'',done:!!r.done,...(Array.isArray(r.alerts)&&r.alerts.length?{alerts:r.alerts}:{})};
    if(r.repeat==='custom'){t.every=r.every;t.unit=r.unit||'m'}
    if(t.done)t.doneAt=date||today;
    if(r.kind==='maintenance'){t.maintenance=true;if(r.applianceId)t.applianceId=r.applianceId;const log=[...(r.maintenanceLog||[]),r.last].filter(validDate).sort();if(log.length){t.lastDone=log[log.length-1];t.maintenanceLog=[...new Set(log)]}}
