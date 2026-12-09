@@ -36,6 +36,12 @@ const houseWxAge=at=>{const m=Math.max(0,Math.round((Date.now()-at)/60000));retu
 const houseWxLink=place=>'https://www.eltiempo.es/'+(CasaHousePlan.norm(place.name).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'')+'.html';
 const houseTipButton=id=>`<button class="tip-inline" data-act="taskTip" data-id="${esc(id)}" aria-label="Cómo hacerlo" title="Cómo hacerlo">💡</button>`;
 // mode: 'forecast' = solo la previsión (Hoy) · 'tips' = solo los consejos de tareas según el tiempo (Tareas) · sin mode = todo
+// Hoy: el tiempo plegable, con el de hoy en el resumen
+function houseWxFold(){
+ let sum='Añade la ubicación';
+ try{const pl=houseWxPlace(),c=pl&&houseWxFor(pl),d=c&&c.days.find(d=>d.date===today());if(d){const[ic]=CasaHousePlan.sky(d.code);sum=`${ic} ${d.max===null?'–':Math.round(d.max)+'°'} / ${d.min===null?'–':Math.round(d.min)+'°'}${d.rain?' · '+d.rain+'% lluvia':''}`}else if(pl)sum=esc(pl.name)}catch(e){}
+ return`<details class="wx-fold la-fold"${ui.wxOpen===true?' open':''}><summary><b>🌦️ El tiempo</b><span class="la-fold-s">${sum}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary>${houseWxCard('forecast')}</details>`;
+}
 function houseWxCard(mode){
  const place=houseWxPlace();
  if(!place)return`<section class="wx"><div class="wx-h"><b>🌦️ Tiempo y recomendaciones</b></div><p class="hint">Indica dónde está la casa para ver la previsión y qué conviene hacer cada día: no tender si va a llover, preparar la calefacción cuando llega el frío…</p><button class="btn sec" data-act="wxPlace">Añadir ubicación</button></section>`;
@@ -217,4 +223,5 @@ const HOUSE_ACT={
 };
 
 // Recordar si los consejos según el tiempo se dejaron plegados o desplegados
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.wx-fold')){ui.wxOpen=e.target.open;try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(err){}}},true);
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.wx-tips')){ui.wxTipsOpen=e.target.open;try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(err){}}},true);
