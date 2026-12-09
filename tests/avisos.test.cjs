@@ -96,3 +96,17 @@ test('Ringo: cita apuntada avisa 1 semana antes y la víspera, además de 1 hora
   // Sin cita apuntada (solo calculada): no hay aviso previo
   assert.equal(A.build({ ...ctx, pets: [{ ...pets[0], appt: false }] }).filter((x) => /Vacuna/.test(x.title)).length, 0);
 });
+test('avisos elegidos a mano: varios por cita (1 h, 2 h, el día antes) y sin el aviso fijo de 30 min', () => {
+  const D2 = add(D, 1);
+  const events = [{ id: 'e', title: 'Dentista', date: D2, time: '11:00', alerts: [60, 120, 1440] }];
+  const alerts = [{ kind: 'citas', id: 'e', title: '📅 Dentista', date: D2, time: '11:00', alerts: [60, 120, 1440] }];
+  const items = A.build({ ...ctx, events, alerts }).filter((x) => /Dentista/.test(x.title));
+  assert.deepEqual(items.map((x) => local(x.at)), ['11:00', '9:00', '10:00']);
+  assert.deepEqual(items.map((x) => x.body), ['Mañana a las 11:00', 'Dentro de 2 horas (11:00)', 'Dentro de 1 hora (11:00)']);
+  // Lejos (más de 48 h): todavía no se programa, salvo el aviso que cae dentro
+  const far = [{ kind: 'citas', id: 'f', title: '📅 Vet', date: add(D, 7), time: '10:30', alerts: [10080, 1440] }];
+  assert.deepEqual(A.build({ ...ctx, events: [], alerts: far }).filter((x) => /Vet/.test(x.title)).map((x) => x.body), ['Dentro de 1 semana: ' + add(D, 7).split('-').reverse().slice(0, 2).join('/') + ' a las 10:30']);
+  // Ringo con avisos propios: no se suman los automáticos
+  const pets = [{ id: 'p', name: 'Vacuna', due: D2, time: '10:30', appt: true, custom: true }];
+  assert.equal(A.build({ ...ctx, pets, alerts: [] }).filter((x) => /Vacuna/.test(x.title)).length, 0);
+});

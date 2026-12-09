@@ -394,9 +394,21 @@ function mamaInput(day,hour){
 const avisosCtx=()=>({today:today(),addDays,me:ui.me||'',houseKey:(S.cook&&S.cook.avisosKey)||'',
  devices:(S.cook&&S.cook.avisosDevices)||{},
  storeDevice:(sub,mute)=>{if(!ui.me)return;S.cook=S.cook||{};S.cook.avisosDevices={...(S.cook.avisosDevices||{}),[ui.me]:{sub,mute:mute||[],at:Date.now()}};save()},timers:(S.cook&&S.cook.timers)||[],tasks:S.tasks||[],events:(S.events||[]).filter(e=>e&&!e.done),
- pets:(S.pet||[]).map(x=>({id:x.id,name:x.name,due:petDue(x),time:x.time||'',warn:x.warn||0,appt:!!x.next})),
+ pets:(S.pet||[]).map(x=>({id:x.id,name:x.name,due:petDue(x),time:x.time||'',warn:x.warn||0,appt:!!x.next,custom:Array.isArray(x.alerts)})),
+ // Avisos elegidos a mano (varios por cosa): próximas fechas de cada evento, recordatorio, tarea o cuidado
+ alerts:avisosAlerts(),
  soft:softClean,picks:taskMine().filter(x=>!x.done&&softClean(x)&&x.date===today()).map(x=>x.id),picksTomorrow:taskMine().filter(x=>!x.done&&softClean(x)&&x.date===addDays(today(),1)).map(x=>x.id),suggest:day=>CasaCleaningPace.suggest(flexMine().filter(t=>!t.done),day,nextOcc,{picked:day===today()?dayPicks():[],ahead:0}).filter(s=>s.late>=0),
  nudges:day=>CasaMama.nudges({...mamaInput(day,9),tasks:(S.tasks||[]).filter(t=>t&&!t.done&&(!CasaCleaningPace.cleaning(t)||CasaCleaningPace.basic(t)))}),minutes:prioMinutes});
+function avisosAlerts(){
+ const t=today(),days=Array.from({length:46},(_,i)=>addDays(t,i)),out=[];
+ const add=(kind,x,title,dates,time)=>{if(!Array.isArray(x.alerts)||!x.alerts.length)return;for(const d of dates)out.push({kind,id:x.id,title,date:d,time:time||'',alerts:x.alerts})};
+ const occ=x=>x.repeat&&x.repeat!=='none'?days.filter(d=>occursOn(x,d)).slice(0,3):(x.date&&x.date>=t?[x.date]:[]);
+ (S.events||[]).filter(e=>e&&!e.done).forEach(e=>add('citas',e,'📅 '+e.title,occ(e),e.time));
+ (S.reminders||[]).filter(r=>r&&!r.done).forEach(r=>add('hora',r,'🔔 '+r.title,occ(r),r.time));
+ (S.tasks||[]).filter(x=>x&&!x.done&&x.date).forEach(x=>add('hora',x,'✅ '+x.title,x.date>=t?[x.date]:[],x.time));
+ (S.pet||[]).forEach(x=>{const d=petDue(x);add('ringo',x,'🐶 Ringo: '+x.name,d&&d>=t?[d]:[],x.next?x.time:'')});
+ return out;
+}
 function mamaCard(){
  let list=[];
  try{
