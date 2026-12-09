@@ -28,8 +28,9 @@
   for(const x of due.filter(x=>x.urgent).slice(0,2))add(100,'❗',`Urgente: «${x.title}».`,{kind:'task',id:x.id});
   // 2) Se ha juntado mucho: repartirlo como haría una ama de casa
   const lateN=late.filter(x=>!x.urgent).length;
-  if(lateN>=3)add(90,'🧺',`${lateN} tareas de días anteriores. Se pueden repartir en los próximos días por prioridad.`,{kind:'priority'});
-  else if(lateN>0)add(60,'⏰',`${lateN===1?'1 tarea de días anteriores':lateN+' tareas de días anteriores'} en Tareas.`,{kind:'tareas'});
+  // (no es limpieza: «Repartir lo atrasado» solo mueve limpieza, así que aquí se ofrece pasarlas a hoy)
+  if(lateN>=3)add(90,'🧺',`${lateN} tareas de días anteriores sin hacer.`,{kind:'late'});
+  else if(lateN>0)add(60,'⏰',`${lateN===1?'1 tarea de días anteriores sin hacer':lateN+' tareas de días anteriores sin hacer'}.`,{kind:'late'});
   // 3) Colada: poner → tender → recoger y doblar
   const washedToday=(input.tasks||[]).some(x=>x.lastDone===t&&input.isWash&&input.isWash(x));
   const fold=todayT.find(x=>/\bdoblar\b/i.test(String(x.title)));
