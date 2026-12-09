@@ -1160,7 +1160,7 @@ function vHoy(){
   const t=today(),d=new Date(),hr=d.getHours(),nowHM=pad(hr)+':'+pad(d.getMinutes());
   const greet=hr>=6&&hr<13?'Buenos días':hr>=13&&hr<21?'Buenas tardes':'Buenas noches';
   const picked=typeof dayPicks==='function'?dayPicks():[],keptToday=x=>picked.includes(x.id);
-  const visibleToday=x=>!CasaCleaningPace.cleaning(x)||CasaCleaningPace.basic(x)||keptToday(x)||typeof oneOffTask==='function'&&oneOffTask(x);
+  const visibleToday=x=>!CasaCleaningPace.cleaning(x)||CasaCleaningPace.basic(x)||keptToday(x)||x.date===t||typeof oneOffTask==='function'&&oneOffTask(x);
   const late=S.tasks.filter(x=>!x.done&&x.date&&x.date<t&&visibleToday(x)&&!CasaCleaningPace.basic(x)&&!keptToday(x));
   const now=S.tasks.filter(x=>!x.done&&(x.date===t||CasaCleaningPace.basic(x)&&x.date&&x.date<t||keptToday(x)&&x.date&&x.lastDone!==t)&&visibleToday(x)).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
   const doneToday=S.tasks.filter(x=>(x.done&&x.doneAt===t||x.lastDone===t)&&visibleToday(x));
@@ -1641,6 +1641,8 @@ function render(){
   if(houseMergeRoutines())return;
   if(housePlanRebalance())return;
   if(cleaningDatesRepair())return;
+  // Lo elegido con la versión anterior («elegir para hoy/mañana») pasa a tener esa fecha
+  if(typeof picksToDates==='function'&&picksToDates())return;
   const notice=new URLSearchParams(location.search),noticeId=notice.get('noticeId'),noticeKind=notice.get('noticeKind');
   // Desde el aviso «Elige qué haces hoy»: abrir Limpieza → Para hoy
   if(notice.get('open')==='elegir'){history.replaceState(null,'',location.pathname+location.hash);ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.taskZone=null}
@@ -1663,7 +1665,7 @@ function render(){
   const t=today();
   // Tareas: lo fijo de hoy y lo elegido sin hacer (la limpieza sin elegir no suma)
   const picked=typeof dayPicks==='function'?dayPicks():[],soft=x=>typeof softClean==='function'&&softClean(x);
-  const badges={tareas:S.tasks.filter(x=>!x.done&&x.date&&(soft(x)?picked.includes(x.id)&&x.lastDone!==t:x.date<=t)).length,recordar:S.reminders.filter(r=>!r.done&&r.date&&r.date<=t).length,ringo:S.pet.filter(x=>{const d=petDue(x);return d&&d<=t}).length,compras:(S.pantry||[]).filter(pantryLow).length};
+  const badges={tareas:S.tasks.filter(x=>!x.done&&x.date&&(soft(x)?x.date===t&&x.lastDone!==t:x.date<=t)).length,recordar:S.reminders.filter(r=>!r.done&&r.date&&r.date<=t).length,ringo:S.pet.filter(x=>{const d=petDue(x);return d&&d<=t}).length,compras:(S.pantry||[]).filter(pantryLow).length};
   const embedded=(()=>{try{return window.self!==window.top}catch(e){return true}})();
   ui.navPos='bottom';ui.navAsked=true;document.body.classList.remove('nav-top');
   $('#app').insertAdjacentHTML('afterbegin',`<nav class="toptabs" aria-label="Secciones">${TABS.map(([k,l,ic])=>`<button class="toptab ${ui.view===k?'on':''}" style="--tc:var(--c-${k})${k==='recordar'?';--ti:#1A1530':''}" data-act="tab" data-v="${k}"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join('')}</nav>`);
@@ -2074,7 +2076,7 @@ const ACT={
   // La limpieza que no es básica se elige para hoy (sale en Hoy y sigue su ritmo); lo demás cambia de fecha
   // Todo lo atrasado (no urgente, sin contar la limpieza flexible) pasa a hoy de una vez; «Deshacer» lo devuelve
   lateAllToday:()=>{const t=today(),ids=S.tasks.filter(x=>!x.done&&!x.urgent&&x.date&&x.date<t&&!(typeof softClean==='function'&&softClean(x))&&!CasaCleaningPace.basic(x)).map(x=>x.id);if(!ids.length)return;ids.forEach(id=>{find(S.tasks,id).date=t});save();toastUndo(ids.length===1?'Pasada a hoy':ids.length+' tareas pasadas a hoy')},
-  toToday:d=>{const t=find(S.tasks,d.id);if(!t)return;if(typeof softClean==='function'&&softClean(t)){pickToday(t.id,true);return}t.date=today();save();toastUndo('Pasada a hoy')},
+  toToday:d=>{const t=find(S.tasks,d.id);if(!t)return;if(typeof tasksToDay==='function')tasksToDay([t.id],today());else t.date=today();save();toastUndo('Pasada a hoy')},
   allToToday:()=>{const t0=today();let n=0;S.tasks.forEach(t=>{if(!t.done&&t.date&&t.date<t0){t.date=t0;n++}});if(!n)return;save();toastUndo(n+' tareas pasadas a hoy')},
   backups:()=>backupsSheet(),
   saveNote:d=>saveNote(d.v),

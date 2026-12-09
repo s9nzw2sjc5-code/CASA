@@ -4,7 +4,7 @@ const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),
 await p.evaluate(()=>{S=fresh();S.tasks=[{id:'k',title:'Cocina recogida',mamaKey:'mama-noche',repeat:'daily',date:addDays(today(),-1),who:'ambos'},{id:'s',title:'Cambiar sábanas',repeat:'weekly',date:today(),lastDone:addDays(today(),-4),who:'ambos'},...Array.from({length:5},(_,i)=>({id:'b'+i,title:'Limpiar baño '+i,repeat:'weekly',date:today(),who:'ambos'})),{id:'u',title:'Aviso urgente',urgent:true,date:today(),who:'ambos'}];S.cook={planDays:PLAN_DAYS_V};ui.view='hoy';ui.personFilter='all';render()});
 await p.waitForFunction(()=>S.tasks.find(t=>t.id==='s').date===addDays(today(),3));
 assert(await p.locator('[data-act=toggleTask][data-id=k]').count());
-assert.equal(await p.locator('[data-act=toggleTask][data-id=b0]').count(),0);
+assert(await p.locator('[data-act=toggleTask][data-id=b0]').count(),'lo que toca hoy sale en Hoy');
 assert(await p.locator('[data-act=toggleTask][data-id=u]').count());
 await p.locator('#app [data-act=skipCleaningDay]').click();assert(await p.locator('[data-light-keep=k]').isChecked());await p.locator('.overlay [data-s=ok]').click();
 assert(await p.evaluate(()=>S.tasks.filter(t=>t.id.startsWith('b')).every(t=>t.date>today()&&!t.done&&t.skippedCount===1)&&S.tasks.find(t=>t.id==='u').date===today()));
