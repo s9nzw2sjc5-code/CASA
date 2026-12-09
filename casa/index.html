@@ -2075,7 +2075,7 @@ const ACT={
   toTomorrow:d=>{const t=find(S.tasks,d.id);if(!t)return;if(CasaHousePlan.blocksPostpone(t,addDays(today(),1),today())){toast('Es urgente ❗: no se puede posponer');return}t.date=addDays(today(),1);if(typeof picksAfterMove==='function')picksAfterMove([t.id],t.date);save();toastUndo('Pasada a mañana')},
   // La limpieza que no es básica se elige para hoy (sale en Hoy y sigue su ritmo); lo demás cambia de fecha
   // Todo lo atrasado (no urgente, sin contar la limpieza flexible) pasa a hoy de una vez; «Deshacer» lo devuelve
-  lateAllToday:()=>{const t=today(),ids=S.tasks.filter(x=>!x.done&&!x.urgent&&x.date&&x.date<t&&!(typeof softClean==='function'&&softClean(x))&&!CasaCleaningPace.basic(x)).map(x=>x.id);if(!ids.length)return;ids.forEach(id=>{find(S.tasks,id).date=t});save();toastUndo(ids.length===1?'Pasada a hoy':ids.length+' tareas pasadas a hoy')},
+  lateAllToday:()=>{const t=today(),ids=S.tasks.filter(x=>!x.done&&!x.urgent&&x.date&&x.date<t&&!(typeof softClean==='function'&&softClean(x))).map(x=>x.id);if(!ids.length)return;ids.forEach(id=>{find(S.tasks,id).date=t});save();toastUndo(ids.length===1?'Pasada a hoy':ids.length+' tareas pasadas a hoy')},
   toToday:d=>{const t=find(S.tasks,d.id);if(!t)return;if(typeof tasksToDay==='function')tasksToDay([t.id],today());else t.date=today();save();toastUndo('Pasada a hoy')},
   allToToday:()=>{const t0=today();let n=0;S.tasks.forEach(t=>{if(!t.done&&t.date&&t.date<t0){t.date=t0;n++}});if(!n)return;save();toastUndo(n+' tareas pasadas a hoy')},
   backups:()=>backupsSheet(),

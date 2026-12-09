@@ -8,7 +8,7 @@ test('lo urgente va lo primero', () => {
 test('si se junta mucho, ofrece repartirlo', () => {
   const tasks = [1, 2, 3, 4].map((i) => ({ id: 'l' + i, title: 'Atrasada ' + i, date: '2026-11-1' + i }));
   const n = M.nudges({ ...base, tasks });
-  assert.ok(n.some((x) => x.action && x.action.kind === 'priority' && /4 tareas de días anteriores\. Se pueden repartir/.test(x.text)));
+  assert.ok(n.some((x) => x.action && x.action.kind === 'late' && /4 tareas de días anteriores sin hacer/.test(x.text)));
 });
 test('colada: tras poner la lavadora, tender', () => {
   assert.match(text({ tasks: [{ id: 'w', title: 'Poner la lavadora', date: '2026-11-25', repeat: 'weekly', lastDone: T }] }), /Lavadora puesta hoy: tender en cuanto termine/);
