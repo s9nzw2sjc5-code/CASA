@@ -75,9 +75,9 @@ const { chromium } = require("playwright"),
     assert.equal(await p.locator("#f_t").inputValue(), "Pagar la luz");
     await p.locator(".overlay [data-s=cancel]").last().click();
 
-    // 2) Por zonas: tarjetas con lo pendiente y hecho de esta semana, y lo próximo
+    // 2) Por zonas: baldosas con lo pendiente y hecho de esta semana (en su etiqueta accesible; el texto pequeño enseña qué toca), y lo próximo
     await p.locator('[data-act=taskView][data-v=zonas]').click();
-    const zones = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".tz-zone")].map((z) => [z.querySelector("b").textContent, z.querySelector("small").textContent])));
+    const zones = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".tz-zone")].map((z) => [z.querySelector("b").textContent, z.getAttribute("aria-label").slice(z.querySelector("b").textContent.length + 2)])));
     assert.equal(zones["Baños"], "2 pendientes");
     assert.equal(zones["Cocina"], "Al día");
     assert.equal(zones["Ringo"], "1 pendiente");
@@ -343,7 +343,9 @@ const { chromium } = require("playwright"),
       save(); ui.view = "tareas"; ui.taskView = "hoy"; ui.taskZone = null; ui.personFilter = "all"; render();
     });
     await p.locator("#app .tz-tools [data-act=taskPriority]").click();
-    assert.match(await p.locator(".overlay").last().innerText(), /Repartir lo atrasado[\s\S]*Hoy/);
+    // Enseña el reparto por días (empieza hoy solo si hoy aún queda tiempo: depende del día de la semana)
+    assert.match(await p.locator(".overlay").last().innerText(), /Repartir lo atrasado/);
+    assert.ok(await p.locator(".overlay .prio-day").count() >= 1);
     const before = await p.evaluate(() => JSON.stringify(S.tasks.map((t) => [t.id, t.date])));
     const skipped = await p.evaluate(() => priorityPlan().plan.filter((r) => r.skip).map((r) => r.id));
     await p.locator(".overlay [data-s=ok]").last().click();
@@ -351,7 +353,8 @@ const { chromium } = require("playwright"),
       const t = today(), mine = S.tasks.filter((x) => /^pr/.test(x.id)), load = {};
       // Las que saltan la vez perdida caen en su fecha de siempre; el límite de cada día es para las aplazadas
       for (const x of S.tasks) if (!x.done && x.date && !skipped.includes(x.id)) load[x.date] = (load[x.date] || 0) + (CasaHousePlan.minutesFor(x) || 15);
-      const over = Object.entries(load).filter(([d, m]) => d >= t && m > CasaCleaningPace.capFor(d).min && S.tasks.filter((x) => x.date === d && !x.done && !skipped.includes(x.id)).length > 1);
+      // Solo cuentan los días que reciben tareas repartidas (lo que ya estaba fijado para hoy no lo mueve)
+      const over = Object.entries(load).filter(([d, m]) => d >= t && m > CasaCleaningPace.capFor(d).min && mine.some((x) => x.date === d && !skipped.includes(x.id)) && S.tasks.filter((x) => x.date === d && !x.done && !skipped.includes(x.id)).length > 1);
       return { none_overdue: mine.filter((x) => x.id !== "prUrg" && x.id !== "prImp").every((x) => x.date >= t), imp: mine.find((x) => x.id === "prImp").date === addDays(t, -1), urg: mine.find((x) => x.id === "prUrg").date < t, over };
     }, skipped);
     assert.equal(res.none_overdue, true, "nada atrasado");

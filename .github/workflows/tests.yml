@@ -1,0 +1,46 @@
+name: Pruebas de Casa
+
+# Corre todas las pruebas de tests/ en cada cambio y en cada pull request.
+# No publica nada ni toca Firebase: todo es con datos de prueba en local.
+on:
+  push:
+    branches: [main, claude/deploy-app-outside-claude-ccdb78]
+    paths: ['casa/**', 'tests/**', 'tools/**', 'index.html', '.github/workflows/tests.yml']
+  pull_request:
+    paths: ['casa/**', 'tests/**', 'tools/**', 'index.html', '.github/workflows/tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: Europe/Madrid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Playwright y el SDK oficial de Firebase (para tests/receipt-sdk.cjs), fuera del repositorio
+      - name: Preparar Chromium y el SDK de Firebase
+        run: |
+          mkdir -p "$RUNNER_TEMP/deps" && cd "$RUNNER_TEMP/deps"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright firebase@11
+          npx playwright install --with-deps chromium
+          sudo ln -sf "$(node -e "console.log(require('playwright').chromium.executablePath())")" /usr/bin/chromium
+      - name: Pruebas
+        env:
+          NODE_PATH: ${{ runner.temp }}/deps/node_modules
+          CASA_FIREBASE_TEST_SDK: ${{ runner.temp }}/deps/node_modules/firebase
+        run: node tests/run-all.cjs

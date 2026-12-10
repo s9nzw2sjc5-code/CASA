@@ -3,7 +3,7 @@ name: Publicar la app Casa
 on:
   push:
     branches: [main, claude/deploy-app-outside-claude-ccdb78]
-    paths: ['casa/**', 'index.html', '.github/workflows/pages.yml']
+    paths: ['casa/**', 'index.html', 'tools/build-pages.mjs', '.github/workflows/pages.yml']
   workflow_dispatch:
   # Los precios que suben «Precios de Mercadona» y «Ofertas de Lidl» no lanzan esta publicación por sí solos
   workflow_run:
@@ -29,8 +29,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      # La raíz redirige a casa/, así la dirección funciona igual que publicando desde la rama
-      - run: mkdir _site && cp -r index.html .nojekyll casa _site/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # La raíz redirige a casa/, así la dirección funciona igual que publicando desde la rama.
+      # Además pone la versión de casa/version.js en sw.js y en los <script>, y genera la
+      # lista de archivos para usar sin conexión a partir de los archivos reales de casa/.
+      - run: node tools/build-pages.mjs _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

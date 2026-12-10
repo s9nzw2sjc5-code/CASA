@@ -8,6 +8,24 @@ lista para usarla fuera de Claude como una web normal que se instala en el móvi
 
 Dirección de la app: **https://s9nzw2sjc5-code.github.io/CASA/** (lleva a `casa/`)
 
+## Versión
+
+La versión actual está en **un solo sitio**: `casa/version.js` (`self.CASA_VERSION`).
+Se ve al pie de la app («Versión N»). Para publicar un cambio, sube ese número y nada más:
+al publicar, `tools/build-pages.mjs` lo copia en el nombre de la caché de `casa/sw.js` y en
+los `<script src="…?v=N">` de `casa/index.html`, y genera la lista de archivos para usar
+la app sin conexión a partir de los archivos reales de `casa/` (un `.js` nuevo entra solo).
+Las «versión 70», «versión 102»… que aparecen más abajo son el historial de cuándo llegó
+cada función, no la versión actual.
+
+## Pruebas
+
+`node tests/run-all.cjs` corre todas las pruebas de `tests/` (unitarias, recorridos con
+Chromium y lectores de precios) y dice cuáles fallan. GitHub las corre solas en cada cambio
+(`.github/workflows/tests.yml`). Las herramientas que necesitan fotos o referencias de fuera
+del repositorio (`product-photo-case`, `product-photo-quality`, `receipt-ocr-quality`) se
+usan a mano, como explica cada una.
+
 La app es **privada**: al abrirla pide email y contraseña y no enseña nada
 hasta entrar. Solo funcionan las cuentas que pongas en las reglas (tú y Juanma).
 Lo que veáis los dos está sincronizado entre vuestros móviles.
