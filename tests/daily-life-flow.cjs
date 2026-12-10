@@ -82,7 +82,9 @@ const { chromium } = require("playwright"),
     });
     // Tareas se abre siempre en «Para hoy»: estas pruebas usan la vista completa («Todas»)
     const tab = async (name) => {
-        await p.locator('#tabs [data-v="' + name + '"]').click();
+        // «Importantes» está dentro de Agenda (pestaña Calendario / Importantes)
+        if (name === "recordar") { await p.locator('#tabs [data-v="semana"]').click(); await p.locator('#app .la-seg [data-v="recordar"]').click(); }
+        else await p.locator('#tabs [data-v="' + name + '"]').click();
         if (name === "tareas") await p.locator('[data-act=taskView][data-v=todas]').click();
       },
       close = async () => {
@@ -96,7 +98,8 @@ const { chromium } = require("playwright"),
     assert.equal(await p.evaluate(() => S.tasks.length), 1);
     await tab("tareas");
     await p.locator("#fab").click();
-    await p.locator("#f_t").fill("Limpieza periódica de auditoría");
+    // Tarea periódica que NO es de limpieza: la siguiente fecha cuenta desde su fecha (las de limpieza cuentan desde el día en que se hacen)
+    await p.locator("#f_t").fill("Revisión periódica de auditoría");
     await p.locator("#f_d").fill(await p.evaluate(() => addDays(today(), -2)));
     assert.equal(await p.locator("#f_w").count(), 0, "la ficha de la tarea ya no pregunta para quién");
     await p.locator("#f_r").selectOption("custom");
@@ -109,7 +112,7 @@ const { chromium } = require("playwright"),
     await p.locator("#f_n").fill("Nota con acentos: revisión\nSegunda línea");
     await ok();
     const repeating = await p.evaluate(() =>
-      S.tasks.find((t) => t.title === "Limpieza periódica de auditoría"),
+      S.tasks.find((t) => t.title === "Revisión periódica de auditoría"),
     );
     // Las filas ya no tienen «Responder»: la respuesta se abre como desde un aviso
     assert.equal(await p.locator("[data-act=answerNotice]").count(), 0);

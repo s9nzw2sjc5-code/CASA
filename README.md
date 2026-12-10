@@ -18,6 +18,14 @@ la app sin conexión a partir de los archivos reales de `casa/` (un `.js` nuevo 
 Las «versión 70», «versión 102»… que aparecen más abajo son el historial de cuándo llegó
 cada función, no la versión actual.
 
+## Pruebas
+
+`node tests/run-all.cjs` corre todas las pruebas de `tests/` (unitarias, recorridos con
+Chromium y lectores de precios) y dice cuáles fallan. GitHub las corre solas en cada cambio
+(`.github/workflows/tests.yml`). Las herramientas que necesitan fotos o referencias de fuera
+del repositorio (`product-photo-case`, `product-photo-quality`, `receipt-ocr-quality`) se
+usan a mano, como explica cada una.
+
 La app es **privada**: al abrirla pide email y contraseña y no enseña nada
 hasta entrar. Solo funcionan las cuentas que pongas en las reglas (tú y Juanma).
 Lo que veáis los dos está sincronizado entre vuestros móviles.
