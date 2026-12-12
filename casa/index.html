@@ -1009,9 +1009,9 @@ function occursOn(t,d){
     return md%n===0&&addInterval(t.date,md,'m')===d;}
   return false;
 }
-function toast(msg,undo,ms){
+function toast(msg,undo,ms,label){
   const t=$('#toast');t.innerHTML='';const sp=document.createElement('span');sp.textContent=msg;t.appendChild(sp);
-  if(undo){const b=document.createElement('button');b.className='toast-undo';b.textContent='Deshacer';b.onclick=()=>{t.classList.remove('show');t.style.pointerEvents='none';undo()};t.appendChild(b);t.style.pointerEvents='auto'}
+  if(undo){const b=document.createElement('button');b.className='toast-undo';b.textContent=label||'Deshacer';b.onclick=()=>{t.classList.remove('show');t.style.pointerEvents='none';undo()};t.appendChild(b);t.style.pointerEvents='auto'}
   else t.style.pointerEvents='none';
   t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>{t.classList.remove('show');t.style.pointerEvents='none'},ms||(undo?3000:2200));
 }
@@ -1060,16 +1060,17 @@ const ARR_KEYS=['people','tasks','lists','items','staples','reminders','recipes'
 const core=x=>{const o={};[...ARR_KEYS,...MAP_KEYS,'sections'].forEach(k=>o[k]=x[k]);return o};
 const dirty=()=>!base||J(core(S))!==J(core(base));
 // Fusión a tres bandas: lo que cambió aquí desde la última sincronización se aplica sobre lo remoto
-function mergeArr(b,l,r){
+function mergeArr(b,l,r,each){
   const bm=new Map((b||[]).map(x=>[x.id,x])),lm=new Map((l||[]).map(x=>[x.id,x]));
   const out=new Map((r||[]).map(x=>[x.id,x]));
-  lm.forEach((x,id)=>{const bx=bm.get(id);if(!bx||J(bx)!==J(x))out.set(id,x)});
+  // Las tareas se juntan campo a campo para no perder nunca una marca de «hecha» (CasaCleaningLinks.mergeTask)
+  lm.forEach((x,id)=>{const bx=bm.get(id);if(!bx||J(bx)!==J(x))out.set(id,each&&bx&&out.has(id)?each(bx,x,out.get(id)):x)});
   bm.forEach((x,id)=>{if(!lm.has(id))out.delete(id)});
   return[...out.values()];
 }
 function merge(b,l,r){
   b=b||{};const o=Object.assign(fresh(),r);
-  ARR_KEYS.forEach(k=>o[k]=mergeArr(b[k],l[k],r[k]));
+  ARR_KEYS.forEach(k=>o[k]=mergeArr(b[k],l[k],r[k],k==='tasks'?CasaCleaningLinks.mergeTask:null));
   MAP_KEYS.forEach(k=>{const bb=b[k]||{},ll=l[k]||{},m=Object.assign({},r[k]||{});
     Object.keys(ll).forEach(x=>{if(J(bb[x])!==J(ll[x]))m[x]=ll[x]});
     Object.keys(bb).forEach(x=>{if(!(x in ll))delete m[x]});o[k]=m});
@@ -1278,7 +1279,10 @@ function vHoy(){
   const visibleToday=x=>!CasaCleaningPace.cleaning(x)||CasaCleaningPace.basic(x)||keptToday(x)||x.date===t||typeof oneOffTask==='function'&&oneOffTask(x);
   const late=S.tasks.filter(x=>!x.done&&x.date&&x.date<t&&visibleToday(x)&&!CasaCleaningPace.basic(x)&&!keptToday(x));
   const now=S.tasks.filter(x=>!x.done&&(x.date===t||CasaCleaningPace.basic(x)&&x.date&&x.date<t||keptToday(x)&&x.date&&x.lastDone!==t)&&visibleToday(x)).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
-  const doneToday=S.tasks.filter(x=>(x.done&&x.doneAt===t||x.lastDone===t)&&visibleToday(x));
+  // Hechas hoy: TODAS las que se marcaron hoy, igual que en Tareas → «Hechas hoy». No se filtran como las pendientes:
+  // una limpieza que se repite y se marca hecha ya tiene su próxima fecha, y antes desaparecía de Hoy.
+  const doneDayOf=typeof taskDoneDay==='function'?taskDoneDay:(x=>x.done?x.doneAt:x.lastDone);
+  const doneToday=S.tasks.filter(x=>x&&doneDayOf(x)===t);
   const rems=S.reminders.filter(r=>!r.done&&r.date&&r.date<=t).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   // Recordatorios con fecha concreta (no se repiten): se destacan como importantes
   // (también los de mañana, para verlos con un día de antelación)
@@ -1322,7 +1326,7 @@ function vHoy(){
   if(nextEv)h+=laNext(nextEv);
   const otherEv=evs.filter(e=>e!==nextEv&&!todayAppts.includes(e));
   if(otherEv.length)h+=sec('📅',nextEv?'Más eventos hoy':'Eventos de hoy','var(--c-evento)',ul(otherEv.map(e=>eventRow(e,t))));
-  const lateRows=late.filter(x=>!x.urgent),nowRows=[...(typeof collapseDups==='function'?collapseDups:(l=>l))(now.filter(x=>!x.urgent&&!todayImpTasks.includes(x))),...doneToday];
+  const lateRows=late.filter(x=>!x.urgent),nowRows=[...(typeof collapseDups==='function'?collapseDups:(l=>l))(now.filter(x=>!x.urgent&&!todayImpTasks.includes(x))),...doneToday.filter(x=>!now.includes(x))];
   // Lo atrasado se ve aquí mismo, con «Pasar a hoy» en cada una (las 5 más antiguas; el resto, en Tareas)
   if(lateRows.length){const lr=lateRows.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||"99:99").localeCompare(String(b.time||"99:99")));h+=sec('⚠️','De días anteriores','var(--danger)',ul(lr.slice(0,5).map(x=>taskRow(x))),`${lr.length>1?`<button class="link" data-act="lateAllToday">Todas a hoy</button>`:''}`)+(lr.length>5?`<button class="late-note" data-act="tab" data-v="tareas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lr.length}</b><small>Ver las ${lr.length} en Tareas</small></span><span aria-hidden="true">›</span></button>`:'')}
   h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?`<ul class="la-tiles">${nowRows.map(x=>laTile(x,t)).join('')}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,'<span class="la-hint">Toca ○ para marcar</span>','la-plain');
@@ -2129,6 +2133,23 @@ function markTaskDone(task){
   if(task.remind&&typeof CasaAvisos!=='undefined'&&typeof avisosCtx==='function'&&canControlRemind(task.remind)){CasaAvisos.cancel(avisosCtx(),'tr-'+task.id);delete task.remind}
   (S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(task.id))r.date=CasaCleaningLinks.effectiveDate(S,r)});
 }
+// Lo del IBI: un recibo que se repite «cada mes desde el día 12», pagado tarde (el 30), volvía el 12 siguiente,
+// a los pocos días de hacerlo. Si al marcarla tarde la próxima cae antes de media vuelta, se avisa y se ofrece
+// «Contar desde hoy». No se cambia sola: los recibos de fecha fija tienen que seguir en su día.
+function lateRepeatSoon(task){
+  const p=task&&task.undoPrev,t=today();
+  if(!p||p.day!==t||!task.repeat||task.repeat==='none'||task.done||CasaCleaningPace.cleaning(task))return false;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')||p.date>=t||!task.date)return false;
+  const period=diff(p.date,nextOcc(p.date,task));
+  return period>=7&&diff(t,task.date)<period/2;
+}
+function lateRepeatToast(task){
+  if(!lateRepeatSoon(task))return false;const was=task.date;
+  toast(`Hecha. Ojo: vuelve ${relDate(was).toLowerCase()}, porque se repite desde su día fijo.`,()=>{
+    const x=find(S.tasks,task.id);if(!x||x.date!==was)return;x.date=nextOcc(today(),x);x.manualDate=x.date;save();toast('Próxima: '+relDate(x.date).toLowerCase())
+  },10000,'Contar desde hoy');
+  return true;
+}
 function undoTaskDone(t){
   const p=t.undoPrev;if(!p)return;Object.assign(t,{date:p.date,lastDone:p.lastDone,lastDoneAt:p.lastDoneAt,lastDoneBy:p.lastDoneBy});if(Array.isArray(t.doneLog))t.doneLog=CasaCleaningLinks.logUndo(t,p.day);delete t.undoPrev;
   (S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(t.id))r.date=CasaCleaningLinks.effectiveDate(S,r)});
@@ -2142,7 +2163,10 @@ function taskDoneLog(t){
 const doneWhen=e=>{const d=parse(e.day).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:e.day.slice(0,4)===today().slice(0,4)?undefined:'numeric'}),h=e.at>1e12&&ds(new Date(e.at))===e.day?new Date(e.at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';return d+(h?' · '+h:'')+(e.by?' · '+e.by:'')};
 // «Última vez»: hace cuánto se hizo una tarea que se repite (a la vista en las listas, no solo en la ficha)
 function lastDoneLabel(t){
-  if(!t||t.done||!t.repeat||t.repeat==='none')return '';const d=t.lastDone;
+  if(!t||t.done||!t.repeat||t.repeat==='none')return '';
+  // La más reciente de esta tarea y de sus copias con el mismo nombre (marcar una cuenta para todas)
+  const nk=x=>String(x&&x.title||'').toLowerCase().replace(/\s+/g,' ').trim(),k=nk(t);
+  const d=(S.tasks||[]).filter(x=>x&&nk(x)===k).map(x=>x===t||x.id===t.id?t.lastDone:x.lastDone).filter(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&x<=today()).sort().pop()||t.lastDone;
   if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>=today())return '';
   const n=Math.round((parse(today())-parse(d))/864e5);return 'Última vez '+(n===1?'ayer':'hace '+n+' días');
 }
@@ -2188,7 +2212,7 @@ const ACT={
     markTaskDone(task);
     // Si era una tarea repetida (mismo nombre) enseñada una sola vez, se marcan también sus copias
     if(!wasDone&&typeof taskDups!=='undefined')for(const id of taskDups.get(task.id)||[]){const x=find(S.tasks,id);if(x&&!x.done&&x.lastDone!==today())markTaskDone(x)}
-    save();if(repeating)toastUndo('Hecha. Próxima: '+relDate(task.date),6000);
+    save();if(repeating&&!lateRepeatToast(task))toastUndo('Hecha. Próxima: '+relDate(task.date),6000);
   },
   // Desmarcar una tarea que se repite y se marcó hecha hoy: vuelve a su fecha de antes
   undoDone:d=>{const t=find(S.tasks,d.id);if(!t||!t.undoPrev)return;undoTaskDone(t);save();toast('Desmarcada: vuelve a '+relDate(t.date).toLowerCase())},
