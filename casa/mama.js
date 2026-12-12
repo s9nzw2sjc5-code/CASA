@@ -41,8 +41,12 @@
   const washTom=dated.find(x=>x.date===tomorrow&&input.isWash&&input.isWash(x));
   if(fTom&&input.isWet&&input.isWet(fTom)&&washTom)add(75,'🌧️',`Mañana llueve y toca lavadora: mejor ponerla hoy.`,{kind:'task',id:washTom.id});
   // 5) Lo que lleva mucho sin hacerse (como el «nivel de suciedad» de las apps de limpieza)
-  const neglected=dated.filter(x=>{const p=period(x);if(!p||p>40)return false;const last=valid(x.lastDone)?x.lastDone:null;const since=last?days(last,t):days(x.date,t)+p;return since>=2*p&&x.date<=t}).sort((a,b)=>(valid(a.lastDone)?a.lastDone:'0')<(valid(b.lastDone)?b.lastDone:'0')?-1:1);
-  if(neglected.length){const x=neglected[0],d=valid(x.lastDone)?days(x.lastDone,t):null;add(65,'🧽',`«${x.title}» lleva ${d?d+' días':'mucho tiempo'} sin hacerse.`,{kind:'task',id:x.id})}
+  // La última vez cuenta la de cualquier copia con el mismo nombre (si hay dos «Limpiar baño» y se marca una, la otra no «lleva días sin hacerse»)
+  const tkey=x=>String(x.title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(),lastBy=new Map();
+  for(const x of (input.tasks||[]))for(const d of [x.lastDone,x.done?x.doneAt:null,...(Array.isArray(x.doneLog)?x.doneLog.map(e=>e&&e.day):[])])if(valid(d)&&d<=t&&(!lastBy.has(tkey(x))||lastBy.get(tkey(x))<d))lastBy.set(tkey(x),d);
+  const lastOf=x=>lastBy.get(tkey(x))||null;
+  const neglected=dated.filter(x=>{const p=period(x);if(!p||p>40)return false;const last=lastOf(x);const since=last?days(last,t):days(x.date,t)+p;return since>=2*p&&x.date<=t}).sort((a,b)=>(lastOf(a)||'0')<(lastOf(b)||'0')?-1:1);
+  if(neglected.length){const x=neglected[0],d=lastOf(x)?days(lastOf(x),t):null;add(65,'🧽',`«${x.title}» lleva ${d?d+' días':'mucho tiempo'} sin hacerse.`,{kind:'task',id:x.id})}
   // 6) Ringo
   for(const p of (input.pets||[]).filter(p=>valid(p.due)&&p.due<=t).slice(0,1))add(70,'🐶',`Ringo: «${p.name}»${p.due<t?' (con retraso)':''}.`,{kind:'ringo'});
   // 6a) Ringo: cita apuntada (veterinario, vacuna…) en los próximos 7 días

@@ -286,7 +286,7 @@ function taskDoneToday(id,copies=[]){
  markTaskDone(x);
  // Sus copias exactas (mismo nombre) se marcan a la vez
  for(const cid of copies){const c=find(S.tasks,cid);if(c&&c!==x&&!c.done&&c.lastDone!==today())markTaskDone(c)}
- save();toastUndo(`«${x.title}» hecha hoy${x.done?'':' · próxima: '+relDate(x.date).toLowerCase()}`,6000);return true;
+ save();if(!(typeof lateRepeatToast==='function'&&lateRepeatToast(x)))toastUndo(`«${x.title}» hecha hoy${x.done?'':' · próxima: '+relDate(x.date).toLowerCase()}`,6000);return true;
 }
 // Añadir la tarea nueva a la rutina de la parecida (con su misma repetición, desde hoy)
 function taskAddToRoutineId(title,routineId){

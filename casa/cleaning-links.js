@@ -61,5 +61,30 @@
   }
   return {routines,merged};
  }
- const api={logUndo,isCleaning,mergeSameTitle,candidates,groups,link,progress,effectiveDate,advanceTask,toggle,postpone,finishRoutine};root.CasaCleaningLinks=api;if(typeof module!=='undefined')module.exports=api;
+ // Dos móviles tocan la MISMA tarea a la vez (o uno con datos viejos la retoca al abrir): antes ganaba la tarea entera
+ // del que guardaba último y se perdía la marca de «hecha» del otro. Ahora se junta campo a campo y lo de «hecha»
+ // nunca se pierde: el historial se une, la última vez es la más reciente y, si se acaba de hacer, la próxima fecha
+ // no vuelve atrás. b = como estaba antes, l = este móvil, r = la nube.
+ function mergeTask(b,l,r){
+  const J=JSON.stringify;if(!b||!l||!r)return l||r;if(J(l)===J(b))return r;if(J(r)===J(b))return l;
+  const ch=(x,k)=>J(x[k])!==J(b[k]),out={};
+  for(const k of new Set([...Object.keys(b),...Object.keys(l),...Object.keys(r)])){const v=ch(l,k)?l[k]:r[k];if(v!==undefined)out[k]=v}
+  // Hecha / sin hacer (tareas que no se repiten): los tres campos van juntos
+  const doneSide=ch(l,'done')||ch(l,'doneAt')?l:ch(r,'done')||ch(r,'doneAt')?r:null;
+  if(doneSide)for(const k of ['done','doneAt','doneBy']){if(doneSide[k]===undefined)delete out[k];else out[k]=doneSide[k]}
+  // Última vez (tareas que se repiten): la más reciente de las dos
+  const when=x=>(validDate(x.lastDone)?x.lastDone:'')+'|'+String(Number(x.lastDoneAt)||0).padStart(15,'0');
+  const lc=ch(l,'lastDone')||ch(l,'lastDoneAt'),rc=ch(r,'lastDone')||ch(r,'lastDoneAt');
+  const lastSide=lc&&rc?(when(r)>when(l)?r:l):lc?l:rc?r:null;
+  if(lastSide)for(const k of ['lastDone','lastDoneAt','lastDoneBy','undoPrev']){if(lastSide[k]===undefined)delete out[k];else out[k]=lastSide[k]}
+  // Historial: se suman las veces de los dos; solo sale una vez si uno la deshizo
+  const lg=x=>Array.isArray(x.doneLog)?x.doneLog.filter(e=>e&&validDate(e.day)):[],id=e=>e.day+'|'+(e.at||0);
+  if(ch(l,'doneLog')&&ch(r,'doneLog')){const gone=new Set(lg(b).map(id).filter(k=>!lg(l).some(e=>id(e)===k)||!lg(r).some(e=>id(e)===k))),seen=new Map();
+   for(const e of [...lg(l),...lg(r)]){const k=id(e);if(!gone.has(k)&&!seen.has(k))seen.set(k,e)}
+   out.doneLog=[...seen.values()].sort((a,c)=>a.day.localeCompare(c.day)||(a.at||0)-(c.at||0)).slice(-LOG_MAX)}
+  // Fecha: si los dos la cambiaron y en uno se acaba de hacer, la más tardía (lo hecho no vuelve a salir antes de tiempo)
+  if(ch(l,'date')&&ch(r,'date')&&(lc||rc)&&validDate(l.date)&&validDate(r.date))out.date=l.date>r.date?l.date:r.date;
+  return out;
+ }
+ const api={mergeTask,logUndo,isCleaning,mergeSameTitle,candidates,groups,link,progress,effectiveDate,advanceTask,toggle,postpone,finishRoutine};root.CasaCleaningLinks=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
