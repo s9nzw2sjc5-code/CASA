@@ -446,7 +446,7 @@ function vCocina(){
   let h=`<h1>${tab==='despensa'?'En casa':'Compras'}</h1><p class="sub">${sub}</p>${tab==='despensa'?'':heroStats([[ci.length,'en la cesta'],[eur0(cartTotal()),'cesta'],[(S.pantry||[]).filter(x=>x.n>0).length,'en casa'],[low,'por reponer']])}`;
   h+=ckSubTabs();
   h+=({novedades:vCkNovedades,lidl:vCkLidl,productos:vCkProductos,despensa:vCkDespensa,ajustes:vCkAjustes}[tab]||vCkProductos)();
-  return h+cartBar();
+  return h+(tab==='despensa'&&ui.panSel?panSelBar():cartBar());
 }
 // Pestañas dentro de Compras
 // La pestaña de ofertas de Lidl está oculta salvo que se active en ⚙️ Ajustes (el código y la lista Lidl se conservan)
@@ -589,7 +589,7 @@ function vCkDespensa(){
   let h=`<button class="btn sec" data-act="pantryFinished" style="width:100%;margin-top:12px">🛒 ¿Qué se ha acabado?</button>
   <div class="ck-actions" style="margin-top:8px"><button class="btn sec" data-act="ckTab" data-v="productos">+ Añadir productos</button><button class="btn sec" data-act="ckTicket">🧾 Subir tique</button></div>
   <div class="chips" style="margin-top:10px">${[['todo','Todo'],['low','🛒 Agotados'],['Despensa','🥫 Despensa'],['Nevera','❄️ Nevera'],['Congelador','🧊 Congelador']].map(([k,l])=>`<button class="chip ${f===k?'on':''}" data-act="panF" data-v="${k}">${l}</button>`).join('')}</div>
-  <p class="hint">Toca la foto o el nombre para ver los detalles y la última compra.</p>`;
+  ${ui.panSel?`<div class="pan-sel-head"><p class="hint">Toca los productos que ya no tienes en casa.</p><button type="button" class="link" data-act="panSelAll">${a.length&&a.every(x=>ui.panSel.includes(x.id))?'Ninguno':'Todos'}</button></div>`:`<div class="pan-sel-head"><p class="hint">Toca la foto o el nombre para ver los detalles y la última compra.</p>${all.length?'<button type="button" class="link" data-act="panSelStart">☑️ Seleccionar varios</button>':''}</div>`}`;
   if(!all.length)return h+`<div class="empty" style="margin-top:14px">Aún no hay nada. Pulsa <b>🏠+</b> en <b>Productos</b> o sube un tique para añadir lo que tienes en casa.<br><br><button class="btn sec" data-act="ckSeedPan">Empezar con los básicos</button></div>`;
   if(!a.length)return h+`<div class="empty" style="margin-top:14px">Nada por aquí.</div>`;
   const groups=new Map();
@@ -619,6 +619,7 @@ function pantryImage(x,size,photo=pantryPhoto(x)){
 }
 function panRow(x){
   const empty=pantryLow(x),inShopping=pantryShoppingItem(x,cartList()),candidate=pantryPhoto(x),photo=candidate&&!pantryPhotoFailures.has(candidate.path)?candidate:null;
+  if(ui.panSel){const on=ui.panSel.includes(x.id);return`<article class="pantry-card is-selecting ${on?'is-sel':''} ${empty?'is-empty':''} ${photo?'':'is-text'}" data-pantry-card="${esc(x.id)}"><button type="button" class="pantry-picture" data-act="panSelToggle" data-id="${esc(x.id)}" aria-pressed="${on}" aria-label="${on?'Quitar de la selección':'Seleccionar'} ${esc(x.name)}">${pantryImage(x,160,photo)}<span class="pantry-name" ${photo?'hidden':''}>${esc(x.name)}</span><span class="pan-check" aria-hidden="true">${on?'✓':''}</span></button>${photo?`<small class="pan-sel-name">${esc(x.name)}</small>`:''}</article>`}
   return`<article class="pantry-card ${empty?'is-empty':''} ${photo?'':'is-text'}" data-pantry-card="${esc(x.id)}"><button type="button" class="pantry-picture" data-act="ckPan" data-id="${esc(x.id)}" title="${esc(x.name)}" aria-label="Ver ${esc(x.name)}${empty?' · agotado':''}">${pantryImage(x,160,photo)}<span class="pantry-name" ${photo?'hidden':''}>${esc(x.name)}</span></button><div class="pantry-card-actions"><button type="button" class="ck-ib" data-act="panRemove" data-id="${esc(x.id)}" aria-label="Eliminar ${esc(x.name)} de la despensa">🗑️</button><button type="button" class="pantry-finish" data-act="panFinished" data-id="${esc(x.id)}" aria-label="Se ha acabado ${esc(x.name)}" title="Se ha acabado: añadir a Compras" ${empty&&inShopping?'disabled':''}><span aria-hidden="true">🛒</span></button></div></article>`;
 }
 function pantryLastPurchase(x){
@@ -950,6 +951,23 @@ function productPicker(q,onPick,key,context){
 function removePantryItem(id){
   if(!(S.pantry||[]).some(x=>x.id===id))return;
   S.pantry=S.pantry.filter(x=>x.id!==id);save();toastUndo('Quitado de la despensa');
+}
+// Selección de varios productos de En casa a la vez
+function panSelBar(){
+  const n=ui.panSel.length;
+  return`<div class="pan-selbar"><div class="pan-selbar-in"><b>${n?n+' seleccionado'+(n>1?'s':''):'Elige productos'}</b><button type="button" class="btn sec" data-act="panSelFinished" ${n?'':'disabled'}>🛒 Se han acabado</button><button type="button" class="btn danger" data-act="panSelRemove" ${n?'':'disabled'}>🗑️ Quitar</button><button type="button" class="link" data-act="panSelCancel">Cancelar</button></div></div>`;
+}
+function panSelIds(){const ids=new Set((S.pantry||[]).map(x=>x.id));return (ui.panSel||[]).filter(id=>ids.has(id))}
+function panSelRemove(){
+  const ids=panSelIds();if(!ids.length){ui.panSel=[];render();return}
+  const names=ids.map(id=>find(S.pantry,id).name);
+  sheet(ids.length>1?'Quitar '+ids.length+' productos':'Quitar producto',`<p>¿Quitar de lo que tienes en casa: <b>${names.slice(0,6).map(esc).join(', ')}${names.length>6?' y '+(names.length-6)+' más':''}</b>?</p><p class="hint">La lista de la compra y el historial de gastos se conservan. Podrás deshacerlo justo después.</p>`,{saveLabel:'Quitar '+ids.length,onSave:()=>{const drop=new Set(panSelIds());S.pantry=S.pantry.filter(x=>!drop.has(x.id));ui.panSel=null;save();toastUndo(drop.size+' producto'+(drop.size>1?'s':'')+' quitado'+(drop.size>1?'s':'')+' de En casa')}});
+}
+function panSelFinished(){
+  const ids=panSelIds();let done=0,added=0;const errors=[];
+  ids.forEach(id=>{try{const r=markPantryFinished(id,'');done++;if(r.added)added++}catch(e){errors.push(e.message)}});
+  ui.panSel=null;
+  if(done){save();toastUndo(done+' agotado'+(done>1?'s':'')+(added?' · '+added+' añadido'+(added>1?'s':'')+' a Compras':''))}else{render();toast(errors[0]||'Nada que marcar')}
 }
 function confirmRemovePantry(id){
   const x=find(S.pantry||[],id);if(!x)return;
@@ -1714,7 +1732,13 @@ const CK_ACT={
   repairHabit:d=>repairHabit(d.v,d.lid||curList().id),
   laterEdit:d=>laterEdit(d.id), laterMove:d=>laterMove(d.id),
   panRemove:d=>confirmRemovePantry(d.id),
-  ckTab:d=>{ui.ckTab=d.v==='recetas'?'lista':d.v;if(ui.ckTab==='novedades')ui.novCat=null;render();$('#app').scrollTop=0},
+  panSelStart:()=>{ui.panSel=[];render()},
+  panSelCancel:()=>{ui.panSel=null;render()},
+  panSelToggle:d=>{const s=ui.panSel||[];ui.panSel=s.includes(d.id)?s.filter(x=>x!==d.id):[...s,d.id];render()},
+  panSelAll:()=>{const f=ui.panF||'todo';let a=S.pantry||[];if(f==='low')a=a.filter(pantryLow);else if(f!=='todo')a=a.filter(x=>(x.loc||'Despensa')===f);const ids=a.map(x=>x.id);ui.panSel=ids.length&&ids.every(id=>(ui.panSel||[]).includes(id))?(ui.panSel||[]).filter(id=>!ids.includes(id)):[...new Set([...(ui.panSel||[]),...ids])];render()},
+  panSelRemove:()=>panSelRemove(),
+  panSelFinished:()=>panSelFinished(),
+  ckTab:d=>{ui.panSel=null;ui.ckTab=d.v==='recetas'?'lista':d.v;if(ui.ckTab==='novedades')ui.novCat=null;render();$('#app').scrollTop=0},
   prodCat:d=>{ui.prodCat=d.v;ui.prodSub=null;ui.prodN=40;render();const g=document.querySelector('.ck-cats');if(g)g.querySelector('.on')?.scrollIntoView({inline:'center',block:'nearest'})},
   novCat:d=>{ui.novCat=d.v===''?null:+d.v;render()},
   prodMore:()=>{ui.prodN=(ui.prodN||40)+40;render()},

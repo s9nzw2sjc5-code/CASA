@@ -653,7 +653,8 @@ body.nav-top .toast{bottom:90px}
 .ck-st.plus{background:#F5B700;color:#1A1530}
 .ck-u{flex:1;text-align:center;font-size:1rem;min-width:18px}
 .ck-home-b{flex:none;height:36px;padding:0 8px;border-radius:12px;background:var(--accent-soft);font-size:.82rem;font-weight:700}
-.ck-cartbar{position:sticky;bottom:0;z-index:2;margin:16px -6px 0;padding:8px 6px 4px;background:linear-gradient(to top,var(--bg) 70%,transparent)}
+/* bottom negativo = el relleno de abajo de main (96px): así la barra queda pegada justo encima del menú y no a media pantalla */
+.ck-cartbar{position:sticky;bottom:-96px;z-index:2;margin:16px -6px 0;padding:8px 6px 4px;background:linear-gradient(to top,var(--bg) 70%,transparent)}
 .ck-cartbar button{width:100%;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:18px;background:#00965F;color:#fff;box-shadow:0 8px 20px rgba(0,150,95,.35);text-align:left}
 .ck-cb-ic{position:relative;font-size:1.4rem}
 .ck-cb-ic b{position:absolute;top:-6px;right:-10px;background:#F5B700;color:#1A1530;font-size:.7rem;min-width:18px;height:18px;border-radius:99px;display:grid;place-items:center;padding:0 4px}
@@ -689,6 +690,18 @@ body.nav-top .toast{bottom:90px}
 .pantry-card.is-text .pantry-picture{flex:1;display:flex;align-items:center;height:auto;min-height:44px;text-align:left}
 .pantry-card.is-text .pantry-picture img,.pantry-card.is-text .pantry-icon{display:none}
 .pantry-card.is-text .pantry-card-actions{flex:none;margin-top:0}
+.pan-sel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.pan-sel-head .hint{margin:8px 0}.pan-sel-head .link{flex:none;min-height:44px;font-weight:700}
+.pantry-card.is-selecting .pantry-picture{position:relative}
+.pan-check{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:99px;border:2px solid var(--line);background:var(--surface);display:grid;place-items:center;font-weight:800;color:#fff;font-size:.9rem}
+.pantry-card.is-sel{border-color:var(--danger);border-style:solid}.pantry-card.is-sel .pan-check{background:var(--danger);border-color:var(--danger)}
+.pantry-card.is-text.is-selecting .pan-check{position:static;flex:none;margin-left:auto}.pantry-card.is-text.is-selecting .pantry-picture{gap:8px}
+.pan-sel-name{display:block;font-size:.75rem;line-height:1.2;text-align:center;padding:4px 2px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pan-selbar{position:sticky;bottom:-96px;z-index:2;margin:16px -6px 0;padding:8px 6px 4px}
+.pantry-card.is-text .pan-sel-name{display:none}
+.pan-selbar-in{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px;padding:10px 12px;border-radius:18px;background:var(--surface);box-shadow:0 8px 24px rgba(26,21,48,.18)}
+.pan-selbar-in>b{font-size:.95rem}.pan-selbar-in>.link{justify-self:end;min-height:40px;grid-column:2;grid-row:1}
+.pan-selbar-in .btn{padding:10px 8px;font-size:.9rem}.pan-selbar-in .btn:disabled{opacity:.45}
+
 .pantry-detail-picture{width:176px;height:176px;margin:0 auto 12px;background:#fff;border-radius:16px;overflow:hidden}
 .pantry-detail-picture img,.pantry-detail-picture .pantry-icon{width:100%;height:100%;object-fit:contain}
 .pantry-detail-picture .pantry-icon{font-size:6rem}
@@ -1322,7 +1335,7 @@ function vHoy(){
   if(repRems.length)h+=sec('⏰','Recordatorios','var(--c-recordar)',ul(repRems.map(remRow)));
   const petSoon=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
   if(petSoon.length)h+=sec('🐶','Ringo','var(--c-ringo)',ul(petSoon.map(petRow)),'<button class="link" data-act="tab" data-v="ringo">Ver todo</button>');
-  const nd=S.tasks.filter(x=>!x.done&&!x.date&&(!CasaCleaningPace.cleaning(x)||typeof oneOffTask==='function'&&oneOffTask(x))),pnd=S.pet.filter(x=>!petDue(x));
+  const nd=S.tasks.filter(x=>!x.done&&!x.date&&(!CasaCleaningPace.cleaning(x)||typeof oneOffTask==='function'&&oneOffTask(x))),pnd=S.pet.filter(x=>!petDue(x)&&!petGroomingCare(x));
   if(nd.length||pnd.length)h+=sec('📌','Sin fecha','var(--c-hoy)',ul([...nd.slice(0,5).map(x=>taskRow(x)),...pnd.map(petRow)]),nd.length>5?`<button class="link" data-act="tab" data-v="tareas">Ver las ${nd.length}</button>`:'');
   if(low.length)h+=sec('🛒','Se está acabando','var(--c-compras)',`<div class="staples">`+low.map(stapleCard).join('')+`</div>`);
   return h;
@@ -1497,6 +1510,8 @@ function addInterval(s,n,u){
 }
 // Avisos que tenía un cuidado antes de poder elegirlos (para mostrarlos marcados al editarlo)
 function petDefaultAlerts(x){const a=[];if(!x||!x.name)return[0];if(x.next){a.push(10080,1440);if(x.time)a.push(60)}else a.push(0);if(x.warn>0)a.push(x.warn*1440);return[...new Set(a)]}
+// La peluquería tiene su propio apartado de citas: sin cita apuntada no se lista como «Sin fecha»
+const petGroomingCare=x=>norm(x.name||'').includes('peluqueria');
 function petDue(x){if(x.next)return x.next;if(x.every>0&&x.last)return addInterval(x.last,x.every,x.unit||'m');return''}
 function petWhen(d){
   const n=diff(today(),d);
@@ -1521,7 +1536,7 @@ function vRingo(){
   const t=today(),soon=addDays(t,30);
   const all=S.pet.map(x=>({x,d:petDue(x)}));
   const g=(f)=>all.filter(f).sort((a,b)=>a.d.localeCompare(b.d)).map(o=>petRow(o.x));
-  const late=g(o=>o.d&&o.d<=t),next=g(o=>o.d&&o.d>t&&o.d<=soon),later=g(o=>o.d&&o.d>soon),nod=all.filter(o=>!o.d).map(o=>petRow(o.x));
+  const late=g(o=>o.d&&o.d<=t),next=g(o=>o.d&&o.d>t&&o.d<=soon),later=g(o=>o.d&&o.d>soon),nod=all.filter(o=>!o.d&&!petGroomingCare(o.x)).map(o=>petRow(o.x));
   let h=`<h1>Ringo</h1><p class="sub">${late.length?`${late.length} cuidado${late.length>1?'s':''} pendiente${late.length>1?'s':''}`:'Todo al día'}</p>${heroStats([[late.length,'toca ya'],[next.length,'próximos'],[S.pet.length,'cuidados'],[petHistory().length,'registros']])}`;
   h+=`<div class="chips" style="margin-bottom:6px"><button class="chip ${ui.ringoTab!=='hist'?'on':''}" data-act="ringoTab" data-v="care">Cuidados</button><button class="chip ${ui.ringoTab==='hist'?'on':''}" data-act="ringoTab" data-v="hist">Historial</button></div>`;
   if(ui.ringoTab==='hist')return h+vRingoHist();
