@@ -292,7 +292,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .ts-flags .urgent-check span{font-size:1.3rem!important;line-height:1}
 .ts-flags .urgent-check.on{border-color:var(--danger)!important;background:color-mix(in srgb,var(--danger) 14%,transparent)}
 .ts-flags .imp-check.on{border-color:var(--c-recordar)!important;background:color-mix(in srgb,var(--c-recordar) 18%,transparent)}
-.ts-flags .ts-tip,.ts-flags .ts-tomorrow{flex:none;width:46px;height:46px;min-height:0;display:grid;place-items:center;padding:0;margin:0;border-radius:50%;border:1.5px solid var(--line);background:none;box-shadow:none;font-size:1.3rem;line-height:1}.ts-flags .ts-tip:active,.ts-flags .ts-tomorrow:active{background:color-mix(in srgb,var(--accent) 12%,transparent)}.al-chips .rm-chip{position:relative}.al-chips .rm-chip input{inset:0;width:100%;height:100%;margin:0;pointer-events:auto;cursor:pointer}.ts-rm-f[hidden]{display:none}.imp-check span{font-size:1.2rem!important}
+.ts-flags .ts-tip,.ts-flags .ts-tomorrow,.ts-flags .ts-move{flex:none;width:46px;height:46px;min-height:0;display:grid;place-items:center;padding:0;margin:0;border-radius:50%;border:1.5px solid var(--line);background:none;box-shadow:none;font-size:1.3rem;line-height:1}.ts-flags{column-gap:22px;row-gap:26px;margin-bottom:28px}.ts-flags [data-cap]{position:relative;overflow:visible}.ts-flags [data-cap]::after{content:attr(data-cap);position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);font-size:.68rem;font-weight:600;color:var(--muted);white-space:nowrap;line-height:1;pointer-events:none}.ts-flags .on[data-cap]::after{color:var(--ink)}.ts-flags .ts-move{margin:0!important;cursor:pointer}.ts-flags .ts-move input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;-webkit-appearance:none;appearance:none}.ts-flags .ts-tip:active,.ts-flags .ts-tomorrow:active{background:color-mix(in srgb,var(--accent) 12%,transparent)}.al-chips .rm-chip{position:relative}.al-chips .rm-chip input{inset:0;width:100%;height:100%;margin:0;pointer-events:auto;cursor:pointer}.ts-rm-f[hidden]{display:none}.imp-check span{font-size:1.2rem!important}
 
 .wx-h{display:flex;align-items:center;gap:6px}.wx-h>b{min-width:0;overflow-wrap:anywhere}.wx-sync{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:1.1rem;padding:0}.wx-sync.spin{animation:wxspin 1s linear infinite}@keyframes wxspin{to{transform:rotate(360deg)}}.wx-age{flex:1;color:var(--muted);font-size:.75rem;white-space:nowrap}.wx-h .link{margin-left:auto}
 .imp-check{margin-left:8px;border-color:var(--line)!important}.imp-check span{font-size:.92rem;font-weight:600}.imp-dates{margin:6px 0 16px}
@@ -1491,7 +1491,7 @@ function vRecordar(){
   // Importantes guarda la información de la casa; todo lo que hay que hacer está en Tareas
   const imp=S.tasks.filter(t=>!t.done&&isImportantTask(t)).sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999'))||String(a.time||'99').localeCompare(String(b.time||'99')));
   let h=laAgendaSeg('recordar')+`<h1>Importantes</h1><p class="sub">Fechas, documentos, teléfonos y notas</p>${heroStats([[imp.length,'fechas'],[(S.documents||[]).filter(d=>!d.archived).length,'documentos'],[(S.contacts||[]).length,'teléfonos'],[S.notes.length,'notas']])}`;
-  // Fechas importantes: son tareas (salen también en Tareas y en el Calendario) marcadas «📅 En Importantes»
+  // Fechas importantes: son tareas (salen también en Tareas y en el Calendario) marcadas «⭐ Importante»
   h+=`<section class="imp-dates"><div class="head-row"><h2>📅 Fechas importantes</h2><button type="button" class="link" data-act="newImportant">+ Añadir</button></div>${imp.length?ul(imp.map(x=>taskRow(x))):'<p class="hint">Apunta aquí lo que no se puede olvidar: pagos, citas, ITV, cumpleaños… También saldrá en Tareas y en el Calendario.</p>'}</section>`;
   h+=`<button type="button" class="btn sec home-entry" data-act="homeHub">🗂️ Electrodomésticos y documentos</button>`;
   h+=contactsSection();
@@ -1910,10 +1910,11 @@ function taskSheet(t,date,extra){
     ${tzZoneSelectHtml(t)}</div>
     <div id="f_cw" style="display:none;gap:6px;margin-top:8px;align-items:center"><span>Cada</span><input class="field" type="number" min="1" inputmode="numeric" id="f_ce" value="${t.every||''}" style="width:72px;flex:none"><select class="field" id="f_cu">${opt(Object.entries(UNITS),t.unit||'m')}</select></div>
     <div id="calcRep" class="summary" style="display:none"></div>
-    <div class="ts-flags"><label class="urgent-check" title="Urgente"><input type="checkbox" id="f_u" aria-label="Urgente" ${t.urgent?'checked':''}><span aria-hidden="true">❗</span></label>
-    <label class="urgent-check imp-check" title="Verla en Importantes"><input type="checkbox" id="f_imp" aria-label="Fecha importante: verla en Importantes" ${isImportantTask(t)?'checked':''}><span aria-hidden="true">📅</span></label>
-    ${!n&&!t.done?`<button type="button" class="tomorrow-ic ts-tomorrow" data-ts-tomorrow aria-label="Pasar a mañana" title="Pasar a mañana">⏭️</button>`:''}
-    ${CasaHousePlan.tipFor(t)?`<button type="button" class="tip-inline ts-tip" data-ts-tip aria-label="Cómo hacerlo" title="Cómo hacerlo">💡</button>`:''}</div>
+    <div class="ts-flags"><label class="urgent-check" title="Urgente" data-cap="Urgente"><input type="checkbox" id="f_u" aria-label="Urgente" ${t.urgent?'checked':''}><span aria-hidden="true">❗</span></label>
+    <label class="urgent-check imp-check" title="Verla en Importantes" data-cap="Importante"><input type="checkbox" id="f_imp" aria-label="Fecha importante: verla en Importantes" ${isImportantTask(t)?'checked':''}><span aria-hidden="true">⭐</span></label>
+    ${!n&&!t.done?`<label class="ts-move" data-cap="Otra fecha" title="Mover a otra fecha"><input type="date" data-ts-move aria-label="Mover a otra fecha" value="${t.date||today()}"><span aria-hidden="true">📅</span></label>`:''}
+    ${!n&&!t.done?`<button type="button" class="tomorrow-ic ts-tomorrow" data-cap="A mañana" data-ts-tomorrow aria-label="Pasar a mañana" title="Pasar a mañana">⏭️</button>`:''}
+    ${CasaHousePlan.tipFor(t)?`<button type="button" class="tip-inline ts-tip" data-cap="Consejo" data-ts-tip aria-label="Cómo hacerlo" title="Cómo hacerlo">💡</button>`:''}</div>
     ${taskRemindHtml(t,t.alerts||[])}
     <textarea class="field ts-notes" id="f_n" rows="2" placeholder="Notas" aria-label="Notas">${esc(t.notes)}</textarea>
     ${n?'':taskDoneHtml(t)}`,
@@ -1936,7 +1937,9 @@ function taskSheet(t,date,extra){
   ov0.classList.add('task-sheet');if(n)ov0.dataset.newTask='1';repeatPreview(ov0);
   // 💡 abre el consejo en su propia ventana, sin alargar la ficha
   const tipBtn=ov0.querySelector('[data-ts-tip]');if(tipBtn)tipBtn.addEventListener('click',()=>houseTipSheet(t));
-  // ❗ y 📅: solo el icono; se resalta cuando está activo
+  // 📅 mueve la tarea a la fecha elegida al momento (como ⏭️); lo urgente no se pospone
+  const mvIn=ov0.querySelector('[data-ts-move]');if(mvIn)mvIn.addEventListener('change',()=>{const d=mvIn.value,x=find(S.tasks,t.id);if(!x||!d||d===x.date)return;if(CasaHousePlan.blocksPostpone(x,d,today())){toast('Es urgente ❗: no se puede posponer');mvIn.value=x.date||today();return}x.date=d;if(typeof picksAfterMove==='function')picksAfterMove([x.id],d);save();ov0.remove();toastUndo('Movida al '+new Date(d+'T12:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}))});
+  // ❗ y ⭐: solo el icono; se resalta cuando está activo
   ov0.querySelectorAll('.ts-flags .urgent-check').forEach(l=>{const i=l.querySelector('input'),sync=()=>l.classList.toggle('on',i.checked);sync();i.addEventListener('change',sync)});
   // ⏭️ pasa la tarea a mañana al momento (sin tocar lo demás); lo urgente no se pospone
   const tmBtn=ov0.querySelector('[data-ts-tomorrow]');if(tmBtn)tmBtn.addEventListener('click',()=>{const x=find(S.tasks,t.id);if(!x)return;const d=addDays(today(),1);if(CasaHousePlan.blocksPostpone(x,d,today())){toast('Es urgente ❗: no se puede posponer');return}x.date=d;if(typeof picksAfterMove==='function')picksAfterMove([x.id],d);save();ov0.remove();toastUndo('Pasada a mañana')});

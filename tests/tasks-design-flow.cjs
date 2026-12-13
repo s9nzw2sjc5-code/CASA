@@ -204,7 +204,7 @@ const { chromium } = require("playwright"),
 
     // Ficha: 📅 solo icono y ⏭️ para pasar a mañana al momento (con deshacer); en lo urgente no se pospone
     await p.evaluate(() => { S.tasks.push({ id: "tm", title: "Pasar a mañana", date: today(), repeat: "none", done: false }, { id: "tmu", title: "Urgente", date: today(), repeat: "none", urgent: true, done: false }); save(); ui.view = "tareas"; ui.taskView = "hoy"; render(); taskSheet(S.tasks.find((t) => t.id === "tm")); });
-    assert.equal((await p.locator(".overlay .imp-check").innerText()).trim(), "📅");
+    assert.equal((await p.locator(".overlay .imp-check").innerText()).trim(), "⭐");
     // ❗ y 📅 son solo el icono (sin casilla cuadrada) y se resaltan al activarlos
     for (const id of ["f_u", "f_imp"]) assert.equal(await p.locator("#" + id).evaluate((el) => getComputedStyle(el).opacity), "0", id + " sin casilla visible");
     await p.locator(".overlay .imp-check").click();
