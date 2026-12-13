@@ -1938,7 +1938,7 @@ function taskSheet(t,date,extra){
   // 💡 abre el consejo en su propia ventana, sin alargar la ficha
   const tipBtn=ov0.querySelector('[data-ts-tip]');if(tipBtn)tipBtn.addEventListener('click',()=>houseTipSheet(t));
   // 📅 mueve la tarea a la fecha elegida al momento (como ⏭️); lo urgente no se pospone
-  const mvIn=ov0.querySelector('[data-ts-move]');if(mvIn)mvIn.addEventListener('change',()=>{const d=mvIn.value,x=find(S.tasks,t.id);if(!x||!d||d===x.date)return;if(CasaHousePlan.blocksPostpone(x,d,today())){toast('Es urgente ❗: no se puede posponer');mvIn.value=x.date||today();return}x.date=d;if(typeof picksAfterMove==='function')picksAfterMove([x.id],d);save();ov0.remove();toastUndo('Movida al '+new Date(d+'T12:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}))});
+  const mvIn=ov0.querySelector('[data-ts-move]');if(mvIn)mvIn.addEventListener('change',()=>{const d=mvIn.value,x=find(S.tasks,t.id);if(!x||!d||d===x.date)return;if(CasaHousePlan.blocksPostpone(x,d,today())){toast('Es urgente ❗: no se puede posponer');mvIn.value=x.date||today();return}x.date=d;x.manualDate=d;if(typeof picksAfterMove==='function')picksAfterMove([x.id],d);save();ov0.remove();toastUndo('Movida al '+new Date(d+'T12:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}))});
   // ❗ y ⭐: solo el icono; se resalta cuando está activo
   ov0.querySelectorAll('.ts-flags .urgent-check').forEach(l=>{const i=l.querySelector('input'),sync=()=>l.classList.toggle('on',i.checked);sync();i.addEventListener('change',sync)});
   // ⏭️ pasa la tarea a mañana al momento (sin tocar lo demás); lo urgente no se pospone
