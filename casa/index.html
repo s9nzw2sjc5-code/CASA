@@ -156,7 +156,7 @@ nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:re
 /* iPhone: los campos de fecha y hora tienen un ancho mínimo propio y se salían de la pantalla */
 .sheet .grid2>div{min-width:0}.sheet input[type=date],.sheet input[type=time]{width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}
 .sheet .actions{display:flex;gap:10px;margin-top:20px}
-.sheet .actions .btn{flex:1}
+.sheet .actions .btn{flex:1;min-width:0;padding-left:8px;padding-right:8px}
 .sheet textarea{resize:vertical;min-height:70px}
 .toggle-line{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.95rem}
 .toggle-line input{width:20px;height:20px;accent-color:var(--accent)}
@@ -292,7 +292,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .ts-flags .urgent-check span{font-size:1.3rem!important;line-height:1}
 .ts-flags .urgent-check.on{border-color:var(--danger)!important;background:color-mix(in srgb,var(--danger) 14%,transparent)}
 .ts-flags .imp-check.on{border-color:var(--c-recordar)!important;background:color-mix(in srgb,var(--c-recordar) 18%,transparent)}
-.ts-tip{width:44px;height:44px;font-size:1.2rem}.ts-tomorrow{width:44px;height:44px;font-size:1.3rem}.imp-check span{font-size:1.2rem!important}
+.ts-flags .ts-tip,.ts-flags .ts-tomorrow{flex:none;width:46px;height:46px;min-height:0;display:grid;place-items:center;padding:0;margin:0;border-radius:50%;border:1.5px solid var(--line);background:none;box-shadow:none;font-size:1.3rem;line-height:1}.ts-flags .ts-tip:active,.ts-flags .ts-tomorrow:active{background:color-mix(in srgb,var(--accent) 12%,transparent)}.sheet .ts-remind .av-type{display:flex;margin:10px 0 0;color:var(--ink)}.ts-remind .av-type input{margin:0}.ts-remind .av-type span{line-height:1.3}.imp-check span{font-size:1.2rem!important}
 
 .wx-h{display:flex;align-items:center;gap:6px}.wx-h>b{min-width:0;overflow-wrap:anywhere}.wx-sync{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:1.1rem;padding:0}.wx-sync.spin{animation:wxspin 1s linear infinite}@keyframes wxspin{to{transform:rotate(360deg)}}.wx-age{flex:1;color:var(--muted);font-size:.75rem;white-space:nowrap}.wx-h .link{margin-left:auto}
 .imp-check{margin-left:8px;border-color:var(--line)!important}.imp-check span{font-size:.92rem;font-weight:600}.imp-dates{margin:6px 0 16px}
