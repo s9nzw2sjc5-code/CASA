@@ -292,7 +292,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .ts-flags .urgent-check span{font-size:1.3rem!important;line-height:1}
 .ts-flags .urgent-check.on{border-color:var(--danger)!important;background:color-mix(in srgb,var(--danger) 14%,transparent)}
 .ts-flags .imp-check.on{border-color:var(--c-recordar)!important;background:color-mix(in srgb,var(--c-recordar) 18%,transparent)}
-.ts-flags .ts-tip,.ts-flags .ts-tomorrow{flex:none;width:46px;height:46px;min-height:0;display:grid;place-items:center;padding:0;margin:0;border-radius:50%;border:1.5px solid var(--line);background:none;box-shadow:none;font-size:1.3rem;line-height:1}.ts-flags .ts-tip:active,.ts-flags .ts-tomorrow:active{background:color-mix(in srgb,var(--accent) 12%,transparent)}.sheet .ts-remind .av-type{display:flex;margin:10px 0 0;color:var(--ink)}.ts-remind .av-type input{margin:0}.ts-remind .av-type span{line-height:1.3}.imp-check span{font-size:1.2rem!important}
+.ts-flags .ts-tip,.ts-flags .ts-tomorrow{flex:none;width:46px;height:46px;min-height:0;display:grid;place-items:center;padding:0;margin:0;border-radius:50%;border:1.5px solid var(--line);background:none;box-shadow:none;font-size:1.3rem;line-height:1}.ts-flags .ts-tip:active,.ts-flags .ts-tomorrow:active{background:color-mix(in srgb,var(--accent) 12%,transparent)}.al-chips .rm-chip{position:relative}.al-chips .rm-chip input{inset:0;width:100%;height:100%;margin:0;pointer-events:auto;cursor:pointer}.ts-rm-f[hidden]{display:none}.imp-check span{font-size:1.2rem!important}
 
 .wx-h{display:flex;align-items:center;gap:6px}.wx-h>b{min-width:0;overflow-wrap:anywhere}.wx-sync{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:1.1rem;padding:0}.wx-sync.spin{animation:wxspin 1s linear infinite}@keyframes wxspin{to{transform:rotate(360deg)}}.wx-age{flex:1;color:var(--muted);font-size:.75rem;white-space:nowrap}.wx-h .link{margin-left:auto}
 .imp-check{margin-left:8px;border-color:var(--line)!important}.imp-check span{font-size:.92rem;font-weight:600}.imp-dates{margin:6px 0 16px}
@@ -1914,8 +1914,7 @@ function taskSheet(t,date,extra){
     <label class="urgent-check imp-check" title="Verla en Importantes"><input type="checkbox" id="f_imp" aria-label="Fecha importante: verla en Importantes" ${isImportantTask(t)?'checked':''}><span aria-hidden="true">📅</span></label>
     ${!n&&!t.done?`<button type="button" class="tomorrow-ic ts-tomorrow" data-ts-tomorrow aria-label="Pasar a mañana" title="Pasar a mañana">⏭️</button>`:''}
     ${CasaHousePlan.tipFor(t)?`<button type="button" class="tip-inline ts-tip" data-ts-tip aria-label="Cómo hacerlo" title="Cómo hacerlo">💡</button>`:''}</div>
-    ${alertsHtml(t.alerts||[],'Avisos antes de la fecha y hora de la tarea. Puedes marcar varios.')}
-    ${taskRemindHtml(t)}
+    ${taskRemindHtml(t,t.alerts||[])}
     <textarea class="field ts-notes" id="f_n" rows="2" placeholder="Notas" aria-label="Notas">${esc(t.notes)}</textarea>
     ${n?'':taskDoneHtml(t)}`,
   {onSave:ov=>{
@@ -1968,7 +1967,7 @@ function alertsHtml(sel,hint){
   return`<label>🔔 Avisarme</label><div class="al-chips" data-alerts>${ALERT_OPTS.map(([m,l])=>`<label class="chip ${on.has(m)?'on':''}"><input type="checkbox" value="${m}" ${on.has(m)?'checked':''}>${l}</label>`).join('')}</div><p class="hint" style="margin-top:2px">${hint||'Puedes marcar varios. Sin hora, se cuentan desde las 9:00 de ese día.'}</p>`;
 }
 function alertsWire(ov){const box=ov.querySelector('[data-alerts]');if(box)box.addEventListener('change',e=>{const l=e.target.closest('label');if(l)l.classList.toggle('on',e.target.checked)})}
-const alertsRead=ov=>[...ov.querySelectorAll('[data-alerts] input:checked')].map(i=>Number(i.value)).sort((a,b)=>a-b);
+const alertsRead=ov=>[...ov.querySelectorAll('[data-alerts] input[value]:checked')].map(i=>Number(i.value)).sort((a,b)=>a-b);
 function remSheet(r){
   const n=!r;r=r||{title:'',date:today(),time:'',repeat:'none',notes:''};
   const ov0=sheet(n?'Nuevo recordatorio':'Editar recordatorio',`

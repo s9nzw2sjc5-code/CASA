@@ -617,16 +617,19 @@ function remindLabel(t){
  const d=new Date(r.at),day=d.toDateString()===new Date().toDateString()?'hoy':d.toDateString()===new Date(Date.now()+864e5).toDateString()?'mañana':d.toLocaleDateString('es-ES',{weekday:'short',day:'numeric'});
  return `🔔 ${day} ${clock(r.at)} · ${remindWho(r.to)}`;
 }
-function taskRemindHtml(t){
+function taskRemindHtml(t,alerts){
+ const on=new Set((alerts||[]).map(Number));
  const r=t.remind&&t.remind.at>Date.now()-3600e3?t.remind:null,d=r?new Date(r.at):null;
  // Recordatorio puesto por Mari (o para ella): el otro lo ve, pero no lo puede cambiar
- if(r&&!canControlRemind(r))return`<div class="ts-remind locked" data-rm-locked><p>${esc(remindLabel(t))} · puesto por ${esc(personName(r.by||avisosAdmin()))}<br><small>Solo ${esc(personName(avisosAdmin()))} puede cambiarlo o quitarlo.</small></p></div>`;
+ if(r&&!canControlRemind(r))return alertsHtml([...on],'Avisos antes de la fecha y hora de la tarea. Puedes marcar varios.')+`<div class="ts-remind locked" data-rm-locked><p>${esc(remindLabel(t))} · puesto por ${esc(personName(r.by||avisosAdmin()))}<br><small>Solo ${esc(personName(avisosAdmin()))} puede cambiarlo o quitarlo.</small></p></div>`;
  let day=d?localDay(d):(t.date||today()),hour=d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):(t.time||'09:00');
  // Sin recordatorio aún: si la hora propuesta ya ha pasado (p. ej. hoy a las 9:00 por la tarde), se propone la próxima hora en punto con margen; si no, no se podría guardar
  if(!d&&!(new Date(day+'T'+hour).getTime()>Date.now()+60e3)){const n=new Date(Date.now()+30*60e3);n.setMinutes(0,0,0);n.setHours(n.getHours()+1);day=localDay(n);hour=String(n.getHours()).padStart(2,'0')+':00'}
  const sel=r?(r.to.length>1?'ambos':r.to[0]):(ui.me||'yo');
- return`<div class="ts-remind"><label class="av-type"><input type="checkbox" id="f_rm" ${r?'checked':''}><span>🔔 Recordatorio${r?': '+esc(remindLabel(t).replace(/^🔔 /,'')):''}</span></label>
-  <div class="ts-rm-f" ${r?'':'hidden'}><div class="grid2"><div><label for="f_rm_d">Día</label><input class="field" type="date" id="f_rm_d" value="${day}"></div><div><label for="f_rm_h">Hora</label><input class="field" type="time" id="f_rm_h" value="${hour}"></div></div>
+ // Un solo bloque «Avisos»: los chips de antes de la tarea y, como un chip más, «Otro día y hora…» (el recordatorio, que puede ser para otra persona)
+ return`<label>🔔 Avisos</label><div class="al-chips" data-alerts>${ALERT_OPTS.map(([m,l])=>`<label class="chip ${on.has(m)?'on':''}"><input type="checkbox" value="${m}" ${on.has(m)?'checked':''}>${l}</label>`).join('')}<label class="chip rm-chip ${r?'on':''}"><input type="checkbox" id="f_rm" aria-label="Avisar otro día y hora" ${r?'checked':''}>🕑 ${r?esc(remindLabel(t).replace(/^🔔 /,'')):'Otro día y hora…'}</label></div>
+  <p class="hint" style="margin-top:2px">Avisos antes de la fecha y hora de la tarea. Con «Otro día y hora» eliges cuándo y para quién.</p>
+  <div class="ts-remind"><div class="ts-rm-f" ${r?'':'hidden'}><div class="grid2"><div><label for="f_rm_d">Día</label><input class="field" type="date" id="f_rm_d" value="${day}"></div><div><label for="f_rm_h">Hora</label><input class="field" type="time" id="f_rm_h" value="${hour}"></div></div>
   <label for="f_rm_to">Para</label><select class="field" id="f_rm_to">${isAvisosAdmin()?whoOptions(sel):`<option value="${esc(ui.me||'')}">Para mí</option>`}</select></div></div>`;
 }
 function taskRemindWire(ov){const c=ov.querySelector('#f_rm'),f=ov.querySelector('.ts-rm-f');if(c&&f)c.onchange=()=>{f.hidden=!c.checked}}
