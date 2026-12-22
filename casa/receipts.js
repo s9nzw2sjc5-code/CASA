@@ -80,15 +80,16 @@
       items.push(line);
       if(!inventory||price<=0)continue;
       let x;
-      if(plan.inventory){
+      // Con «En casa» oculta (pantryOptional), una duda de la despensa no impide guardar la compra
+      stock:if(plan.inventory){
         next.pantry=next.pantry||[];
-        if(plan.inventory!=='new'){x=next.pantry.find(p=>p.id===plan.inventory);if(!x)throw new Error('Un producto de la despensa cambió. Revisa el tique otra vez.')}
+        if(plan.inventory!=='new'){x=next.pantry.find(p=>p.id===plan.inventory);if(!x){if(options.pantryOptional)break stock;throw new Error('Un producto de la despensa cambió. Revisa el tique otra vez.')}}
         else x=next.pantry.find(p=>(plan.mid&&p.mid===plan.mid)||norm(p.name)===norm(l.name));
         if(!x){x={id:'pantry-'+id.id+'-'+index,name:l.name,n:0,u:plan.unit||'ud',min:0,loc:plan.loc||'Despensa',auto:false,mid:plan.mid||'',at:t.date};next.pantry.push(x)}
         let amount=Number(plan.amount);
         const dimension=x.u==='ud'?'ud':'m',from=plan.unit==='ud'?'ud':'m';
         if(dimension!==from){amount=plan.weight?(from==='ud'?amount*plan.weight:amount/plan.weight):dimension==='ud'?l.units:NaN}
-        if(!Number.isFinite(amount)||amount<=0)throw new Error('No se puede determinar cuánto añadir a la despensa. Revisa cantidades y unidades.');
+        if(!Number.isFinite(amount)||amount<=0){if(options.pantryOptional)break stock;throw new Error(`No se puede determinar cuánto añadir a la despensa de «${l.name}»: allí está en ${x.u==='ud'?'unidades':x.u}. Revisa cantidades y unidades.`)}
         if(old?.receiptPending){
           const prior=Object.hasOwn(plan,'creditedId')?credited.get(plan.creditedId):[...credited.values()].find(p=>p.pantryId===x.id);
           if(prior){prior.used=true;if(prior.pantryId!==x.id||prior.unit!==x.u)throw Error('El producto ya registrado y su destino en casa no coinciden. Revisa la compra.');const deduct=Math.min(amount,prior.amount);amount-=deduct;prior.amount-=deduct}

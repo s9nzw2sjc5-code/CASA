@@ -175,3 +175,10 @@ test('replacing a misread purchase from the same photo undoes it and saves the n
  assert(R.patch(after,t,id).result.duplicate);
  const other={...t,imageHash:'other'},otherId=await R.identify(other);assert.throws(()=>R.patch(saved,other,otherId,{replaceId:saved.buys[0].id}),/no es de esta foto/);
 });
+test('an unclear pantry amount blocks only while the pantry is in use, and names the article',async()=>{
+ const t=receipt();t.lines[0].plan={inventory:'pantry',amount:2,unit:'ud'};t.lines.unshift({name:'Sal',units:1,unit:1,price:1,plan:{inventory:'ya-no-esta',amount:1,unit:'ud'}});t.total=6;
+ const s=state(),id=await R.identify(t);assert.throws(()=>R.patch(s,t,id),/despensa cambió/);
+ t.lines[0].plan.inventory='';assert.throws(()=>R.patch(s,t,id),/«Arroz»/);
+ t.lines[0].plan.inventory='ya-no-esta';const op=R.patch(s,t,id,{pantryOptional:true});
+ assert.equal(op.patch.buys[0].total,6);assert.equal(op.patch.buys[0].items.length,3);assert(!('pantry' in op.patch));assert.deepEqual(op.patch.buys[0].inventoryEffects,[]);
+});

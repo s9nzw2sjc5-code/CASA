@@ -104,7 +104,7 @@ function receiptQuickPlan(t){
     if(plan.ambiguous||matches.length>1)reasons.push('Hay coincidencias que necesitan confirmación');
     if(pending&&!prior&&credits.some(p=>(plan.mid&&p.mid===plan.mid)||receiptNameMatches(p.name,a.name)))reasons.push('Confirma lo ya registrado en casa');
     const existing=(S.pantry||[]).find(p=>p.id===plan.inventory);
-    if(existing&&existing.u!==plan.unit)reasons.push('Confirma la cantidad y unidad que añadir a casa');
+    if(homeTabOn()&&existing&&existing.u!==plan.unit)reasons.push('Confirma la cantidad y unidad que añadir a casa');
     if(a.kg&&matches.length)reasons.push('Confirma las unidades de Compras del producto por peso');
     return {...a,plan};
   })};
