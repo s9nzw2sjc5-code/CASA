@@ -57,10 +57,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   // Caducidades: solo lo que hay en casa y caduca pronto; al acabarse se olvida la fecha
   const exp=await p.evaluate(()=>{const e=n=>addDays(today(),n);S.pantry=[{id:'y',name:'Yogures',n:4,u:'ud',exp:e(1)},{id:'l',name:'Leche',n:1,u:'ud',exp:e(20)},{id:'q',name:'Queso',n:0,u:'ud',exp:e(0)},{id:'v',name:'Pan',n:1,u:'ud',exp:e(-30)},{id:'s',name:'Sin fecha',n:1,u:'ud'}];const a=pantryExpiring().map(x=>x.name+': '+expLabel(x)),n=avisosCtx().expiring(today());markPantryFinished('y','Yogures');return{a,n,left:pantryExpiring().length,exp:find(S.pantry,'y').exp}});
   assert.deepEqual(exp,{a:['Yogures: Caduca mañana'],n:['Yogures'],left:0,exp:''});
-  // Caducidades: una vez en Hoy («Pronto») y en En casa
+  // Caducidades: una vez en Hoy («Pronto») y, si se muestra, en «En casa»
   await p.evaluate(()=>{S.cook.repartoOff=false;find(S.pantry,'y').n=4;find(S.pantry,'y').exp=addDays(today(),1);ui.me='yo';ui.view='hoy';save()});
   assert.equal((await p.locator('#app').innerText()).split('Yogures').length-1,1);assert.match(await p.locator('details.acuerdate').innerText(),/Yogures\s+Caduca mañana/);
-  await p.evaluate(()=>{ui.view='compras';ui.ckTab='despensa';render()});assert.match(await p.locator('.pan-exp').innerText(),/Yogures/);assert.doesNotMatch(await p.locator('.pan-exp').innerText(),/Leche/);
+  await p.evaluate(()=>{S.cook.homeTab=true;ui.view='compras';ui.ckTab='despensa';render()});assert.match(await p.locator('.pan-exp').innerText(),/Yogures/);assert.doesNotMatch(await p.locator('.pan-exp').innerText(),/Leche/);
   // Asignar: lo que la app rellenaba sola no se ve; solo lo elegido en «Para»
   await p.evaluate(()=>{const T=(id,title,who)=>({id,title,who,date:today(),repeat:'none',notes:'',done:false,turn:{day:today(),who:'juanma'}});S.tasks=[T('j','Llamar al banco','juanma'),T('m','Comprar sellos','yo')];ui.view='hoy';save()});
   assert.equal(await p.locator('#app .la-who').count(),0);assert.doesNotMatch(await p.locator('#app').innerText(),/toca a|Entre los dos|Juanma/);assert.deepEqual(await p.evaluate(()=>S.tasks.map(t=>avisosCtx().owner(t))),['','']);

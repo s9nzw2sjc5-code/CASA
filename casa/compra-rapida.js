@@ -5,7 +5,8 @@ const shopModeEl=()=>document.querySelector('.shop-mode');
 function shopModeHTML(){
  const L=curList(),items=S.items.filter(i=>i.listId===L.id),pend=items.filter(i=>!i.done),done=items.filter(i=>i.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
  const row=i=>{const u=i.units||1,sub=[u>1?`<b>${u} unidades</b>`:'',!i.mid&&i.qty?esc(i.qty):''].filter(Boolean).join(' · ');
-  return`<li><button type="button" class="shop-row ${i.done?'on':''}" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${!!i.done}"><span class="shop-ck" aria-hidden="true">${i.done?'✓':''}</span><span class="shop-t">${esc(i.name)}${sub?`<small>${sub}</small>`:''}</span></button></li>`};
+  const ph=itemPhoto(i),pic=`<span class="shop-ph">${ph?`<img data-habit-img src="${esc(imgUrl(ph.path,192))}" alt="" title="${esc(ph.label)}" loading="eager">`:''}<span ${ph?'hidden':''} aria-hidden="true">🛒</span></span>`;
+  return`<li><button type="button" class="shop-row ${i.done?'on':''}" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${!!i.done}"><span class="shop-ck" aria-hidden="true">${i.done?'✓':''}</span>${pic}<span class="shop-t">${esc(i.name)}${sub?`<small>${sub}</small>`:''}</span></button></li>`};
  const secs=[...S.sections,...new Set(pend.map(i=>i.section||'Otros').filter(s=>!S.sections.includes(s)))];
  const groups=secs.map(s=>[s,pend.filter(i=>(i.section||'Otros')===s)]).filter(g=>g[1].length);
  const body=!items.length?'<p class="shop-empty">La lista está vacía.</p>':(pend.length?groups.map(([s,l])=>`<h3>${esc(s)}</h3><ul>${l.map(row).join('')}</ul>`).join(''):'<p class="shop-empty">🎉 ¡Lo llevas todo!</p>')+(done.length?`<h3>En el carro · ${done.length}</h3><ul>${done.map(row).join('')}</ul>`:'');
@@ -15,7 +16,8 @@ function shopModeHTML(){
 function shopModeDraw(){
  const el=shopModeEl();if(!el)return;
  const y=el.querySelector('.shop-body')?.scrollTop||0,focus=document.activeElement?.closest?.('.shop-mode [data-id]')?.dataset.id;
- el.innerHTML=shopModeHTML();el.querySelector('.shop-body').scrollTop=y;
+ // Las fotos ya cargadas se reutilizan: al tachar no parpadean
+ const next=document.createElement('template');next.innerHTML=shopModeHTML();replaceProductResults(el,next.content);el.querySelector('.shop-body').scrollTop=y;
  if(focus)[...el.querySelectorAll('[data-id]')].find(b=>b.dataset.id===focus)?.focus({preventScroll:true});
 }
 // La pantalla no se apaga mientras se compra (si el móvil lo permite)
