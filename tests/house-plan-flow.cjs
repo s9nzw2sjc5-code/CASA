@@ -71,21 +71,9 @@ const P = require("../casa/house-plan.js");
     assert.match(card, /Villa de Prueba/);
     assert.match(card, /Ver en eltiempo\.es/);
     assert.equal(await p.locator(".wx a", { hasText: "eltiempo.es" }).getAttribute("href"), "https://www.eltiempo.es/villa-de-prueba.html");
-    // Los consejos según el tiempo, debajo del título de Tareas («Limpieza»)
-    await p.evaluate(() => { ui.view = "tareas"; ui.taskView = "hoy"; render(); });
-    assert.match(await p.locator("#app .wx-tips").innerText(), /no tiendas fuera/);
-    // Se pliegan y despliegan, y se recuerda al volver a pintar
-    assert.equal(await p.locator("#app details.wx-tips").getAttribute("open"), "");
-    await p.locator("#app .wx-tips > summary").click();
-    await p.waitForFunction(() => ui.wxTipsOpen === false);
-    await p.evaluate(() => render());
-    assert.equal(await p.locator("#app details.wx-tips").getAttribute("open"), null, "sigue plegado");
-    assert.match(await p.locator("#app .wx-tips > summary").innerText(), /Consejos según el tiempo · \d/);
-    await p.locator("#app .wx-tips > summary").click();
-    await p.waitForFunction(() => ui.wxTipsOpen === true);
-    await p.evaluate(() => render());
-    assert.equal(await p.locator("#app details.wx-tips").getAttribute("open"), "");
-    assert.ok(await p.evaluate(() => { const t = document.querySelector("#app .wx-tips"), seg = document.querySelector("#app .tz-seg"); return t && seg && (seg.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); }), "justo debajo de las pestañas");
+    // Los consejos según el tiempo, debajo de la previsión y en el mismo sitio
+    assert.match(await p.locator("#app details.wx-fold .wx-recs").innerText(), /no tiendas fuera/);
+    assert.equal(await p.evaluate(() => ui.wxOpen), true, "se recuerda desplegado");
 
     // 2) La tarea de tender pasa al próximo día seco y se puede deshacer
     const tomorrow = await p.evaluate(() => addDays(today(), 1));
@@ -94,14 +82,11 @@ const P = require("../casa/house-plan.js");
     await p.locator(".toast-undo").click();
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "tender").date), await p.evaluate(() => today()));
 
-    // Hoy: solo la previsión · Tareas › Para hoy: solo los consejos según el tiempo
+    // El tiempo está solo en Hoy: en Tareas no se repite
+    await p.evaluate(() => { ui.view = "tareas"; ui.taskView = "zonas"; render(); });
+    assert.equal(await p.locator("#app .wx").count(), 0);
     await p.evaluate(() => { ui.view = "hoy"; render(); });
     assert.equal(await p.locator("#app .wx-day").count(), 5);
-    assert.equal(await p.locator("#app .wx-recs").count(), 0);
-    await p.evaluate(() => { ui.view = "tareas"; ui.taskView = "hoy"; render(); });
-    assert.equal(await p.locator("#app .wx-day").count(), 0);
-    assert.match(await p.locator("#app .wx-tips").innerText(), /Consejos según el tiempo[\s\S]*no tiendas fuera/);
-    await p.evaluate(() => { ui.view = "hoy"; render(); });
 
     // 🔄 al lado del lugar: actualiza la previsión al momento; al lado dice cuándo se actualizó
     assert.match(await p.locator(".wx-age").first().innerText(), /ahora|hace/);
@@ -139,12 +124,8 @@ const P = require("../casa/house-plan.js");
     assert.equal(new Set(titles).size, titles.length, "cada tarea aparece una sola vez");
     for (const t of ["Purgar los radiadores antes de encender la calefacción", "Día de colada: poner lavadoras", "Segundo día de colada: poner lavadoras", "Doblar y guardar la ropa limpia", "Doblar y guardar la ropa limpia (2.ª vez)"]) assert.ok(titles.includes(t), t);
 
-    // Consejos: desde la propia tarea, en su ficha y en la biblioteca
-    await p.locator(".row", { hasText: "Rieles de las ventanas" }).locator(".tip-inline").click();
-    assert.match(await p.locator(".overlay").last().innerText(), /Rieles de las ventanas[\s\S]*cepillo de dientes/);
-    await p.locator(".overlay [data-tips-all]").click();
-    assert.equal(await p.locator(".overlay .tips-lib details").count(), Object.keys(P.TIPS).length);
-    await p.locator(".overlay [data-s=cancel]").click();
+    // Consejos: en la ficha de cada tarea; en las listas no hay 💡
+    assert.equal(await p.locator("#app .tip-inline").count(), 0);
     await p.locator(".row", { hasText: "Cintas de las persianas" }).locator(".row-main").click();
     // La ficha es escueta: el consejo se abre con 💡, en su propia ventana; al abrir la tarea no sale el teclado
     assert.equal(await p.evaluate(() => document.activeElement.id), "", "sin cursor en el título");
@@ -155,30 +136,20 @@ const P = require("../casa/house-plan.js");
     assert.equal(await p.locator(".overlay .tips-lib details").count(), Object.keys(P.TIPS).length);
     await p.locator(".overlay [data-s=cancel]").click();
 
-    // Calendario de temporada al final de Tareas: 3 meses o todo el año
-    assert.equal(await p.locator(".season .season-m").count(), 3);
-    assert.match(await p.locator(".season .season-m").first().innerText(), /^Este mes/);
-    await p.locator("[data-act=seasonAll]").click();
-    assert.equal(await p.locator(".season .season-m").count(), 12);
-    await p.locator("[data-act=seasonAll]").click();
-
     // 4) Frío mañana: pregunta por la calefacción y adelanta la purga de radiadores
-    await p.evaluate(() => { ui.view = "tareas"; ui.taskView = "hoy"; render(); }); // los consejos, arriba de Tareas
+    await p.evaluate(() => { ui.view = "hoy"; render(); }); // los consejos, con el tiempo
     const heat = p.locator(".wx-recs li", { hasText: "¿has puesto ya la calefacción?" });
     assert.equal(await heat.count(), 1);
     await heat.locator("[data-act=wxMove]").click();
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.planKey === "radiadores-purgar").date), await p.evaluate(() => today()));
     assert.match(await p.locator(".wx").innerText(), /Día de interior: puedes adelantar|Rincón de hoy/);
-    await p.evaluate(() => { ui.taskView = "todas"; render(); });
-    assert.match(await p.locator(".season").innerText(), /Purgar los radiadores/);
 
-    // En el Calendario (vista de mes) las tareas de temporada aparecen en su día y abajo, en «toca»
+    // En el Calendario (vista de mes) las tareas de temporada aparecen en su día
     await p.locator('#tabs [data-v="semana"]').click();
     assert.match(await p.locator("section.day").innerText(), /Purgar los radiadores/);
     assert.ok(await p.locator('.mcell.today .dots i[style*="c-tareas"]').count());
-    assert.match(await p.locator(".season").innerText(), /toca[\s\S]*Purgar los radiadores/);
     assert.doesNotMatch(await p.locator("section.day").innerText(), /Rieles de las ventanas|Poner una lavadora/, "el resto de tareas sigue solo en Tareas");
-    await p.evaluate(() => { document.querySelector("#toast").classList.remove("show"); const box = $("#app"), sec = box.querySelector(".season"); box.scrollTop = sec.offsetTop - 80; });
+    await p.evaluate(() => { document.querySelector("#toast").classList.remove("show"); });
     await p.screenshot({ path: (process.env.SHOT || path.join(require("node:os").tmpdir(), "casa-tareas-tiempo.png")).replace(/\.png$/, "-calendario.png"), fullPage: true });
     await p.locator('#tabs [data-v="tareas"]').click();
     await p.screenshot({ path: process.env.SHOT || path.join(require("node:os").tmpdir(), "casa-tareas-tiempo.png"), fullPage: false });
@@ -210,17 +181,6 @@ const P = require("../casa/house-plan.js");
     assert.equal(await p.evaluate((d) => S.tasks.find((t) => t.id === "nev").date === addDays(d, 1), nev), true, "lo movido a mano se respeta");
     await p.evaluate(() => { ui.view = "tareas"; ui.taskMode = "tasks"; ui.taskView = "todas"; ui.personFilter = "all"; ui.taskFilter = "pend"; render(); });
     assert.match(await p.locator("#app").innerText(), /⏱ 40 min/);
-    // Calendario de temporada: se puede marcar como hecho desde la propia lista
-    await p.evaluate(() => {
-      const t = today();
-      S.tasks.push({ id: "temp1", title: "Burletes de prueba", date: addDays(t, 2), repeat: "none", who: "yo", notes: "", done: false, plan: "casa", planKey: "burletes", planKind: "temporada" });
-      ui.view = "tareas"; ui.taskMode = "tasks"; ui.personFilter = "all"; render();
-    });
-    await p.locator('section.season [data-act=toggleTask][data-id="temp1"]').click();
-    assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "temp1").done), true);
-    assert.match(await p.locator("section.season li.is-done", { hasText: "Burletes de prueba" }).innerText(), /Hecho el/);
-    await p.locator('section.season [data-act=toggleTask][data-id="temp1"]').click();
-    assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "temp1").done), false, "y desmarcarlo");
     assert.deepEqual(errors, [], "errores de página");
     console.log("house-plan-flow: OK");
   } finally {

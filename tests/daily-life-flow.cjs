@@ -80,9 +80,9 @@ const { chromium } = require("playwright"),
       ui.me = "yo";
       save();
     });
-    // Tareas se abre siempre en «Para hoy»: estas pruebas usan la vista completa («Todas»)
+    // Tareas se abre siempre en «Por zonas»: estas pruebas usan la vista completa («Todas»)
     const tab = async (name) => {
-        // «Importantes» está dentro de Agenda (pestaña Calendario / Importantes)
+        // «Archivo» está dentro de Agenda (pestaña Calendario / Archivo)
         if (name === "recordar") { await p.locator('#tabs [data-v="semana"]').click(); await p.locator('#app .la-seg [data-v="recordar"]').click(); }
         else await p.locator('#tabs [data-v="' + name + '"]').click();
         if (name === "tareas") await p.locator('[data-act=taskView][data-v=todas]').click();
@@ -91,7 +91,13 @@ const { chromium } = require("playwright"),
         while (await p.locator(".overlay").count())
           await p.locator(".overlay").last().locator("[data-s=cancel]").click();
       },
-      ok = () => p.locator(".overlay [data-s=ok]").last().click();
+      ok = () => p.locator(".overlay [data-s=ok]").last().click(),
+      // Las copias de seguridad se abren desde el engranaje de Hoy
+      openBackups = async () => {
+        await tab("hoy");
+        await p.locator("[data-act=ajustes]").click();
+        await p.locator("[data-set=backups]").click();
+      };
     // Quick add, recurring overdue task, postponement and reversible deletion.
     await p.locator("#qTask").fill("Tarea rápida de auditoría");
     await p.locator("#qTask").press("Enter");
@@ -371,7 +377,7 @@ const { chromium } = require("playwright"),
     await tab("recordar");
     await p.locator("#qNoteR").fill("Nota de auditoría con acentos");
     await p.locator("[data-act=saveNote][data-v=qNoteR]").click();
-    assert.equal(await p.locator("#app h1").innerText(), "Importantes");
+    assert.equal(await p.locator("#app h1").innerText(), "Archivo");
     assert(
       await p
         .getByText("Nota de auditoría con acentos", { exact: true })
@@ -439,12 +445,13 @@ const { chromium } = require("playwright"),
       "Weekly summary must agree with the same purchase filter",
     );
     await tab("compras");
-    await p.locator("#app [data-act=ckTab][data-v=ajustes]").first().click();
+    await p.locator("#app [data-act=ckTab][data-v=lista]").first().click();
+    await p.locator("[data-shop-money] > summary").click();
+    await p.locator("[data-act=ckBudget]").click();
     await p.locator("#ckBudgetW").fill("65");
-    await p.locator("#ckBudgetW").dispatchEvent("change");
-    assert.equal(await p.evaluate(() => budgetW()), 65);
     await p.locator("#ckBudgetM").fill("250");
-    await p.locator("#ckBudgetM").dispatchEvent("change");
+    await ok();
+    assert.equal(await p.evaluate(() => budgetW()), 65);
     assert.equal(await p.evaluate(() => S.cook.budgetM), 250);
     assert.equal(
       await p.locator("[data-act=aiKey],[data-act=aiPhoto]").count(),
@@ -538,7 +545,7 @@ const { chromium } = require("playwright"),
       "PASS manual expense UI with decimal commas and exact totals; no street-market entry",
     );
     // Full JSON roundtrip through the actual backup UI; production adapters are not used.
-    await p.locator("[data-act=backups]").click();
+    await openBackups();
     await p.locator("#bkNow").click();
     assert(
       await p.evaluate(() =>
@@ -568,7 +575,7 @@ const { chromium } = require("playwright"),
       S.tasks = [];
       save();
     });
-    await p.locator("[data-act=backups]").click();
+    await openBackups();
     const beforeInvalid = await p.evaluate(() => JSON.stringify(S));
     await p.locator("#bkFile").setInputFiles({
       name: "invalid-backup.json",
@@ -606,7 +613,7 @@ const { chromium } = require("playwright"),
       "PASS backup creation, JSON export, real file import, restore and automatic restore point",
     );
     // Exercise every visible navigation section and registered action on mobile/desktop.
-    const panels = ["lista", "productos", "novedades", "despensa", "ajustes"];
+    const panels = ["lista", "productos", "despensa"];
     for (const width of [320, 390, 1280]) {
       await p.setViewportSize({ width, height: 844 });
       for (const theme of ["light", "dark"]) {
@@ -686,7 +693,7 @@ const { chromium } = require("playwright"),
       0,
     );
     console.log(
-      "PASS all six main views, all five Shopping panels, registered actions and responsive light/dark navigation",
+      "PASS all six main views, all three Shopping panels, registered actions and responsive light/dark navigation",
     );
     // Use the real service worker and cache to reload and add a task without a connection.
     const context = await browser.newContext({

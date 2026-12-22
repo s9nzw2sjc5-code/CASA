@@ -1,4 +1,4 @@
-/* Tareas con el diseño «Qué toca · Por zonas · Todas»: las mismas tareas de siempre, más fáciles de encontrar.
+/* Tareas con dos vistas, «Por zonas» y «Todas» (lo de hoy está en Hoy): las mismas tareas de siempre, más fáciles de encontrar.
    Nada se guarda aparte: solo cambia cómo se enseñan. «Todas» es la vista completa de antes. */
 'use strict';
 // Zonas agrupadas como en casa (las del plan de limpieza) y, para las tareas propias, por su título
@@ -72,8 +72,8 @@ const tzList=rows=>`<ul class="list tz-list">${rows.join('')}</ul>`;
 function lateCleaningCount(){try{return priorityPlan().plan.filter(p=>p.from<today()).length}catch(e){return 0}}
 function organizeButton(){
  const late=lateCleaningCount(),b=(act,i,t,d)=>`<button type="button" data-act="${act}"><span aria-hidden="true">${i}</span><span><b>${t}</b><small>${d}</small></span><span aria-hidden="true">›</span></button>`;
- return`<section class="tz-tools" aria-label="Cambio de planes"><p class="tz-h2" role="heading" aria-level="2">¿Cambio de planes?</p><div class="tz-org">${late?b('taskPriority','⚡','Repartir lo atrasado',`${plural(late,'tarea atrasada','tareas atrasadas')}, repartidas sin cargar ningún día`):''}${b('skipCleaningDay','🌙','Hoy no puedo','Solo lo básico; lo demás, desde mañana')}${b('awaySheet','✈️','Me voy unos días','La limpieza se reparte desde la vuelta')}</div>
- <p class="tz-links"><button class="link" data-act="taskMode" data-v="routines">🧽 Plan y rutinas</button><button class="link" data-act="tipsLibrary">💡 Consejos</button></p></section>`;
+ return`<section class="tz-tools" aria-label="Cambio de planes"><p class="tz-h2" role="heading" aria-level="2">¿Cambio de planes?</p><div class="tz-org">${late?b('taskPriority','⚡','Repartir lo atrasado',`${plural(late,'tarea atrasada','tareas atrasadas')}, ${late===1?'repartida':'repartidas'} sin cargar ningún día`):''}${b('awaySheet','✈️','Me voy unos días','La limpieza se reparte desde la vuelta')}</div>
+ <p class="tz-links"><button class="link" data-act="taskMode" data-v="routines">🧽 Plan y rutinas</button></p></section>`;
 }
 const personNote=()=>ui.personFilter==='all'?'':`<p class="hint tz-person">Viendo solo lo de ${esc((person(ui.personFilter)||{name:'Conjunto'}).name)} · <button class="link" data-act="pFilter" data-v="all">Ver de todos</button></p>`;
 
@@ -143,26 +143,19 @@ function tzSugRow(g){
  const b=(k,l,on)=>`<button class="day-btn ${on?'on':''}" data-act="sugDay" data-day="${k}" data-ids="${esc((k==='manana'&&on?tmIds:pick).join(','))}" aria-pressed="${on}" aria-label="${esc(l+': '+x.title)}">${on?'✓ ':''}${l}</button>`;
  return`<li class="row tz-row tz-sug-row"><button class="tz-main" data-act="editTask" data-id="${esc(x.id)}"><span class="tz-title">${esc(x.title)}</span><span class="tz-meta">${meta}</span>${also}<span class="tz-last">🕒 ${esc(sugLast(g.items))}</span><span class="tz-why ${g.lead.late>=g.lead.period?'late':''}">${esc(sugDue(g.lead))}</span></button><span class="day-btns tz-sug-btns">${b('hoy','Hoy',false)}${b('manana','Mañana',onTm)}</span></li>`;
 }
-// 1 · Para hoy: lo que toca sí o sí (básico, urgente, citas…) y lo que eliges; debajo, sugerencias para elegir
-function vTasksToday({organize=true}={}){
- const t=today(),mine=taskMine(),picks=new Set(dayPicks());
- const chosen=mine.filter(x=>!x.done&&x.date&&taskDoneDay(x)!==t&&(x.date===t||x.date<t&&!softClean(x))).sort(byDateTime);
- const doneToday=mine.filter(x=>taskDoneDay(x)===t);
- const urgentFirst=collapseDups(chosen.filter(x=>x.urgent).concat(chosen.filter(x=>!x.urgent)));
- const mins=chosen.filter(softClean).reduce((n,x)=>n+prioMinutes(x),0);
- // Se agrupa contando lo elegido: si ya has elegido una de un grupo, el grupo entero deja de sugerirse hoy
- const sug=CasaCleaningPace.group(CasaCleaningPace.suggest(mine.filter(x=>!(oneOffTask(x)&&CasaCleaningPace.cleaning(x))&&x.date!==t),t,nextOcc)).filter(g=>!chosen.some(x=>softClean(x)&&CasaCleaningPace.overlapKey(x)===CasaCleaningPace.overlapKey(g.lead.task))),shown=ui.tzSugAll?sug:sug.slice(0,6);
- let h=personNote()+`<p class="tz-count">${plural(urgentFirst.length,'para hoy','para hoy')} · ${plural(doneToday.length,'hecha','hechas')}${mins?` · limpieza ≈ ${mins} min`:''}</p>${progressBar(doneToday.length,urgentFirst.length+doneToday.length,'Hecho hoy')}`;
- h+=`<h2 class="tz-h2">Para hoy</h2>`;
- if(urgentFirst.length)h+=tzList(urgentFirst.map(x=>tzRow(x,{unpick:picks.has(x.id)})));
- else h+=`<div class="empty tz-empty">${sug.length?'Aún no has elegido nada para hoy.<br><small>Elige abajo lo que vas a hacer.</small>':'Nada pendiente para hoy 🎉'}</div>`;
- if(doneToday.length)h+=`<details class="tz-done"${ui.tzDoneOpen?' open':''}><summary data-act="tzDoneToggle"><span>Hechas hoy · ${doneToday.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary>${tzList(doneToday.map(x=>tzRow(x,{done:true})))}</details>`;
- if(sug.length){
-  h+=`<h2 class="tz-h2">Sugerencias</h2><p class="hint">Lo que más falta hace, primero. Elige qué haces hoy: lo demás espera en su sitio y no se acumula en Hoy.</p>`+tzList(shown.map(tzSugRow));
-  if(sug.length>shown.length)h+=`<button class="btn sec tz-more" data-act="tzSugAll">Ver todas las sugerencias (${sug.length})</button>`;
- }
- return organize?h+organizeButton():h;
+// «¿Te sobra un rato?» (en Hoy): limpieza que más falta hace y no está puesta para hoy, plegada para no cargar la pantalla.
+// Se agrupa contando lo de hoy: si ya hay una de un grupo, el grupo entero deja de sugerirse
+function daySuggestions(){
+ const t=today(),all=(S.tasks||[]).filter(Boolean).map(x=>x.date&&!tzDate(x.date)?{...x,date:''}:x);
+ const chosen=all.filter(x=>!x.done&&x.date===t&&taskDoneDay(x)!==t&&softClean(x)).map(CasaCleaningPace.overlapKey);
+ return CasaCleaningPace.group(CasaCleaningPace.suggest(all.filter(x=>!(oneOffTask(x)&&CasaCleaningPace.cleaning(x))&&x.date!==t),t,nextOcc)).filter(g=>!chosen.includes(CasaCleaningPace.overlapKey(g.lead.task)));
 }
+function suggestFold(){
+ let sug=[];try{sug=daySuggestions()}catch(e){console.error(e)}
+ const shown=ui.tzSugAll?sug:sug.slice(0,6);
+ return`<section class="spare">${sug.length?`<details class="la-fold sug-fold"${ui.sugOpen?' open':''}><summary><b>🧹 ¿Te sobra un rato?</b><span class="la-fold-n">${sug.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="hint">Lo que más falta hace, primero. Elige lo que te apetezca: lo demás espera en su sitio.</p>${tzList(shown.map(tzSugRow))}${sug.length>shown.length?`<button class="btn sec tz-more" data-act="tzSugAll">Ver todas (${sug.length})</button>`:''}</details>`:''}<button class="btn sec" data-act="skipCleaningDay">🌙 Hoy no puedo</button></section>`;
+}
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.sug-fold'))ui.sugOpen=e.target.open},true);
 // Estado de cada zona en esta semana (de lunes a domingo; lo atrasado cuenta como pendiente)
 function zoneStats(){
  const {t,start,end}=taskWeek(),by=new Map(TASK_ZONES.map(z=>[z.id,{zone:z,pending:[],done:[],later:[]}]));
@@ -174,11 +167,11 @@ function zoneStats(){
  }
  return [...by.values()].filter(s=>s.pending.length||s.done.length||s.later.length);
 }
-// 2 · Por zonas: toda la casa de un vistazo
+// 1 · Por zonas: toda la casa de un vistazo
 function vTasksZones(){
  const stats=zoneStats(),t=today(),{end}=taskWeek();
  let h=personNote()+`<p class="tz-count">Toda la casa, de un vistazo</p>`;
- if(!stats.length)h+=`<div class="empty tz-empty">Todavía no hay tareas. Crea el plan de limpieza desde «Organizar limpieza».</div>`;
+ if(!stats.length)h+=`<div class="empty tz-empty">Todavía no hay tareas. Crea el plan de limpieza desde «Plan y rutinas».</div>`;
  h+=`<div class="tz-zones la-zones">${stats.map(s=>{const p=s.pending.length,d=s.done.length,status=p?`${plural(p,'pendiente','pendientes')}${d?' · '+plural(d,'hecha','hechas'):''}`:d?'Al día':'Nada esta semana';
   const hint=p?s.pending.slice().sort(byDateTime).slice(0,2).map(x=>x.title).join(', '):status;
   return`<button class="tz-zone la-zone" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[s.zone.id])||'#6B7489'}" data-act="taskZone" data-v="${s.zone.id}" aria-label="${esc(s.zone.name)}: ${status}"><span class="la-em" aria-hidden="true">${s.zone.icon}</span>${p?`<span class="la-n ${s.pending.some(x=>x.date&&x.date<t)?'hot':''}">${p}</span>`:'<span class="la-n ok">✓</span>'}<b>${esc(s.zone.name)}</b><small>${esc(hint)}</small>${p||d?progressBar(d,p+d,s.zone.name):''}</button>`}).join('')}</div>`;
@@ -186,7 +179,7 @@ function vTasksZones(){
  if(soon.length)h+=`<h2 class="tz-h2">Próximos días</h2><div class="tz-soon la-chips">${soon.map(x=>{const z=taskZone(x);return`<button class="tz-soon-row la-chip" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[z.id])||'#6B7489'}" data-act="editTask" data-id="${esc(x.id)}"><span aria-hidden="true">${typeof laIcon==='function'?laIcon(x,z):z.icon}</span><b>${esc(x.title)}</b><span class="la-chip-d">${esc(tzDay(x.date).toLowerCase())}</span></button>`}).join('')}</div>`;
  return h+organizeButton();
 }
-// 3 · Una zona, como una rutina: lo de esta semana y lo que viene (para mover cosas, el mismo «Reorganizar» de siempre)
+// 2 · Una zona, como una rutina: lo de esta semana y lo que viene (para mover cosas, el mismo «Reorganizar» de siempre)
 function vTaskZonePage(id){
  const s=zoneStats().find(s=>s.zone.id===id),z=TASK_ZONES.find(z=>z.id===id);
  if(!z){ui.taskZone=null;return vTareas()}
@@ -208,17 +201,15 @@ function vTareas(){
  }
  // Si algo de la vista nueva fallara con los datos de casa, Tareas sigue funcionando con la vista completa de siempre
  try{const h=vTareasNew();if(taskErrorNote){const n=taskErrorNote;taskErrorNote='';return h.replace('<div class="tz-seg"',`<p class="hint tz-error">No se ha podido abrir esa parte de Tareas. Detalle: ${esc(n.slice(0,140))}</p><div class="tz-seg"`)}return h}
- catch(e){console.error(e);ui.taskZone=null;try{return`<h1>Limpieza</h1><p class="sub">Paso a paso, a tu ritmo</p><p class="hint tz-error">No se ha podido mostrar «${esc(ui.taskView==='zonas'?'Por zonas':'Para hoy')}». Te enseño todas las tareas. Detalle: ${esc(String(e&&e.message||e).slice(0,140))}</p>`+vTareasAll(true)}catch(e2){console.error(e2);return`<h1>Limpieza</h1><p class="hint tz-error">No se pueden mostrar las tareas. Detalle: ${esc(String(e2&&e2.message||e2).slice(0,140))}</p>`}}
+ catch(e){console.error(e);ui.taskZone=null;try{return`<h1>Limpieza</h1><p class="sub">Paso a paso, a tu ritmo</p><p class="hint tz-error">No se ha podido mostrar «Por zonas». Te enseño todas las tareas. Detalle: ${esc(String(e&&e.message||e).slice(0,140))}</p>`+vTareasAll(true)}catch(e2){console.error(e2);return`<h1>Limpieza</h1><p class="hint tz-error">No se pueden mostrar las tareas. Detalle: ${esc(String(e2&&e2.message||e2).slice(0,140))}</p>`}}
 }
 let taskErrorNote='';
 function vTareasNew(){
  if(ui.taskZone)return vTaskZonePage(ui.taskZone);
- const view=['hoy','zonas','todas'].includes(ui.taskView)?ui.taskView:'hoy';
- // Los consejos según el tiempo (no tender ni barrer fuera si llueve, calefacción, radiadores…), justo debajo del título
+ const view=ui.taskView==='todas'?'todas':'zonas';
  const {end:wEnd}=taskWeek(),wPend=taskMine().filter(x=>!x.done&&x.date&&x.date<=wEnd).length;
- const head=`<div class="la-head"><div><h1 class="la-hi">Tareas</h1><p class="la-sub">${wPend?plural(wPend,'pendiente','pendientes')+' esta semana':'Todo al día esta semana 🎉'}</p></div><div class="la-avs">${(S.people||[]).slice(0,2).map((x,i)=>`<span class="la-av" style="--pc:${typeof laPersonColor==='function'?laPersonColor(x.id,i):'#888'}" title="${esc(x.name)}">${esc((x.name||'?').charAt(0).toUpperCase())}</span>`).join('')}</div></div><div class="tz-seg" role="tablist">${[['hoy','Para hoy'],['zonas','Por zonas'],['todas','Todas']].map(([k,l])=>`<button role="tab" aria-selected="${view===k}" class="${view===k?'on':''}" data-act="taskView" data-v="${k}">${l}</button>`).join('')}</div>${houseWxCard('tips')}`;
- if(view==='todas')return head+vTareasAll(true);
- return head+(view==='zonas'?vTasksZones():vTasksToday());
+ const head=`<div class="la-head"><div><h1 class="la-hi">Tareas</h1><p class="la-sub">${wPend?plural(wPend,'pendiente','pendientes')+' esta semana':'Todo al día esta semana 🎉'}</p></div><div class="la-avs">${(S.people||[]).slice(0,2).map((x,i)=>`<span class="la-av" style="--pc:${typeof laPersonColor==='function'?laPersonColor(x.id,i):'#888'}" title="${esc(x.name)}">${esc((x.name||'?').charAt(0).toUpperCase())}</span>`).join('')}</div></div><div class="tz-seg" role="tablist">${[['zonas','Por zonas'],['todas','Todas']].map(([k,l])=>`<button role="tab" aria-selected="${view===k}" class="${view===k?'on':''}" data-act="taskView" data-v="${k}">${l}</button>`).join('')}</div>`;
+ return head+(view==='todas'?vTareasAll(true):vTasksZones());
 }
 // «Estoy fuera N días» (antes dentro de «Reorganizar pendientes»)
 function awaySheet(){
@@ -237,16 +228,12 @@ const TASKS_ACT={
  taskZone:d=>{ui.taskZone=d.v||null;render();$('#app').scrollTop=0},
  taskPriority:()=>taskPrioritySheet(),
  awaySheet:()=>awaySheet(),
- tzDoneToggle:()=>{ui.tzDoneOpen=!ui.tzDoneOpen},
  pickToday:d=>pickToday(d.id,true),
  dayBtn:d=>dayBtn(d.id,d.day),
  sugDay:d=>{const ids=String(d.ids||'').split(',').filter(Boolean);setPicks(ids,d.day,true)},
  unpickToday:d=>setPicks([d.id],'manana',true),
  tzSugAll:()=>{ui.tzSugAll=!ui.tzSugAll;render()},
 };
-// «Más opciones» de Todas se queda abierto o cerrado al volver a pintar la pantalla
-document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.task-options'))ui.taskOptsOpen=e.target.open},true);
-
 // Fechas de tareas guardadas como número (versiones antiguas): se pasan a «AAAA-MM-DD», con copia antes.
 // Sin esto, ordenar por fecha fallaba y la pestaña Tareas no se abría.
 function taskDatesRepair(){
@@ -379,7 +366,7 @@ function taskPrioritySheet(){
  return ov;
 }
 
-/* ---------- Recordatorios de hoy (en Hoy): qué toca, en tono neutro ---------- */
+/* ---------- Recordatorios: qué toca, en tono neutro (en Hoy, dentro de «Pronto», y en los avisos del móvil) ---------- */
 // Datos para los recordatorios de un día (los mismos para la tarjeta y para los avisos del móvil)
 function mamaInput(day,hour){
  const place=houseWxPlace(),c=place&&houseWxFor(place);
@@ -409,14 +396,13 @@ function avisosAlerts(){
  (S.pet||[]).forEach(x=>{const d=petDue(x);add('ringo',x,'🐶 Ringo: '+x.name,d&&d>=t?[d]:[],x.next?x.time:'')});
  return out;
 }
-function mamaCard(){
- let list=[];
- try{
-  list=CasaMama.nudges(mamaInput(today(),new Date().getHours()));
- }catch(e){console.error(e);return''}
- if(!list.length)return'';
- const btn=a=>!a?'':a.kind==='task'?`<button class="btn sec" data-act="toggleTask" data-id="${esc(a.id)}">✓ Hecho</button>`:a.kind==='late'?`<button class="btn sec" data-act="lateAllToday">Pasar a hoy</button>`:a.kind==='priority'?`<button class="btn sec" data-act="taskPriority">⚡ Repartir lo atrasado</button>`:a.kind==='routines'?`<button class="btn sec" data-act="mamaRoutines">Añadir rutina de mañana y noche</button>`:a.kind==='timer'?`<button class="btn sec" data-act="timerSheet">⏲️ Poner temporizador</button>`:`<button class="btn sec" data-act="tab" data-v="${{tareas:'tareas',ringo:'ringo',importantes:'recordar',compras:'compras'}[a.kind]||'tareas'}">Ver</button>`;
- return`<details class="mama la-fold"${ui.mamaOpen===true?' open':''}><summary><b>🔔 Recordatorios de hoy</b><span class="la-fold-n">${list.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><ul>${list.map(n=>`<li><span aria-hidden="true">${n.icon}</span><div><p>${esc(n.text)}</p>${btn(n.action)}</div></li>`).join('')}</ul></details>`;
+// Lo que «Pronto» añade a las citas y a Ringo: solo lo que no se ve ya en otra parte de Hoy
+function soonNudges(){
+ const lim=addDays(today(),3);let list=[];
+ try{list=CasaMama.nudges({...mamaInput(today(),new Date().getHours()),all:true})}catch(e){console.error(e);return[]}
+ const btn=a=>!a?'':a.kind==='task'?`<button class="btn sec" data-act="toToday" data-id="${esc(a.id)}">Pasar a hoy</button>`:a.kind==='routines'?`<button class="btn sec" data-act="mamaRoutines">Añadir rutina</button>`:a.kind==='ringo'?`<button class="btn sec" data-act="tab" data-v="ringo">Ver</button>`:'';
+ // Lo de Ringo de los próximos 3 días ya sale con su propia fila
+ return list.filter(n=>n.key&&!(n.key==='ringo'&&n.due<=lim)).map(n=>`<li class="row soon-tip"><span class="soon-ic" aria-hidden="true">${n.icon}</span><div class="row-main"><div class="row-title">${esc(n.text)}</div></div>${btn(n.action)}</li>`);
 }
 // Rutina de mañana y noche: tareas diarias cortas (se pueden borrar o cambiar como cualquier tarea)
 function mamaAddRoutines(){
@@ -425,8 +411,19 @@ function mamaAddRoutines(){
  for(const r of add)S.tasks.push({id:uid(),title:r.title,date:today(),who:'ambos',repeat:r.repeat,...(r.every?{every:r.every,unit:r.unit}:{}),notes:'',done:false,mamaKey:r.key});
  save();toastUndo(`Añadida la rutina de mañana y noche (${add.length} tareas cortas)`,7000);
 }
-Object.assign(TASKS_ACT,{mamaRoutines:()=>mamaAddRoutines()});
-document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.mama')){ui.mamaOpen=e.target.open;try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(err){}}},true);
+Object.assign(TASKS_ACT,{mamaRoutines:()=>mamaAddRoutines(),ajustes:()=>settingsSheet()});
+
+/* ---------- Ajustes (engranaje de Hoy): todo lo que no es del día a día ---------- */
+function settingsSheet(){
+ const row=(act,ic,t,s,v)=>`<li><button type="button" class="set-row" data-set="${act}"${v?` data-v="${v}"`:''}><span class="set-ic" aria-hidden="true">${ic}</span><span class="set-t"><b>${t}</b>${s?`<small>${s}</small>`:''}</span><span aria-hidden="true">›</span></button></li>`;
+ const ov=sheet('⚙️ Ajustes',`<ul class="list set-list">${typeof CasaAvisos!=='undefined'?row('avisosBell','🔔','Avisos','Qué te avisa este móvil y a qué hora'):''}${row('ckTab','🛒','Supermercados y precios','Dónde compráis, código postal y ofertas de Lidl','ajustes')}${row('backups','💾','Copias de seguridad','Hacer, descargar o recuperar una copia')}${row('refreshApp','🔄','Actualizar Casa','Versión '+APP_VERSION)}${window.casaLogout?row('logout','🚪','Cerrar sesión',''):''}</ul>`,{autoFocus:false});
+ ov.querySelector('[data-s=cancel]').textContent='Cerrar';
+ ov.addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b)return;const act=b.dataset.set;
+  // Cerrar sesión pide confirmar en el mismo botón
+  if(act==='logout'){const t=b.querySelector('b');ACT.logout(t.dataset,t);return}
+  ov.remove();if(act==='ckTab')ui.view='compras';ACT[act]({v:b.dataset.v||''},b)});
+ return ov;
+}
 
 /* ---------- Avisos en el móvil: activar, ajustar horas, probar y desactivar ---------- */
 // Estado de los avisos en este móvil, siempre a la vista (fuera de la tarjeta plegable) y explicando qué falta
@@ -497,10 +494,11 @@ function avisosSheet(){
  const ov=sheet(`🔔 Avisos${me?' de '+esc(me):''}`,`<div class="la-lock"><span class="la-lock-ap" aria-hidden="true">🏠</span><span><b>Casa · Tu día</b><span>${esc(prev)}</span></span><small>${esc(h.morning)}</small></div>
   <div class="la-avstat" data-av-status><span>Comprobando quién los tiene activados…</span></div>
   <p class="la-h">¿Qué quieres que te avise?</p>
-  <div class="la-agrid">${tile('resumen','☀️','Resumen del día',time('av_m',h.morning,'Hora del resumen del día'),'#FF6B3D')}${tile('urgente','🚨','Lo urgente',time('av_n',h.noon,'Hora de lo urgente'),'#F43F5E')}${tile('manana','🌙','Lo de mañana',time('av_e',h.evening,'Hora de lo de mañana'),'#7A5CFF')}${tile('citas','📅','Citas','<small>30 min antes</small>','#2B9BFF')}${tile('hora','⏰','Tareas con hora','<small>A su hora</small>','#1FAF7A')}${tile('ringo','🐶','Ringo','<small>Vacunas, pastillas…</small>','#F08A24')}</div>
-  <p class="la-h">Más avisos</p>
-  <div class="la-arows">${row('timers','⏲️','Lavadora y temporizadores','Cuando terminan')}${row('alarma','🔔','Avisos a una hora','Los que pones a mano')}${row('mensaje','💬','Mensajes del otro','«… dice»')}${row('elegir','🧹','Elegir qué limpio hoy','Por la mañana')}${row('elegido','🌙','Lo elegido que queda','Por la noche')}
-   <label class="la-arow"><span class="la-arow-ic" aria-hidden="true">👤</span><span><b>Solo lo mío y lo de los dos</b><small>Lo del otro, a su móvil</small></span><input type="checkbox" class="la-sw" id="av_mine" ${P.mine?'checked':''}></label></div>
+  <div class="la-agrid">${tile('resumen','☀️','Resumen del día',time('av_m',h.morning,'Hora del resumen del día'),'#FF6B3D')}${tile('urgente','🚨','Lo urgente',time('av_n',h.noon,'Hora de lo urgente'),'#F43F5E')}${tile('citas','📅','Citas','<small>30 min antes</small>','#2B9BFF')}${tile('hora','⏰','Tareas con hora','<small>A su hora</small>','#1FAF7A')}${tile('ringo','🐶','Ringo','<small>Vacunas, pastillas…</small>','#F08A24')}</div>
+  <div class="la-arows"><label class="la-arow"><span class="la-arow-ic" aria-hidden="true">👤</span><span><b>Solo lo mío y lo de los dos</b><small>Lo del otro, a su móvil</small></span><input type="checkbox" class="la-sw" id="av_mine" ${P.mine?'checked':''}></label></div>
+  <details class="av-more"><summary><b>Más avisos</b><span class="tz-caret" aria-hidden="true">⌄</span></summary>
+  <div class="la-agrid">${tile('manana','🌙','Lo de mañana',time('av_e',h.evening,'Hora de lo de mañana'),'#7A5CFF')}</div>
+  <div class="la-arows">${row('timers','⏲️','Lavadora y temporizadores','Cuando terminan')}${row('alarma','🔔','Avisos a una hora','Los que pones a mano')}${row('mensaje','💬','Mensajes del otro','«… dice»')}${row('elegir','🧹','Elegir qué limpio hoy','Por la mañana')}${row('elegido','🌙','Lo elegido que queda','Por la noche')}</div></details>
   <div data-av-list></div>
   <p class="hint">Cada persona los activa o quita en su móvil. Llegan aunque Casa esté cerrada.</p>
   <div class="avisos-actions"><button type="button" class="btn sec" data-av-test>Enviar una prueba</button><button type="button" class="btn sec" data-av-off>Desactivar en este móvil</button></div>`,
@@ -544,9 +542,10 @@ function whoOptions(sel){const me=ui.me||'yo',other=(partner()||{}).id||'juanma'
 const whoTo=v=>v==='ambos'?[...new Set([(ui.me||'yo'),((partner()||{}).id||'juanma')])]:[v];
 function timerCard(){
  const ts=timersActive(),as=alarmsActive();
+ // Solo se enseña si hay alguno en marcha
+ if(!ts.length&&!as.length)return'';
  return`<section class="timers">${ts.map(t=>`<div class="timer-row ${t.end<=Date.now()?'done':''}"><span aria-hidden="true">⏲️</span><span class="timer-t"><b>${esc(t.label)}${t.program?' · '+esc(t.program):''}</b><small>${esc(timerLeft(t))} · a las ${clock(t.end)}</small></span><button class="timer-x" data-act="timerStop" data-id="${esc(t.id)}" aria-label="Quitar temporizador ${esc(t.label)}">✕</button></div>`).join('')}
-  ${as.map(a=>`<div class="timer-row alarm"><span aria-hidden="true">${a.to.length>1||a.to[0]!==(ui.me||'yo')?'💬':'🔔'}</span><span class="timer-t"><b>${esc(a.text)}</b><small>${new Date(a.at).toDateString()===new Date().toDateString()?'Hoy':new Date(a.at).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})} a las ${clock(a.at)} · ${esc(a.to.length>1?'para los dos':'para '+(a.to[0]===(ui.me||'yo')?'mí':personName(a.to[0])))}</small></span>${canControlRemind(a)?`<button class="timer-x" data-act="alarmStop" data-id="${esc(a.id)}" aria-label="Quitar aviso">✕</button>`:''}</div>`).join('')}
-  <div class="timer-btns ${ts.length||laundryToday()?'':'one'}">${ts.length||laundryToday()?'<button class="btn sec" data-act="timerSheet">⏲️ Temporizador</button>':''}<button class="btn sec" data-act="alarmSheet">🔔 Aviso a una hora</button></div></section>`;
+  ${as.map(a=>`<div class="timer-row alarm"><span aria-hidden="true">${a.to.length>1||a.to[0]!==(ui.me||'yo')?'💬':'🔔'}</span><span class="timer-t"><b>${esc(a.text)}</b><small>${new Date(a.at).toDateString()===new Date().toDateString()?'Hoy':new Date(a.at).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})} a las ${clock(a.at)} · ${esc(a.to.length>1?'para los dos':'para '+(a.to[0]===(ui.me||'yo')?'mí':personName(a.to[0])))}</small></span>${canControlRemind(a)?`<button class="timer-x" data-act="alarmStop" data-id="${esc(a.id)}" aria-label="Quitar aviso">✕</button>`:''}</div>`).join('')}</section>`;
 }
 function timerSheet(){
  const ap=timerPresets();

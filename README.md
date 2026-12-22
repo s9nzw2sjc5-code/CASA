@@ -700,3 +700,18 @@ de copias de seguridad incompatibles, además del desbordamiento del botón de
 historial en pantallas estrechas. Se añaden recorridos de uso diario y
 acceso privado. Las pruebas utilizan datos sintéticos y no escriben en el
 hogar real; el informe distingue la lectura real de fotos de las simulaciones.
+
+## Orden de la app (versión 207)
+
+Cada cosa está en un solo sitio:
+
+- **Hoy**: el tiempo con sus consejos, lo importante, lo de días anteriores, lo de hoy, Ringo si toca algo,
+  «Pronto» (lo de los próximos días) y, plegado, «¿Te sobra un rato?» con la limpieza que más falta hace.
+- **Tareas**: Por zonas y Todas.
+- **Compras**: Lista, Productos (con Novedades) y En casa. El presupuesto y el historial, en Gastos.
+- **Agenda**: Calendario (con las fechas importantes) y Archivo (documentos, teléfonos y notas).
+- **Ringo**: su propio apartado.
+- **⚙️ en Hoy**: avisos, supermercados y precios, copias de seguridad, actualizar y cerrar sesión.
+
+El temporizador, el aviso a una hora y «Para tener en cuenta» solo se ven si ya hay alguno guardado: no se borra nada.
+Prueba: `tests/orden-nuevo-flow.cjs`.

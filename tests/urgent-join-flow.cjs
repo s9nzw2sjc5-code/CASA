@@ -97,12 +97,13 @@ const { chromium } = require("playwright"),
     assert.deepEqual(await p.evaluate(() => S.cook.houseLaundry), { twoWashers: true, dryer: true, coveredLine: true, indoorLine: true, names: ["Lavadora de arriba", "Lavadora de abajo"] });
     for (const key of ["bano-principal", "patio", "cocina-semanal", "escaleras"]) assert.equal(await p.evaluate((k) => S.tasks.filter((t) => t.planKey === k).length, key), 1, key);
     assert.equal(await p.evaluate(() => S.tasks.filter((t) => /fuente/i.test(t.title)).length), 1, "la fuente no se duplica");
-    await p.evaluate(() => { ui.taskView = "hoy"; render(); }); // los consejos según el tiempo, arriba de Tareas
+    await p.evaluate(() => { ui.view = "hoy"; ui.wxOpen = true; render(); }); // los consejos según el tiempo, con la previsión en Hoy
+    await p.waitForFunction(() => document.querySelector("#app .wx-recs li"));
     assert.match(await p.locator(".wx").innerText(), /nada de tender al descubierto[\s\S]*tendedero cubierto sirve si no sopla viento/);
     assert.match(await p.locator(".wx-recs li").first().innerText(), /❗[\s\S]*Urgente: «Limpiar la fuente de Ringo»/);
 
     // 3) Urgente: marcada, primero, sin «Mañana →» y sin poder posponerse por ninguna vía
-    await p.evaluate(() => { ui.taskView = "todas"; render(); });
+    await p.evaluate(() => { ui.view = "tareas"; ui.taskView = "todas"; render(); });
     const row = p.locator("#app .row.is-urgent", { hasText: "Limpiar la fuente de Ringo" });
     assert.equal(await row.count(), 1);
     assert.equal(await row.locator("[data-act=toTomorrow]").count(), 0);
@@ -151,7 +152,7 @@ const { chromium } = require("playwright"),
     assert.equal(await p.locator(".overlay").count(), 1, "el cuidado urgente tampoco se pospone");
     await cancel();
     await p.locator('#tabs [data-v="hoy"]').click();
-    const imp = await p.locator(".hsec.imp").innerText();
+    const imp = await p.locator(".hsec.imp:not(.acuerdate)").innerText();
     assert.match(imp, /Limpiar la fuente de Ringo/);
     assert.match(imp, /Fuente: cambiar el filtro/);
     const rest = await p.evaluate(() => [...document.querySelectorAll(".hsec:not(.imp)")].map((s) => s.innerText).join("\n"));

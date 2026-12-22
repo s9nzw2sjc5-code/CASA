@@ -38,15 +38,6 @@ const { chromium } = require("playwright"),
       ui.view = "hoy"; ui.personFilter = "all"; save();
     });
     const box = (sel) => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }, sel);
-    const opts = await box("#app div.task-options");
-    const btns = await p.evaluate(() => [...document.querySelectorAll("#app div.task-options>.btn")].map((b) => { const r = b.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
-    assert.equal(btns.length, 2);
-    for (const b of btns) {
-      assert.ok(b.l >= opts.l + 4 && b.r <= opts.r - 4, "el botón cabe a lo ancho del recuadro");
-      assert.ok(b.b <= opts.b - 6, "el botón no pisa el borde de abajo del recuadro");
-    }
-    const [a, c] = btns;
-    assert.ok(a.b <= c.t || c.b <= a.t || a.r + 4 <= c.l, "los dos botones no se pisan");
     const quick = await box("#app .quick");
     const next = await p.evaluate(() => { const r = document.querySelector("#app .quick").nextElementSibling.getBoundingClientRect(); return r.top; });
     assert.ok(next - quick.b >= 8, "hay aire entre «Añadir» y lo de debajo");

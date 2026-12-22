@@ -10,14 +10,14 @@ await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',
   {...b,id:'vent',title:'Limpiar ventanas',repeat:'monthly',date:a(20)},
   {...b,id:'cita',title:'Llamar al seguro',repeat:'none',date:t},
   {...b,id:'u',title:'Fuente de Ringo',urgent:true,date:a(-1)}];
- ui.view='tareas';ui.taskView='hoy';ui.personFilter='all';render()});
+ ui.view='hoy';ui.sugOpen=true;ui.personFilter='all';render()});
 const sugIds=()=>p.$$eval('.tz-sug-row [data-act=sugDay][data-day=hoy]',b=>b.map(x=>x.dataset.ids));
 assert.deepEqual(await sugIds(),['horno','bano','sab'],'lo que más falta hace primero; nada lejano ni básico');
 assert.match(await p.locator('.tz-sug-row',{hasText:'Limpiar baño'}).innerText(),/🕒 Última vez: hace 16 días[\s\S]*Tocaba hace 9 días · cada semana/);
 assert.match(await p.locator('.tz-sug-row',{hasText:'Limpiar el horno'}).innerText(),/Última vez: sin registrar/);
 assert.equal(await p.locator('.tz-sug-row',{hasText:'Limpiar baño'}).locator('.day-btn').count(),2,'Hoy y Mañana');
 assert.match(await p.locator('.tz-sug-row',{hasText:'Cambiar sábanas'}).innerText(),/Toca /);
-const forToday=()=>p.$$eval('.tz-row:not(.tz-sug-row):not(.is-done) .tz-main',b=>b.map(x=>x.dataset.id));
+const forToday=()=>p.$$eval('.la-tile:not(.is-done) .la-tile-main,.hsec.imp:not(.acuerdate) .row-main[data-id]',b=>b.map(x=>x.dataset.id));
 assert.deepEqual((await forToday()).sort(),['cita','k','u'].sort(),'sin elegir: solo lo fijo');
 // Elegir el baño y adelantar las sábanas
 await p.locator('.tz-sug-row [data-day=hoy][data-ids=bano]').click();
@@ -27,29 +27,30 @@ assert((await forToday()).includes('bano')&&(await forToday()).includes('sab'));
 assert.equal(await p.evaluate(()=>S.tasks.find(t=>t.id==='sab').date),await p.evaluate(()=>today()),'«Hoy» cambia la fecha a hoy, también en limpieza');
 if(process.env.SHOT){await p.evaluate(()=>{$('#app').scrollTop=0;scrollTo(0,0)});await p.waitForTimeout(300);await p.screenshot({path:process.env.SHOT})}
 // En Hoy sale lo elegido; lo no elegido no aparece ni como atrasado
-await p.evaluate(()=>{ui.view='hoy';render()});
+await p.evaluate(()=>{ui.sugOpen=false;render()});
 const hoy=await p.locator('#app').innerText();
 assert(hoy.includes('Limpiar baño')&&hoy.includes('Cambiar sábanas'),'lo elegido sale en Hoy');
 assert(!hoy.includes('Limpiar el horno'),'lo no elegido no se amontona en Hoy');
 // Hacer las sábanas: desaparece de pendientes y su próxima vez cuenta desde hoy
 await p.locator('[data-act=toggleTask][data-id=sab]').first().click();
 assert.equal(await p.evaluate(()=>S.tasks.find(t=>t.id==='sab').lastDone),await p.evaluate(()=>today()));
-await p.evaluate(()=>{ui.view='tareas';ui.taskView='hoy';render()});
+await p.evaluate(()=>{ui.view='hoy';render()});
 assert(!(await forToday()).includes('sab'),'hecha: ya no está pendiente');
 // Pasar el baño a mañana: sale de Para hoy y vuelve a sugerencias
 await p.evaluate(()=>dayBtn('bano','manana'));
 assert.deepEqual(await sugIds(),['horno','bano']);
 // El reparto automático no se lleva lo elegido
+await p.evaluate(()=>{ui.sugOpen=true;render()});
 await p.locator('.tz-sug-row [data-day=hoy][data-ids=horno]').click();
 assert(await p.evaluate(()=>!priorityPlan().plan.some(r=>r.id==='horno')),'el reparto respeta lo elegido');
 // Avisos del móvil con lo elegido: el baño quitado y el horno elegido
 {const items=await p.evaluate(()=>{const c=avisosCtx();c.today=addDays(today(),0);return CasaAvisos.build(c).map(x=>x.tag+'|'+x.title+'|'+x.body)});
  const any=items.join('\n');assert(!/Limpiar baño/.test(any.split('\n').filter(x=>/casa-noche|casa-manana/.test(x)).join('')),'lo no elegido no entra en el resumen');}
 assert.deepEqual(await p.evaluate(()=>{const c=avisosCtx();return [c.picks,c.soft({title:'Limpiar baño'}),c.soft({title:'Llamar al seguro'})]}),[['horno'],true,false]);
-// Tocar el aviso «Elige qué haces hoy» abre Limpieza → Para hoy
+// Tocar el aviso «Elige qué haces hoy» abre las sugerencias de Hoy
 await p.evaluate(()=>{ui.view='hoy';render()});
-await p.goto(p.url().split('?')[0]+'?open=elegir');await p.waitForFunction(()=>typeof vCleaning==='function'&&ui.view==='tareas');
-assert.equal(await p.evaluate(()=>[ui.view,ui.taskView,location.search].join(',')),'tareas,hoy,');
+await p.goto(p.url().split('?')[0]+'?open=elegir');await p.waitForFunction(()=>typeof vCleaning==='function'&&ui.view==='hoy'&&!!document.querySelector('.sug-fold[open]'));
+assert.equal(await p.evaluate(()=>[ui.view,location.search].join(',')),'hoy,');
 // Repetidas y parecidas (como en casa): sin encadenar grupos; «Hoy» elige solo la que ves y sus copias exactas
 await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false,repeat:'weekly'};S.cook={...S.cook,lightDay:'',lightKeep:[],nextPicks:null};
  S.tasks=[{...b,id:'f1',title:'Fregar piso arriba',date:a(-2)},{...b,id:'f2',title:'Fregar piso arriba',date:a(-1)},
@@ -57,7 +58,7 @@ await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',
   {...b,id:'ct1',title:'Sábanas y toallas: Cambiar las toallas',date:a(-4)},{...b,id:'ct2',title:'Sábanas y toallas: Cambiar las toallas',date:a(-4)},
   {...b,id:'cm',title:'Cuartos de baño: Cambiar toallas mano',date:a(-4)},{...b,id:'sb',title:'Sábanas: Cambiar las sábanas',date:t},
   {...b,id:'lv',title:'Lavadoras',date:a(1)},{...b,id:'dr',title:'Doblar y guardar la ropa limpia',date:a(-3)}];
- ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.tzSugAll=true;render()});
+ ui.view='hoy';ui.sugOpen=true;ui.tzSugAll=true;render()});
 const groups=await p.$$eval('.tz-sug-row',r=>r.map(x=>x.querySelector('[data-day=hoy]').dataset.ids));
 assert.equal(groups.length,4,'toallas · lavadora · fregar · ropa (las sábanas ya tocan hoy y están en Para hoy): '+groups.join(' | '));
 assert(groups.includes('f1,f2'),'la repetida se elige junta');
@@ -69,7 +70,7 @@ assert.deepEqual(await p.evaluate(()=>S.tasks.filter(t=>t.date===today()&&t.id!=
 assert(!(await p.$$eval('.tz-sug-row .tz-title',r=>r.map(x=>x.textContent).join('|'))).match(/toallas mano|Lavar toallas|Cambiar las toallas/),'las parecidas se ocultan mientras está elegida');
 await p.locator('.tz-sug-row [data-day=hoy][data-ids="f1,f2"]').click();
 // En Hoy: la repetida sale una vez; nada atrasado ni de mañana
-await p.evaluate(()=>{ui.view='hoy';render()});
+await p.evaluate(()=>{ui.sugOpen=false;render()});
 const hoyTxt=await p.locator('#app').innerText();
 assert.equal((hoyTxt.match(/Fregar piso arriba/g)||[]).length,1,'una sola vez');
 assert(!/Lavadoras|Poner la lavadora|Doblar/.test(hoyTxt),'solo lo elegido');
@@ -78,24 +79,24 @@ await p.locator('.la-tile',{hasText:'Fregar piso arriba'}).locator('[data-act=to
 assert.deepEqual(await p.evaluate(()=>S.tasks.filter(t=>/^f/.test(t.id)).map(t=>t.lastDone===today())),[true,true],'al marcarla se marcan las dos');
 await p.locator('.la-tile',{hasText:/Toallas|toallas/}).first().locator('[data-act=toTomorrow]').click();
 assert.equal(await p.evaluate(()=>S.tasks.filter(t=>/^(lt|ct|cm)/.test(t.id)&&t.date===today()).length),0,'⏭️ desde Hoy la pasa a mañana');
-await p.evaluate(()=>{ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.tzSugAll=false;render()});
+await p.evaluate(()=>{ui.view='hoy';ui.taskMode='tasks';ui.tzSugAll=false;render()});
 // La otra pantalla (Tareas → 🧹 Limpieza → Mostrar «Para hoy») enseña lo mismo y no lista lo atrasado
 await p.evaluate(()=>{const t=today(),a=n=>addDays(t,n),b={who:'ambos',notes:'',done:false};S.cook={...S.cook,lightDay:'',lightKeep:[]};
  S.tasks=[{...b,id:'foto',title:'Echar foto papeles altea',urgent:true,date:a(-3),time:'17:45'},{...b,id:'toallas',title:'Lavar toallas',repeat:'weekly',date:a(-3)},{...b,id:'inv',title:'Cuarto de invitados: ventilar y quitar el polvo',repeat:'custom',every:2,unit:'w',date:a(-3)}];
- ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';render()});
+ ui.view='hoy';ui.taskMode='tasks';render()});
 assert.deepEqual(await forToday(),['foto'],'solo lo fijo (urgente)');
 assert.deepEqual((await sugIds()).sort(),['inv','toallas']);
-assert.equal(await p.locator('text=Pasar a hoy').count(),0);
+assert.deepEqual(await p.$$eval('#app [data-act=toToday]',b=>b.map(x=>x.dataset.id)),['foto'],'«Pasar a hoy» solo en lo fijo atrasado');
 assert.equal(await p.locator('#tabs [data-v=tareas] .badge').innerText(),'1','el número de Tareas no cuenta la limpieza sin elegir');
 if(process.env.SHOT2){await p.evaluate(()=>{$('#app').scrollTop=0});await p.screenshot({path:process.env.SHOT2})}
 // En Plan y rutinas, «Hoy» de una tarea de limpieza la pasa a hoy (cambia su fecha) y sale en Hoy
-await p.evaluate(()=>{ui.taskMode='routines';render();document.querySelectorAll('details.cleaning-group').forEach(d=>d.open=true)});
+await p.evaluate(()=>{ui.view='tareas';ui.taskMode='routines';render();document.querySelectorAll('details.cleaning-group').forEach(d=>d.open=true)});
 await p.locator('.task-row',{hasText:'Lavar toallas'}).locator('[data-day=hoy]').click();
 assert.equal(await p.evaluate(()=>S.tasks.find(t=>t.id==='toallas').date),await p.evaluate(()=>today()));
 await p.evaluate(()=>{ui.view='hoy';render()});assert((await p.locator('#app').innerText()).includes('Lavar toallas'),'sale en Hoy');
-await p.evaluate(()=>{ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';render()});
+await p.evaluate(()=>{ui.view='hoy';ui.taskMode='tasks';render()});
 // Por frecuencia: botones «Hoy» y «Mañana» juntos en cada tarea; los dos cambian la fecha, sea limpieza o no
-await p.evaluate(()=>{S.tasks.push({id:'luz',title:'Pagar la luz',date:addDays(today(),-1),who:'ambos',repeat:'none',notes:'',done:false});ui.taskMode='routines';render();document.querySelectorAll('details.cleaning-group').forEach(d=>d.open=true)});
+await p.evaluate(()=>{S.tasks.push({id:'luz',title:'Pagar la luz',date:addDays(today(),-1),who:'ambos',repeat:'none',notes:'',done:false});ui.view='tareas';ui.taskMode='routines';render();document.querySelectorAll('details.cleaning-group').forEach(d=>d.open=true)});
 const row=(title)=>p.locator('.task-row',{hasText:title});
 assert.equal(await row('Lavar toallas').locator('.day-btns .day-btn').count(),2,'Hoy y Mañana juntos');
 assert.equal(await p.locator('text=Pasar a hoy').count(),0,'sin «Pasar a hoy»');

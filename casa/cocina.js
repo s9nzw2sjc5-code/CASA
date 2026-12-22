@@ -441,19 +441,20 @@ function vCocina(){
   loadMC();
   let tab=ui.ckTab||'productos';if(tab==='menu'||tab==='lista'||tab==='recetas')tab='productos';
   if(tab==='lidl'&&!lidlTabOn())tab='productos';
-  const low=(S.pantry||[]).filter(pantryLow).length,ci=cartItems();
-  const sub={novedades:'Lo nuevo de Mercadona en tu código postal',lidl:'Ofertas de Lidl',productos:'Elige qué va a la cesta y qué tienes en casa',despensa:'Tus productos de un vistazo',ajustes:'Presupuesto y supermercados'}[tab];
-  let h=`<h1>${tab==='despensa'?'En casa':'Compras'}</h1><p class="sub">${sub}</p>${tab==='despensa'?'':heroStats([[ci.length,'en la cesta'],[eur0(cartTotal()),'cesta'],[(S.pantry||[]).filter(x=>x.n>0).length,'en casa'],[low,'por reponer']])}`;
+  // Se abre desde el engranaje de Hoy: no es una pestaña más
+  if(tab==='ajustes')return`<button class="tz-back" data-act="tab" data-v="hoy"><span aria-hidden="true">←</span> Hoy</button><h1>Supermercados y precios</h1><p class="sub">Dónde compráis y de dónde salen los precios</p>`+vCkAjustes();
+  const sub={lidl:'Ofertas de Lidl',productos:'Elige qué va a la cesta y qué tienes en casa',despensa:'Tus productos de un vistazo'}[tab];
+  let h=`<h1>${tab==='despensa'?'En casa':'Compras'}</h1><p class="sub">${sub||''}</p>`;
   h+=ckSubTabs();
-  h+=({novedades:vCkNovedades,lidl:vCkLidl,productos:vCkProductos,despensa:vCkDespensa,ajustes:vCkAjustes}[tab]||vCkProductos)();
+  h+=({lidl:vCkLidl,productos:vCkProductos,despensa:vCkDespensa}[tab]||vCkProductos)();
   return h+(tab==='despensa'&&ui.panSel?panSelBar():cartBar());
 }
 // Pestañas dentro de Compras
-// La pestaña de ofertas de Lidl está oculta salvo que se active en ⚙️ Ajustes (el código y la lista Lidl se conservan)
+// La pestaña de ofertas de Lidl está oculta salvo que se active en ⚙️ Ajustes › Supermercados y precios (el código y la lista Lidl se conservan)
 const lidlTabOn=()=>!!(S.cook&&S.cook.lidlTab);
 function ckSubTabs(){
-  const tab=ui.ckTab||'lista',tabs=[['lista','📝 Lista'],['productos','🛍️ Productos'],['novedades','🆕 Novedades'],['lidl','🟡 Lidl'],['despensa','🏠 En casa'],['ajustes','⚙️ Ajustes']].filter(([k])=>k!=='lidl'||lidlTabOn());
-  return`<div class="chips ck-tabs" style="--ck-n:${tabs.length}">${tabs.map(([k,l])=>{const n=k==='novedades'?novUnseen():0;return`<button class="chip ${tab===k?'on':''}" data-act="ckTab" data-v="${k}"><span class="ck-tab-icon" aria-hidden="true">${l.split(' ')[0]}</span><span>${l.split(' ').slice(1).join(' ')}</span>${n?` <span class="ck-n">${n}</span>`:''}</button>`}).join('')}</div>`;
+  const tab=ui.ckTab||'lista',tabs=[['lista','📝 Lista'],['productos','🛍️ Productos'],['lidl','🟡 Lidl'],['despensa','🏠 En casa']].filter(([k])=>k!=='lidl'||lidlTabOn());
+  return`<div class="chips ck-tabs" style="--ck-n:${tabs.length}">${tabs.map(([k,l])=>`<button class="chip ${tab===k?'on':''}" data-act="ckTab" data-v="${k}"><span class="ck-tab-icon" aria-hidden="true">${l.split(' ')[0]}</span><span>${l.split(' ').slice(1).join(' ')}</span></button>`).join('')}</div>`;
 }
 function cartBar(){
   const ci=cartItems(),t=cartTotal();
@@ -480,7 +481,7 @@ function vCkNovedades(){
   if(!MC)return`<p class="hint" style="margin-top:14px">Cargando productos de Mercadona…</p>`;
   const ids=novIds(),seen=new Set(ui.novSeen||[]),fresh=ids.filter(id=>!seen.has(id));
   if(fresh.length)setTimeout(()=>{ui.novSeen=ids;try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(e){}},0);
-  let h=mcNotice()+`<p class="hint ck-help">Productos que Mercadona marca como <b>novedad</b> en su tienda online para el CP ${esc(MC.cp||'18210')}, a fecha de ${mcDate()}. Las detectadas más recientemente aparecen primero.${fresh.length&&seen.size?` Hay <b>${fresh.length}</b> nueva${fresh.length>1?'s':''} desde la última vez.`:''}</p>`;
+  let h=`<p class="hint ck-help">Productos que Mercadona marca como <b>novedad</b> en su tienda online para el CP ${esc(MC.cp||'18210')}, a fecha de ${mcDate()}. Las detectadas más recientemente aparecen primero.${fresh.length&&seen.size?` Hay <b>${fresh.length}</b> nueva${fresh.length>1?'s':''} desde la última vez.`:''}</p>`;
   if(!ids.length)return h+`<div class="empty" style="margin-top:12px">Ahora mismo Mercadona no marca ninguna novedad.</div>`;
   const cats=[...new Set(ids.map(id=>MC.byId.get(id)[8]))].sort((a,b)=>a-b),cat=ui.novCat!=null&&cats.includes(ui.novCat)?ui.novCat:null;
   h+=`<div class="chips ck-subs"><button class="chip ${cat==null?'on':''}" data-act="novCat" data-v="">Todo · ${ids.length}</button>${cats.map(c=>`<button class="chip ${cat===c?'on':''}" data-act="novCat" data-v="${c}">${CK_CATEMO[MC.cats[c]]||''} ${esc(MC.cats[c])}</button>`).join('')}</div>`;
@@ -501,7 +502,7 @@ function refreshFocusedProducts(){
   const app=$('#app'),field=$('#qProd'),scroll=app.scrollTop,next=document.createElement('template');
   if(field.value!==(ui.prodQ||''))field.value=ui.prodQ||'';
   next.innerHTML=vCocina();
-  for(const selector of ['#ckProductResults','.hero-stats','.ck-cartbar']){const current=app.querySelector(selector),updated=next.content.querySelector(selector);if(current&&updated){if(selector==='#ckProductResults')replaceProductResults(current,updated);else current.replaceWith(updated)}}
+  for(const selector of ['#ckProductResults','.ck-cartbar']){const current=app.querySelector(selector),updated=next.content.querySelector(selector);if(current&&updated){if(selector==='#ckProductResults')replaceProductResults(current,updated);else current.replaceWith(updated)}}
   const clear=app.querySelector('[data-act="prodClear"]');if(clear)clear.hidden=!field.value;app.scrollTop=scroll;
   try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(e){}
 }
@@ -534,7 +535,8 @@ function productSearchHTML(){
       return h;
     }
   }else{
-    h+=`<div class="chips ck-cats">${[['hab','⭐ Habituales'],['bajadas','🏷️ Bajadas de precio'],...MC.cats.filter(c=>!CK_HIDECAT.test(c)).map(c=>[c,(CK_CATEMO[c]||'')+' '+c]),['higiene','🪥 Higiene']].map(([k,l])=>`<button class="chip ${cat===k?'on':''}" data-act="prodCat" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+    h+=`<div class="chips ck-cats">${[['nov','🆕 Novedades'],['hab','⭐ Habituales'],['bajadas','🏷️ Bajadas de precio'],...MC.cats.filter(c=>!CK_HIDECAT.test(c)).map(c=>[c,(CK_CATEMO[c]||'')+' '+c]),['higiene','🪥 Higiene']].map(([k,l])=>`<button class="chip ${cat===k?'on':''}" data-act="prodCat" data-v="${esc(k)}">${esc(l)}${k==='nov'&&novUnseen()?` <span class="ck-n">${novUnseen()}</span>`:''}</button>`).join('')}</div>`;
+    if(cat==='nov')return h+vCkNovedades();
     if(cat==='hab'){
       const fv=favKeys(cartList()).filter(k=>MC.byId.has(k)),rec=[...new Set([...cartItems().map(i=>i.mid),...(ck().usual||[]),...(S.pantry||[]).map(x=>x.mid)].filter(id=>id&&MC.byId.has(id)&&!fv.includes(id)))];
       if(fv.length)h+=`<h2>⭐ Tus habituales</h2><div class="ck-grid">${fv.map(id=>prodCard(prod(MC.byId.get(id)))).join('')}</div>`;
@@ -731,18 +733,18 @@ function vCkRecetas(){
 
 function vCkAjustes(){
   const c=ck();
-  let h=`<h2>Presupuesto de compra</h2><div class="list ck-set">
-  <div class="row"><div class="row-main">Presupuesto semanal de compra<br><small class="hint">Opcional. De lunes a domingo.</small></div><input class="field" id="ckBudgetW" type="number" inputmode="decimal" min="0" step="5" value="${budgetW()||''}" placeholder="—" style="width:96px;text-align:right"> €</div>
-  <div class="row"><div class="row-main">Presupuesto mensual de compra<br><small class="hint">Opcional. Déjalo vacío para ver solo lo gastado.</small></div><input class="field" id="ckBudgetM" type="number" inputmode="decimal" min="0" step="10" value="${c.budgetM||''}" placeholder="—" style="width:96px;text-align:right"> €</div>
-  <div class="row"><div class="row-main">Código postal de los precios de Mercadona</div><b>${esc((MC&&MC.cp)||'18210')}</b></div>
-</div>
-  <h2>Precios de Mercadona</h2><div class="empty" style="text-align:left">${MC?`${MC.p.length.toLocaleString('es-ES')} productos con los precios de la tienda online de Mercadona para el CP <b>${esc(MC.cp||'18210')}</b> (almacén ${esc(MC.wh)}), del <b>${mcDate()}</b>. Se actualizan solos cada mañana.${mcFresh()?'':' <b>⚠️ Están desactualizados.</b>'}<br><br>Precios con «≈» = estimación. Lo gastado de verdad solo sale de lo que apuntáis o de los tiques.`:'Cargando precios…'}</div>
+  let h=`<h2>Precios de Mercadona</h2><div class="empty" style="text-align:left">${MC?`${MC.p.length.toLocaleString('es-ES')} productos con los precios de la tienda online de Mercadona para el CP <b>${esc(MC.cp||'18210')}</b> (almacén ${esc(MC.wh)}), del <b>${mcDate()}</b>. Se actualizan solos cada mañana.${mcFresh()?'':' <b>⚠️ Están desactualizados.</b>'}<br><br>Precios con «≈» = estimación. Lo gastado de verdad solo sale de lo que apuntáis o de los tiques.`:'Cargando precios…'}</div>
   <h2>Dónde compro</h2><p class="hint" style="margin-top:-4px">Al terminar la compra eliges dónde habéis comprado y lo que habéis pagado: se guardará en el historial de compras.</p><div class="ck-wrap">${c.stores.map((x,i)=>`<button class="chip ${x==='Mercadona'?'on':''}" data-act="ckStoreDel" data-v="${i}">${esc(x)}${x==='Mercadona'?'':' ✕'}</button>`).join('')}<button class="chip add" data-act="ckStoreNew">+ Supermercado</button></div>
-  ${(S.buys||[]).length?`<button class="btn sec" style="width:100%;margin-top:10px" data-act="ckBuys">🧾 Historial de compras</button>`:''}
   <h2>Ofertas de Lidl</h2><label class="row ck-lidl-toggle"><div class="row-main">Mostrar Lidl en Compras<br><small class="hint">La pestaña de ofertas 🟡 Lidl y la lista Lidl. Ocultas no se borra nada.</small></div><input type="checkbox" data-act="ckLidlTab" ${lidlTabOn()?'checked':''} aria-label="Mostrar la pestaña de ofertas de Lidl"></label>
   ${Object.values(S.prices||{}).filter(e=>e.use!==false).length?`<h2>Precios de otros súper</h2>`+ul(Object.values(S.prices).filter(e=>e.use!==false).sort((a,b)=>a.name.localeCompare(b.name,'es')).map(e=>`<li class="row"><div class="row-main" data-act="ckPrice" data-v="${esc(e.name)}"><div class="row-title">${esc(e.name)}</div><div class="row-meta"><span>🏪 ${esc(e.store)}</span><span>${parse(e.at).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</span></div></div><span class="row-side">${eur(e.price)}${e.qtxt?' / '+esc(e.qtxt):e.n?' / '+(e.d==='ud'?e.n+' ud':fmtAmt(e.n,'g')):''}</span></li>`)):''}
 `;
   return h;
+}
+
+// Presupuesto de compra (en Lista › Gastos)
+function budgetSheet(){
+  const num=v=>{const n=parseFloat(String(v).replace(',','.'));return n>0?Math.round(n*100)/100:0};
+  return sheet('🎯 Presupuesto de compra',`<p class="hint">Opcional. Déjalo vacío para ver solo lo gastado.</p><div class="grid2"><div><label for="ckBudgetW">Por semana (€)</label><input class="field" id="ckBudgetW" type="number" inputmode="decimal" min="0" step="5" value="${budgetW()||''}" placeholder="—"></div><div><label for="ckBudgetM">Por mes (€)</label><input class="field" id="ckBudgetM" type="number" inputmode="decimal" min="0" step="10" value="${ck().budgetM||''}" placeholder="—"></div></div>`,{autoFocus:false,onSave:ov=>{const w=num(val(ov,'ckBudgetW')),m=num(val(ov,'ckBudgetM'));S.cook={...(S.cook||{}),budgetW:w,budgetM:m};save();toast('Presupuesto guardado')}});
 }
 
 /* ---------- hojas ---------- */
@@ -1035,15 +1037,14 @@ function weekRow(){
   const w=spentWeek(),b=budgetW(),pct=b?w/b*100:0,st=!b?'':pct>100?'over':pct>=85?'near':'ok';
   return`<button class="ck-week ${st}" data-act="ckBuys"><span class="ck-wk-t"><small>📅 Gastado esta semana</small><b>${eur(w)}</b></span><span class="ck-wk-r">${b?(w<=b?'Quedan '+eur(b-w)+'<br>de '+eur0(b):'Te has pasado<br>'+eur(w-b)):'Sin presupuesto<br>semanal'}</span>${b?`<span class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></span>`:''}${st==='near'?'<small class="ck-mwarn">⚠️ Cerca del presupuesto de la semana</small>':st==='over'?'<small class="ck-mwarn">⛔ Presupuesto de la semana superado</small>':''}</button>`;
 }
-function moneyCard(pend){
-  const c=ck(),m=monthKey(),spent=spentIn(m),est=pend.reduce((a,i)=>a+(i.price||0),0),noPrice=pend.filter(i=>!i.price).length,b=+c.budgetM||0;
+function moneyCard(){
+  const c=ck(),m=monthKey(),spent=spentIn(m),b=+c.budgetM||0;
   const pct=b?spent/b*100:0,st=!b?'':pct>100?'over':pct>=85?'near':'ok';
   return`<div class="ck-money">
-    <div class="ck-mc"><small>🛒 Cesta actual · estimación</small><b>≈ ${eur(est)}</b><span>${pend.length} producto${pend.length===1?'':'s'}${noPrice?` · ${noPrice} sin precio`:''}</span></div>
-    <button class="ck-mc ${st}" data-act="ckBuys"><small>💶 Gastado este mes</small><b>${eur(spent)}</b><span>${b?(spent<=b?'Quedan '+eur(b-spent)+' de '+eur0(b):'Te has pasado '+eur(spent-b)):monthName(m)}</span></button>
+    <button class="ck-mc wide ${st}" data-act="ckBuys"><small>💶 Gastado este mes</small><b>${eur(spent)}</b><span>${b?(spent<=b?'Quedan '+eur(b-spent)+' de '+eur0(b):'Te has pasado '+eur(spent-b)):monthName(m)}</span></button>
     ${b?`<div class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></div>${st==='near'?'<small class="ck-mwarn">⚠️ Os acercáis al presupuesto del mes</small>':st==='over'?'<small class="ck-mwarn">⛔ Presupuesto del mes superado</small>':''}`:''}
     ${weekRow()}
-    <div class="ck-mbtns"><button class="btn sec" data-act="ckSpend">+ Gasto de compra</button><button class="btn sec" data-act="ckTicket">🧾 Tique</button></div>
+    <div class="ck-mbtns"><button class="btn sec" data-act="ckSpend">+ Gasto de compra</button><button class="btn sec" data-act="ckTicket">🧾 Tique</button><button class="btn sec" data-act="ckBuys">📚 Historial de compras</button><button class="btn sec" data-act="ckBudget">🎯 Presupuesto</button></div>
   </div>`;
 }
 function itemRow(i){
@@ -1083,17 +1084,20 @@ function habitAdd(key,lid){
   if(addToList(info.p?{mid:String(key),name:info.p[1],units:1}:{name:info.name,mid:info.manual?'':String(key),units:1},lid))toast('Añadido a la lista');
 }
 function habSection(L){
+  const title=L.id===cartList()?'⭐ Habituales y lo que te puede faltar':'⭐ Habituales';
   const fv=favKeys(L.id),cards=fv.map(k=>{
     const info=habitInfo(k),p=info.p,name=info.name,inL=info.known&&S.items.find(i=>i.listId===L.id&&!i.done&&(sameItem(i,{mid:p?k:'',name})||String(i.mid)===k));
     return`<div class="ck-hab ${inL?'in':''}"><button type="button" class="link" style="width:100%" data-act="habitSchedule" data-v="${esc(k)}" data-lid="${esc(L.id)}" aria-label="Ver habitual ${esc(name)}">${info.img?`<img data-habit-img src="${imgUrl(info.img,120)}" alt="" loading="eager">`:''}<span class="ck-hab0" role="img" aria-label="Sin imagen" ${info.img?'hidden':''}>🛍️</span></button><button class="link" data-act="habitSchedule" data-v="${esc(k)}" data-lid="${esc(L.id)}" aria-label="Configurar reposición de ${esc(name)}"><b>${esc(name)}</b></button>${p?`<small>${eur(p[3])}</small>`:!info.manual?`<small>${info.known?'Fuera del catálogo actual':'Toca para identificarlo'}</small>`:''}${!p&&info.known&&!info.manual?`<button class="link" data-act="repairHabit" data-v="${esc(k)}" data-lid="${esc(L.id)}">Buscar sustituto</button>`:''}
       ${inL?`<button class="ck-hb on" data-act="itemStep" data-id="${inL.id}" data-v="1" aria-label="Uno más de ${esc(name)}">✓ ${inL.units||1} · +</button>`:`<button class="ck-hb" data-act="habAdd" data-v="${esc(k)}" data-lid="${esc(L.id)}">${info.known?'+ Añadir':'Identificar'}</button>`}</div>`});
   const st=S.staples.filter(s=>s.listId===L.id&&!fv.some(k=>matchesStaple(s,{listId:L.id,mid:k.startsWith('n:')?'':k,name:k.startsWith('n:')?k.slice(2):MC?.byId.get(k)?.[1]||''}))).sort((a,b)=>stapleLeft(a)-stapleLeft(b));
-  if(!cards.length&&!st.length)return`<div class="head-row"><h2>⭐ Habituales</h2></div><p class="hint">${L.id===cartList()?'Marca con ☆ los productos que compras siempre (en 🛍️ Productos o tocando un producto de la lista) y aparecerán aquí para añadirlos de un toque.':'Marca con ☆ un producto de «'+esc(listName(L))+'» para guardarlo entre los habituales de esta lista.'}</p>`;
-  return`<div class="head-row"><h2>⭐ Habituales</h2>${L.id===cartList()?'<button class="link" data-act="ckTab" data-v="productos">+ Buscar</button>':''}</div><div class="staples ck-habs">${cards.join('')}${st.map(stapleCard).join('')}<button class="staple new" data-act="newStaple">+ Habitual</button></div>`;
+  if(!cards.length&&!st.length)return`<div class="head-row"><h2>${title}</h2></div><p class="hint">${L.id===cartList()?'Marca con ☆ los productos que compras siempre (en 🛍️ Productos o tocando un producto de la lista) y aparecerán aquí para añadirlos de un toque.':'Marca con ☆ un producto de «'+esc(listName(L))+'» para guardarlo entre los habituales de esta lista.'}</p>`;
+  return`<div class="head-row"><h2>${title}</h2></div><div class="staples ck-habs">${cards.join('')}${st.map(stapleCard).join('')}<button class="staple new" data-act="newStaple">+ Habitual</button></div>`;
 }
 function shopLaterSection(L){
   const entries=(S.shopLater||[]).filter(x=>x.listId===L.id);
-  return `<section style="margin-top:18px"><div class="head-row"><h2>📌 Para tener en cuenta</h2><button class="link" data-act="laterEdit">+ Apuntar</button></div><p class="hint">Cosas que quizá queráis comprar más adelante. No cuentan en la cesta ni en los gastos.</p>${entries.length?ul(entries.map(x=>`<li class="row"><button class="row-main" data-act="laterEdit" data-id="${esc(x.id)}" aria-label="Editar ${esc(x.name)}"><span class="row-title">${esc(x.name)}</span>${x.notes?`<span class="row-meta">${esc(x.notes)}</span>`:''}</button><button class="btn sec" data-act="laterMove" data-id="${esc(x.id)}" aria-label="Pasar ${esc(x.name)} a la compra">A la compra</button></li>`)):'<div class="empty">Apunta aquí lo que quieras valorar o comprar en otra ocasión.</div>'}</section>`;
+  // Solo se enseña (plegado) si ya había algo apuntado: así no se pierde nada
+  if(!entries.length)return'';
+  return `<details class="shop-money"><summary>📌 Para tener en cuenta · ${entries.length}</summary>${ul(entries.map(x=>`<li class="row"><button class="row-main" data-act="laterEdit" data-id="${esc(x.id)}" aria-label="Editar ${esc(x.name)}"><span class="row-title">${esc(x.name)}</span>${x.notes?`<span class="row-meta">${esc(x.notes)}</span>`:''}</button><button class="btn sec" data-act="laterMove" data-id="${esc(x.id)}" aria-label="Pasar ${esc(x.name)} a la compra">A la compra</button></li>`))}</details>`;
 }
 function laterEdit(id){
   const entry=(S.shopLater||[]).find(x=>x.id===id),L=curList();
@@ -1123,8 +1127,9 @@ function shoppingReminderCard(){
   if(curList().id!==cartList())return '';
   const model=shoppingModel(),{suggestions,stats}=model;
   const open=$('#app [data-shopping-suggestions]')?.open;
-  const title=`<summary class="shopping-suggestion-toggle"><h2>¿No se te olvida…?</h2><span class="shopping-suggestion-chevron" aria-hidden="true">⌄</span></summary><div class="shopping-suggestion-content"><div class="shopping-suggestion-heading"><button type="button" class="link" data-act="ckSuggestLearn">Afinar</button></div>`;
-  if(!suggestions.length){const upcoming=model.upcoming[0],learning=model.profiles.some(x=>x.status==='learning');return `<details class="card shopping-suggestions" data-shopping-suggestions ${open?'open':''}>${title}<p class="hint">${stats.products?upcoming?'Por ahora no hay nuevas sugerencias. '+esc(shoppingSuggestionInfo(upcoming).name)+' podría tocar en '+upcoming.daysUntil+' día'+(upcoming.daysUntil===1?'':'s')+'.':learning?'Ya hay '+stats.products+' productos en el historial. Puedes indicar cuánto suelen duraros mientras se aprende la frecuencia.':'Las sugerencias se actualizarán con las próximas compras y con tus respuestas.':'Se irá aprendiendo de los tickets que guardes. No hace falta volver a subir los anteriores.'}</p><button type="button" class="shopping-learning-link" data-act="ckSuggestLearn">Ver lo que está aprendiendo${stats.products?' · '+stats.products+' productos':''}</button></div></details>`}
+  const title=`<summary class="shopping-suggestion-toggle"><h2>Te puede faltar · ${suggestions.length}</h2><span class="shopping-suggestion-chevron" aria-hidden="true">⌄</span></summary><div class="shopping-suggestion-content"><div class="shopping-suggestion-heading"><button type="button" class="link" data-act="ckSuggestLearn">Afinar</button></div>`;
+  // Sin nada que proponer no ocupa sitio: solo el enlace para ver y ajustar lo que va aprendiendo
+  if(!suggestions.length)return stats.products?`<button type="button" class="shopping-learning-link" data-act="ckSuggestLearn">Cada cuánto compráis cada cosa · ver y ajustar</button>`:'';
   return `<details class="card shopping-suggestions" data-shopping-suggestions ${open?'open':''}>${title}<p class="hint">Según tus tickets y las compras guardadas. Comprueba si te queda.</p><div class="shopping-suggestion-list">${suggestions.map(x=>{
     const info=shoppingSuggestionInfo(x);return `<article class="shopping-suggestion" data-suggestion-card="${esc(x.key)}"><button type="button" class="shopping-suggestion-main" data-act="ckSuggest" data-v="settings" data-key="${esc(x.key)}" data-lid="${esc(cartList())}" aria-label="Ajustar recomendación de ${esc(info.name)}">${shoppingSuggestionPhoto(info)}<span><strong>${esc(info.name)}</strong><small>${x.custom?'Recordatorio cada':'Lo compras aproximadamente cada'} ${x.interval} días · ${x.referenceOnly?'fecha de referencia':'última compra'} hace ${x.elapsed} días</small><em>${x.inInventory?'Figura en casa: comprueba si queda':x.confidence==='initial'?'Primer patrón: aún hay pocas compras':x.count+' compras en días distintos'}</em></span></button><div class="shopping-suggestion-actions"><button type="button" class="btn" data-act="ckSuggest" data-v="add" data-key="${esc(x.key)}" data-lid="${esc(cartList())}">+ Añadir${x.suggestedUnits>1?' '+x.suggestedUnits:''}</button><button type="button" class="btn sec" data-act="ckSuggest" data-v="have" data-key="${esc(x.key)}" data-lid="${esc(cartList())}">Todavía tengo</button><button type="button" class="link" data-act="ckSuggest" data-v="skip" data-key="${esc(x.key)}" data-lid="${esc(cartList())}">Hoy no</button></div></article>`
   }).join('')}</div><button type="button" class="shopping-learning-link" data-act="ckSuggestLearn">Aprendiendo de ${stats.purchases} compras · ver y ajustar</button></div></details>`;
@@ -1176,25 +1181,22 @@ function vCompras(){
   loadMC();
   const L=curList(),items=S.items.filter(i=>i.listId===L.id),pend=items.filter(i=>!i.done),dn=items.filter(i=>i.done),total=items.reduce((n,i)=>n+(Number(i.price)||0),0);
   let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs();
-  h+=`<div class="chips shop-lists">${shownLists().map(l=>`<button class="chip ${l.id===L.id?'on':''}" data-act="pickList" data-v="${l.id}">${esc(listName(l))}</button>`).join('')}</div>`;
-  h+=`<div class="shop-current"><div><small>Cesta actual · estimación</small><strong>≈ ${eur(total)}</strong>${dn.length?`<small>En el carro: ${eur(dn.reduce((n,i)=>n+(Number(i.price)||0),0))}</small>`:''}</div><button type="button" class="link" data-act="shopAddFocus">+ Añadir</button>${dn.length?`<button class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div>`;
+  h+=`<div class="chips shop-lists">${shownLists().map(l=>`<button class="chip ${l.id===L.id?'on':''}" data-act="pickList" data-v="${l.id}">${esc(listName(l))}</button>`).join('')}<button class="chip add" data-act="newList">+ Lista</button><button class="chip add" data-act="editList" data-id="${L.id}" aria-label="Editar la lista ${esc(listName(L))}">✏️ Editar</button></div>`;
+  h+=`<div class="shop-current"><div><small>Cesta actual · estimación</small><strong>≈ ${eur(total)}</strong>${dn.length?`<small>En el carro: ${eur(dn.reduce((n,i)=>n+(Number(i.price)||0),0))}</small>`:''}</div>${dn.length?`<button class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div>`;
   // Escribir un producto a mano y añadirlo con foto, arriba: siempre a mano aunque la lista sea larga
-  h+=`<div class="ck-add2"><div class="quick" style="margin-top:12px"><input class="field" id="qItem" placeholder="Añadir producto (busca en Mercadona)" enterkeyhint="done" autocomplete="off" style="flex:2"><input class="field" id="qQty" placeholder="Cant." style="flex:.7"><button class="btn" data-act="quickItem" aria-label="Añadir producto">+</button></div>
-    <div id="qSug" class="ck-qsug"></div>
-    <select class="field" id="qSec" style="margin-top:8px">${S.sections.map(s=>`<option ${s===ui.lastSec?'selected':''}>${esc(s)}</option>`).join('')}</select></div>`;
-  h+=`<button class="btn sec" style="margin-top:12px" data-act="shopPhoto">📷 Añadir producto con foto</button>`;
-  h+=shoppingReminderCard();
-  h+=habSection(L);
+  h+=`<div class="ck-add2"><div class="quick" style="margin-top:12px"><input class="field" id="qItem" placeholder="Añadir producto (busca en Mercadona)" enterkeyhint="done" autocomplete="off" style="flex:2"><button class="btn sec ck-photo" data-act="shopPhoto" aria-label="Añadir con una foto" title="Añadir con una foto">📷</button><button class="btn" data-act="quickItem" aria-label="Añadir producto">+</button></div>
+    <div id="qSug" class="ck-qsug"></div></div>`;
+  h+=habSection(L)+shoppingReminderCard();
   const secs=[...S.sections,...new Set(items.map(i=>i.section).filter(s=>s&&!S.sections.includes(s)))],rows=[];
   secs.forEach(sec=>{const group=items.filter(i=>(i.section||'Otros')===sec);if(group.length){rows.push(`<li class="sec-head">${esc(sec)} · ${group.length}</li>`);rows.push(...group.map(itemRow))}});
   h+=rows.length?`<div class="shop-product-list">${ul(rows)}</div>`:'<div class="empty">Lista vacía. Añade productos o elige tus habituales.</div>';
   if(dn.length)h+='<p class="hint">Al terminar, puedes subir el ticket para comprobar la compra y actualizar lo que hay en casa.</p>';
 
   const expanded=$('#app [data-shop-money]')?.open;
-  h+=`<details class="shop-money" data-shop-money ${expanded?'open':''}><summary>Gastos, tickets y herramientas</summary><button type="button" class="house-inline" data-act="houseSearch">⌕ Buscar en Casa</button>${moneyCard(pend)}<button class="btn sec" data-act="newList">+ Lista</button><button class="btn sec" data-act="editList" data-id="${L.id}">Editar lista</button></details>`;
-  return h+shopLaterSection(L)+histLink();
+  h+=`<details class="shop-money" data-shop-money ${expanded?'open':''}><summary>💶 Gastos · ${eur0(spentIn(monthKey()))} este mes</summary>${moneyCard()}</details>`;
+  // Los tiques a medias se ven siempre, aunque Gastos esté plegado
+  return h+pendingReceiptsHTML()+shopLaterSection(L);
 }
-const histLink=()=>pendingReceiptsHTML()+((S.buys||[]).length?`<button class="btn sec ck-history-link" data-act="ckBuys">🧾 Historial de compras · repetir una compra</button>`:'');
 // Añadir a la lista sin duplicar: si ya está, ofrece sumar una unidad
 function addToList(o,lid){
   const L=lid||curList().id,ex=S.items.find(i=>i.listId===L&&!i.done&&sameItem(i,o));
@@ -1203,10 +1205,17 @@ function addToList(o,lid){
   else S.items.push(Object.assign({id:uid(),listId:L,section:S.secMem[norm(o.name)]||'Otros',qty:'',by:'',done:false,units:1,added:Date.now()},o));
   save();return true;
 }
+// Sección de un producto escrito a mano: la que tuvo la última vez o, si el catálogo lo reconoce, la de su tipo
+function autoSection(name){
+  const saved=S.secMem[norm(name)];if(saved)return saved;
+  const q=MC?words(name):[],p=q.length?searchMC(name,8).find(p=>p.s>0&&allIn(q,words(p.name))):null;
+  return p?ckSection(p,name):'Otros';
+}
 function quickItem(){
   const el=$('#qItem');if(!el)return;const v=el.value.trim();if(!v)return;
-  const sec=$('#qSec').value;ui.lastSec=sec;
-  if(addToList({name:v,qty:$('#qQty').value.trim(),section:sec})){S.secMem[norm(v)]=sec;const current=$('#qItem');if(current)current.value='';$('#qQty').value='';const b=$('#qSug');if(b)b.innerHTML='';save()}
+  // La sección se pone sola (la última que tuvo ese producto o la de su tipo); se cambia tocando el producto
+  const sec=autoSection(v);
+  if(addToList({name:v,section:sec})){const current=$('#qItem');if(current)current.value='';const b=$('#qSug');if(b)b.innerHTML='';save()}
 }
 // Sugerencias de Mercadona mientras se escribe en «Añadir producto»
 function drawQSug(){
@@ -1727,7 +1736,7 @@ function seedPantry(){
 
 /* ---------- acciones ---------- */
 const CK_ACT={
-  shopAddFocus:()=>{const input=$('#qItem');input?.scrollIntoView({block:'center'});input?.focus({preventScroll:true})},
+  ckBudget:()=>budgetSheet(),
   habitSchedule:d=>habitSchedule(d.v,d.lid||curList().id),
   repairHabit:d=>repairHabit(d.v,d.lid||curList().id),
   laterEdit:d=>laterEdit(d.id), laterMove:d=>laterMove(d.id),
@@ -1738,8 +1747,8 @@ const CK_ACT={
   panSelAll:()=>{const f=ui.panF||'todo';let a=S.pantry||[];if(f==='low')a=a.filter(pantryLow);else if(f!=='todo')a=a.filter(x=>(x.loc||'Despensa')===f);const ids=a.map(x=>x.id);ui.panSel=ids.length&&ids.every(id=>(ui.panSel||[]).includes(id))?(ui.panSel||[]).filter(id=>!ids.includes(id)):[...new Set([...(ui.panSel||[]),...ids])];render()},
   panSelRemove:()=>panSelRemove(),
   panSelFinished:()=>panSelFinished(),
-  ckTab:d=>{ui.panSel=null;ui.ckTab=d.v==='recetas'?'lista':d.v;if(ui.ckTab==='novedades')ui.novCat=null;render();$('#app').scrollTop=0},
-  prodCat:d=>{ui.prodCat=d.v;ui.prodSub=null;ui.prodN=40;render();const g=document.querySelector('.ck-cats');if(g)g.querySelector('.on')?.scrollIntoView({inline:'center',block:'nearest'})},
+  ckTab:d=>{ui.panSel=null;ui.ckTab=d.v==='recetas'?'lista':d.v;render();$('#app').scrollTop=0},
+  prodCat:d=>{if(d.v==='nov')ui.novCat=null;ui.prodCat=d.v;ui.prodSub=null;ui.prodN=40;render();const g=document.querySelector('.ck-cats');if(g)g.querySelector('.on')?.scrollIntoView({inline:'center',block:'nearest'})},
   novCat:d=>{ui.novCat=d.v===''?null:+d.v;render()},
   prodMore:()=>{ui.prodN=(ui.prodN||40)+40;render()},
   prodClear:()=>{const f=$('#qProd');ui.prodQ='';ui.prodN=40;clearTimeout(ui._pt);if(f){f.value='';updateProductSearch();f.focus()}else render()},
@@ -1803,8 +1812,6 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='qItem'){clearTimeout(ui._qs);ui._qs=setTimeout(drawQSug,200)}});
 document.addEventListener('change',e=>{
-  if(e.target.id==='ckBudgetW'){const v=parseFloat(e.target.value);ckSet('budgetW',v>0?Math.round(v*100)/100:0)}
-  if(e.target.id==='ckBudgetM'){const v=parseFloat(e.target.value);ckSet('budgetM',v>0?Math.round(v*100)/100:0)}
   if(e.target.id==='ckSort'){ui.recSort=e.target.value;render()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='qVeto')CK_ACT.ckVetoAdd()});

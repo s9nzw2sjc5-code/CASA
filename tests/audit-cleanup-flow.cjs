@@ -76,8 +76,10 @@ const { chromium } = require("playwright"),
 
     // 2) Importantes: documentos, teléfonos y notas; sin recordatorios, mantenimientos ni botón +
     const imp = await p.locator("#app").innerText();
-    assert.match(imp, /Fechas, documentos, teléfonos y notas/);
-    // Fechas importantes a la vista: los recordatorios pasados a Tareas salen aquí; los mantenimientos, no
+    assert.match(imp, /Documentos, teléfonos y notas/);
+    // Las fechas importantes están en Calendario: los recordatorios pasados a Tareas salen aquí; los mantenimientos, no
+    assert.equal(await p.locator(".imp-dates").count(), 0);
+    await tab("semana");
     const impDates = await p.locator(".imp-dates").innerText();
     assert.match(impDates, /Pagar la luz/);
     assert.match(impDates, /Comprar regalo/);
@@ -95,6 +97,7 @@ const { chromium } = require("playwright"),
     assert.doesNotMatch(await p.locator(".imp-dates").innerText(), /Comprar regalo/);
     assert.equal(await p.evaluate(() => S.tasks.some((t) => t.title === "Comprar regalo")), true);
     assert.doesNotMatch(imp, /Mantenimiento de casa|⏰ Recordatorios/);
+    await tab("recordar");
     assert.equal(await p.locator("#fab").isHidden(), true);
     // La ficha del aparato muestra su mantenimiento como tarea y crea otras vinculadas
     await p.locator("#app [data-act=homeHub]").click();
