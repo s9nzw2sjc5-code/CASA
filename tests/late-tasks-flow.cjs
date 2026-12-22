@@ -1,4 +1,4 @@
-// Tareas atrasadas y tareas sueltas «de limpieza»: se ven en Hoy y en Tareas › Para hoy, y se pasan a hoy con un toque.
+// Tareas atrasadas y tareas sueltas «de limpieza»: se ven en Hoy y se pasan a hoy con un toque.
 // Datos sintéticos; sin Firebase ni escrituras externas.
 const { chromium } = require("playwright"),
   assert = require("node:assert/strict"),
@@ -49,15 +49,12 @@ const { chromium } = require("playwright"),
     }
     const hoyPara = p.locator("#app .hsec", { hasText: "Para hoy" });
     assert.match(await hoyPara.innerText(), /Limpiar el coche[\s\S]*Recoger paquete en Correos|Recoger paquete en Correos[\s\S]*Limpiar el coche/);
-    await p.evaluate(() => { ui.view = "tareas"; ui.taskMode = "tasks"; ui.taskView = "hoy"; render(); });
-    const paraHoy = await p.locator(".tz-list").first().innerText();
-    assert.match(paraHoy, /Limpiar el coche/);
-    assert.match(paraHoy, /Recoger paquete en Correos/);
+    const paraHoy = await hoyPara.innerText();
     // La limpieza que se repite sigue siendo sugerencia (no se mete sola en Para hoy)
     assert.doesNotMatch(paraHoy, /Barrer el patio/);
 
-    // 2) Tareas › Para hoy: lo atrasado tiene botón «Hoy» y pasa a hoy
-    await p.locator(".tz-row", { hasText: "Llamar al seguro" }).locator("[data-act=toToday]").click();
+    // 2) Lo atrasado tiene botón «Hoy» y pasa a hoy
+    await p.locator("#app .hsec .row", { hasText: "Llamar al seguro" }).locator("[data-act=toToday]").click();
     assert.equal(await p.evaluate(() => find(S.tasks, "seguro").date), await p.evaluate(() => today()));
 
     // 3) Hoy: lo atrasado se ve y «Todas a hoy» lo pasa de una vez (la limpieza flexible no)

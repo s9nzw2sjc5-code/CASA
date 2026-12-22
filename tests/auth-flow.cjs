@@ -189,7 +189,8 @@ const { chromium } = require("playwright"),
       "Tarea sintética protegida",
     );
     assert.equal(await p.evaluate(() => auditWrites), 0);
-    await p.locator("[data-act=backups]").click();
+    await p.locator("[data-act=ajustes]").click();
+    await p.locator("[data-set=backups]").click();
     const downloading = p.waitForEvent("download");
     await p.locator("#bkDown").click();
     const downloaded = await downloading;
@@ -200,9 +201,10 @@ const { chromium } = require("playwright"),
       "Tarea sintética protegida",
     );
     await p.locator(".overlay [data-s=cancel]").click();
-    await p.locator("[data-act=logout]").click();
+    await p.locator("[data-act=ajustes]").click();
+    await p.locator("[data-set=logout]").click();
     assert.equal(await p.locator("#app").isVisible(), true);
-    await p.locator("[data-act=logout]").click();
+    await p.locator("[data-set=logout]").click();
     await p.getByRole("button", { name: "Entrar", exact: true }).waitFor();
     assert.equal(await p.locator("#app").isVisible(), false);
     assert.equal(

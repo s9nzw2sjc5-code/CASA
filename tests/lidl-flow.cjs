@@ -46,9 +46,12 @@ const fixture = {
     // La pestaña Lidl está oculta por defecto (no se borra): se activa en ⚙️ Ajustes
     assert.equal(await p.locator('#app [data-act=ckTab][data-v="lidl"]').count(), 0, "oculta por defecto");
     assert.equal(await p.evaluate(() => { ui.ckTab = "lidl"; render(); return !!document.querySelector(".lidl-card, .lidl-only-offers"); }), false, "ni entrando directamente");
-    await p.locator('#app [data-act=ckTab][data-v="ajustes"]').first().click();
+    await p.evaluate(() => { ui.view = "hoy"; render(); });
+    await p.locator("[data-act=ajustes]").click();
+    await p.locator("[data-set=ckTab]").click();
     await p.locator("[data-act=ckLidlTab]").click();
     assert.equal(await p.evaluate(() => S.cook.lidlTab), true);
+    await p.evaluate(() => { ui.ckTab = "lista"; render(); });
     await p.locator('#app [data-act=ckTab][data-v="lidl"]').first().click();
     await p.waitForFunction(() => document.querySelectorAll(".lidl-card").length > 0);
 
@@ -119,7 +122,7 @@ const fixture = {
     await p.evaluate(() => { S.lists.push({ id: "mk", name: "🧺 Mercadillo" }); S.items.push({ id: "tom", listId: "mk", name: "Tomates", section: "Fruta y verdura", qty: "", by: "", done: false, units: 1 }); save(); });
     await p.waitForFunction(() => !S.lists.some((l) => /Mercadillo/.test(l.name)));
     assert.deepEqual(await p.evaluate(() => [S.lists.map((l) => l.id).sort().join(), S.items.some((i) => i.id === "tom"), localBackups().some((b) => b.label === "Antes de quitar la lista Mercadillo")]), ["casa,farmacia,lidl,super", false, true]);
-    // Las seis pestañas de Compras caben en una fila, en todas ellas
+    // Las pestañas de Compras caben en una fila, en todas ellas
     await p.setViewportSize({ width: 390, height: 844 });
     for (const tab of ["lista", "productos", "lidl", "despensa"]) {
       await p.evaluate((t) => { ui.ckTab = t; render(); }, tab);
@@ -137,14 +140,15 @@ const fixture = {
     // Se vuelve a ocultar desde Ajustes; la lista Lidl de la compra sigue ahí
     await p.evaluate(() => { ui.ckTab = "ajustes"; render(); });
     await p.locator("[data-act=ckLidlTab]").click();
+    await p.evaluate(() => { ui.ckTab = "lista"; render(); });
     assert.equal(await p.locator('#app [data-act=ckTab][data-v="lidl"]').count(), 0);
-    assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll(".ck-tabs .chip")].map((c) => Math.round(c.getBoundingClientRect().top))).size), 1, "las 5 pestañas en una fila");
+    assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll(".ck-tabs .chip")].map((c) => Math.round(c.getBoundingClientRect().top))).size), 1, "las 3 pestañas en una fila");
     await p.evaluate(() => { ui.ckTab = "lista"; render(); });
     assert.equal(await p.locator('[data-act=pickList][data-v="lidl"]').count(), 0, "la lista Lidl también se oculta");
     assert.equal(await p.evaluate(() => S.lists.some((l) => l.id === "lidl") && S.items.some((i) => i.listId === "lidl")), true, "pero no se borra nada");
     assert.equal(await p.evaluate(() => curList().id), "super", "si estaba abierta la de Lidl, se ve la de Mercadona");
     // Novedades: al tocar una categoría, la fila de categorías se queda donde estaba (no vuelve a la primera)
-    await p.evaluate(() => { ui.view = "compras"; ui.ckTab = "novedades"; ui.novCat = null; render(); });
+    await p.evaluate(() => { ui.view = "compras"; ui.ckTab = "productos"; ui.prodCat = "nov"; ui.novCat = null; render(); });
     const novChip = p.locator(".ck-subs .chip").last();
     if (await p.locator(".ck-subs .chip").count() > 3) {
       await novChip.scrollIntoViewIfNeeded();

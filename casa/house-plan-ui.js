@@ -34,31 +34,26 @@ function houseWxRefresh(force){
 // «hace 5 min», «hace 2 h»…
 const houseWxAge=at=>{const m=Math.max(0,Math.round((Date.now()-at)/60000));return m<1?'ahora':m<60?'hace '+m+' min':'hace '+Math.round(m/60)+' h'};
 const houseWxLink=place=>'https://www.eltiempo.es/'+(CasaHousePlan.norm(place.name).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'')+'.html';
-const houseTipButton=id=>`<button class="tip-inline" data-act="taskTip" data-id="${esc(id)}" aria-label="Cómo hacerlo" title="Cómo hacerlo">💡</button>`;
-// mode: 'forecast' = solo la previsión (Hoy) · 'tips' = solo los consejos de tareas según el tiempo (Tareas) · sin mode = todo
 // Hoy: el tiempo plegable, con el de hoy en el resumen
 function houseWxFold(){
  let sum='Añade la ubicación';
  try{const pl=houseWxPlace(),c=pl&&houseWxFor(pl),d=c&&c.days.find(d=>d.date===today());if(d){const[ic]=CasaHousePlan.sky(d.code);sum=`${ic} ${d.max===null?'–':Math.round(d.max)+'°'} / ${d.min===null?'–':Math.round(d.min)+'°'}${d.rain?' · '+d.rain+'% lluvia':''}`}else if(pl)sum=esc(pl.name)}catch(e){}
- return`<details class="wx-fold la-fold"${ui.wxOpen===true?' open':''}><summary><b>🌦️ El tiempo</b><span class="la-fold-s">${sum}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary>${houseWxCard('forecast')}</details>`;
+ return`<details class="wx-fold la-fold"${ui.wxOpen===true?' open':''}><summary><b>🌦️ El tiempo</b><span class="la-fold-s">${sum}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary>${houseWxCard()}</details>`;
 }
-function houseWxCard(mode){
+// La previsión y, debajo, lo que conviene hacer según el tiempo (todo en Hoy)
+function houseWxCard(){
  const place=houseWxPlace();
  if(!place)return`<section class="wx"><div class="wx-h"><b>🌦️ Tiempo y recomendaciones</b></div><p class="hint">Indica dónde está la casa para ver la previsión y qué conviene hacer cada día: no tender si va a llover, preparar la calefacción cuando llega el frío…</p><button class="btn sec" data-act="wxPlace">Añadir ubicación</button></section>`;
  houseWxRefresh(false);
- let tipsN=0;
  const c=houseWxFor(place),t=today(),days=c?c.days.filter(d=>d.date>=t).slice(0,5):[],temp=v=>v===null?'–':Math.round(v)+'°';
- // Los consejos se pliegan y despliegan (se recuerda cómo se dejaron); abiertos de entrada
- let h=mode==='tips'?`<details class="wx wx-tips" aria-label="Consejos según el tiempo"${ui.wxTipsOpen===false?'':' open'}><summary class="wx-h"><b>🌦️ Consejos según el tiempo%%N%%</b><span class="tz-caret" aria-hidden="true">⌄</span></summary>`:`<section class="wx" aria-label="Tiempo y recomendaciones"><div class="wx-h"><b>🌦️ ${esc(place.name)}</b><button class="wx-sync${houseWxBusy()?' spin':''}" data-act="wxRetry" aria-label="Actualizar el tiempo" title="Actualizar el tiempo"${houseWxBusy()?' disabled':''}>🔄</button><small class="wx-age">${houseWxBusy()?'Actualizando…':c?esc(houseWxAge(c.at)):''}</small><button class="link" data-act="wxPlace">Cambiar</button></div>`;
+ let h=`<section class="wx" aria-label="Tiempo y recomendaciones"><div class="wx-h"><b>🌦️ ${esc(place.name)}</b><button class="wx-sync${houseWxBusy()?' spin':''}" data-act="wxRetry" aria-label="Actualizar el tiempo" title="Actualizar el tiempo"${houseWxBusy()?' disabled':''}>🔄</button><small class="wx-age">${houseWxBusy()?'Actualizando…':c?esc(houseWxAge(c.at)):''}</small><button class="link" data-act="wxPlace">Cambiar</button></div>`;
  if(!days.length)h+=`<p class="hint">${houseWxBusy()?'Cargando la previsión…':esc(houseWx.error||'Todavía no hay previsión.')}</p>${houseWxBusy()?'':'<button class="btn sec" data-act="wxRetry">Reintentar</button>'}`;
  else{
-  if(mode!=='tips')h+=`<div class="wx-days">${days.map(d=>{const[ic,label]=CasaHousePlan.sky(d.code);return`<div class="wx-day${CasaHousePlan.isWet(d)?' wet':''}"><small>${d.date===t?'Hoy':esc(parse(d.date).toLocaleDateString('es-ES',{weekday:'short'}))}</small><span role="img" aria-label="${esc(label)}">${ic}</span><b>${temp(d.max)}</b><small>${temp(d.min)} · ${d.rain??0}%</small></div>`}).join('')}</div>`;
-  const recs=CasaHousePlan.recommendations(S,c.days,t,{relDate,laundry:S.cook?.houseLaundry});tipsN=recs.length;
-  if(mode==='tips'&&!recs.length)h+=`<p class="hint">Hoy el tiempo no cambia nada de tus tareas.</p>`;
-  if(recs.length&&mode!=='forecast')h+=`<ul class="wx-recs">${recs.map(r=>{const tipTask=r.tip&&S.tasks.find(x=>x.id===r.tip);return`<li><span aria-hidden="true">${r.icon}</span><div><p>${esc(r.text)}</p>${r.actions.map(a=>`<button class="btn sec" data-act="wxMove" data-id="${esc(a.id)}" data-date="${esc(a.date)}">${esc(a.label)}</button>`).join('')}${tipTask&&CasaHousePlan.tipFor(tipTask)?houseTipButton(tipTask.id):''}</div></li>`}).join('')}</ul>`;
+  h+=`<div class="wx-days">${days.map(d=>{const[ic,label]=CasaHousePlan.sky(d.code);return`<div class="wx-day${CasaHousePlan.isWet(d)?' wet':''}"><small>${d.date===t?'Hoy':esc(parse(d.date).toLocaleDateString('es-ES',{weekday:'short'}))}</small><span role="img" aria-label="${esc(label)}">${ic}</span><b>${temp(d.max)}</b><small>${temp(d.min)} · ${d.rain??0}%</small></div>`}).join('')}</div>`;
+  const recs=CasaHousePlan.recommendations(S,c.days,t,{relDate,laundry:S.cook?.houseLaundry});
+  if(recs.length)h+=`<ul class="wx-recs">${recs.map(r=>`<li><span aria-hidden="true">${r.icon}</span><div><p>${esc(r.text)}</p>${r.actions.map(a=>`<button class="btn sec" data-act="wxMove" data-id="${esc(a.id)}" data-date="${esc(a.date)}">${esc(a.label)}</button>`).join('')}</div></li>`).join('')}</ul>`;
   if(houseWx.error)h+=`<p class="hint">${esc(houseWx.error)}</p>`;
  }
- if(mode==='tips')return(h+'</details>').replace('%%N%%',tipsN?` · ${tipsN}`:'');
  return h+`<p class="wx-src">Previsión de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="${esc(houseWxLink(place))}" target="_blank" rel="noopener">Ver en eltiempo.es</a></p></section>`;
 }
 function houseWxPlaceSheet(){
@@ -191,37 +186,15 @@ function houseTipsLibrary(){
  const ov=sheet('💡 Consejos de limpieza',`<p class="hint">Cómo hacer cada tarea sin esfuerzo de más. Toca una para verla.</p><div class="tips-lib">${tips.map(([k,tip])=>`<details data-tip="${esc(k)}"><summary>${esc(tip.title)}</summary>${houseTipSteps(tip)}</details>`).join('')}</div>`,{autoFocus:false});
  ov.querySelector('[data-s=cancel]').textContent='Cerrar';return ov;
 }
-/* ---------- calendario de temporada ---------- */
-const houseMonthName=ym=>{const s=new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7))-1,1).toLocaleDateString('es-ES',{month:'long',year:'numeric'});return s.charAt(0).toUpperCase()+s.slice(1)};
-function houseMonthList(ym){
- const items=CasaHousePlan.monthItems(S,ym).filter(x=>forPerson(x.task));
- return items.length?`<ul class="season-list">${items.map(x=>{const p=person(x.task.who);// Casilla para marcarla hecha (o desmarcar una tarea suelta ya hecha); lo hecho en años anteriores o previsto para otro año solo se muestra
-  const canToggle=x.done?canUndoDone(x.task):x.date===x.task.date,label=x.done?'Desmarcar '+x.task.title:'Marcar hecha: '+x.task.title;
-  const check=`<button type="button" class="check round season-check ${x.done?'on':''}" ${canToggle?`data-act="${x.done&&!x.task.done?'undoDone':'toggleTask'}" data-id="${esc(x.task.id)}" aria-label="${esc(label)}"`:`disabled aria-label="${x.done?'Hecha':'Prevista'}"`}></button>`;
-  return`<li class="${x.done?'is-done':''}">${check}<button type="button" class="season-main" data-act="editTask" data-id="${esc(x.task.id)}"><span><b>${esc(x.task.title)}</b><small>${x.done?'Hecho el '+esc(parse(x.date).toLocaleDateString('es-ES',{day:'numeric',month:'long'})):esc(relDate(x.date))}</small></span></button>${CasaHousePlan.tipFor(x.task)?`<button type="button" class="tipbtn" data-act="taskTip" data-id="${esc(x.task.id)}" aria-label="Cómo hacer ${esc(x.task.title)}">💡</button>`:''}</li>`}).join('')}</ul>`:'<p class="hint">Este mes no hay mantenimientos de temporada.</p>';
-}
-// Tareas: resumen por meses, como una guía del año (las tareas siguen en su sección por fecha)
-function houseSeasonSection(){
- if(!S.tasks.some(CasaHousePlan.isSeasonal))return`<section class="season"><div class="head-row"><h2>🗓️ Calendario de temporada</h2></div><p class="hint">Crea el plan de limpieza para ver aquí lo que toca cada mes: radiadores antes del frío, filtros del aire antes del verano…</p><button class="btn sec" data-act="housePlan">🧽 Crear el plan de limpieza</button></section>`;
- const months=CasaHousePlan.nextMonths(today(),ui.seasonAll?12:3);
- return`<section class="season"><div class="head-row"><h2>🗓️ Calendario de temporada</h2><button class="link" data-act="seasonAll">${ui.seasonAll?'Ver menos':'Todo el año'}</button></div><p class="hint">Lo que toca cada mes. También aparece en el Calendario.</p>${months.map((ym,i)=>`<h3 class="season-m">${i===0?'Este mes · ':''}${esc(houseMonthName(ym))}</h3>${houseMonthList(ym)}`).join('')}</section>`;
-}
-// Calendario (vista de mes): lo que toca en el mes que se está viendo
-function houseMonthSection(ym){
- if(!S.tasks.some(CasaHousePlan.isSeasonal))return'';
- return`<section class="season"><div class="head-row"><h2>🗓️ En ${esc(houseMonthName(ym).toLowerCase())} toca</h2></div>${houseMonthList(ym)}</section>`;
-}
 const HOUSE_ACT={
  housePlan:()=>housePlanSheet(),
  houseJoin:()=>houseJoinSheet(),
  tipsLibrary:()=>houseTipsLibrary(),
  taskTip:d=>{const t=S.tasks.find(x=>x.id===d.id);if(t)houseTipSheet(t)},
- seasonAll:()=>{ui.seasonAll=!ui.seasonAll;render()},
  wxPlace:()=>houseWxPlaceSheet(),
  wxRetry:()=>{houseWx.failedAt=0;houseWxRefresh(true);render()},
  wxMove:d=>{const t=S.tasks.find(x=>x.id===d.id);if(!t)return;const r=shiftTasks([d.id],d.date);if(r.blocked){toast('Es urgente ❗: no se puede posponer');return}if(!r.moved)return;save();toastUndo(`«${t.title}» pasada a ${relDate(d.date).toLowerCase()}`)}
 };
 
-// Recordar si los consejos según el tiempo se dejaron plegados o desplegados
+// Recordar si el tiempo se dejó plegado o desplegado
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.wx-fold')){ui.wxOpen=e.target.open;try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(err){}}},true);
-document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.wx-tips')){ui.wxTipsOpen=e.target.open;try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(err){}}},true);
