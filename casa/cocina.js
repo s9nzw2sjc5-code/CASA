@@ -1210,10 +1210,10 @@ function vCompras(){
   let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs()+monthCard();
   h+=`<div class="chips shop-lists">${shownLists().map(l=>`<button class="chip ${l.id===L.id?'on':''}" data-act="pickList" data-v="${l.id}">${esc(listName(l))}</button>`).join('')}<button class="chip add" data-act="newList">+ Lista</button><button class="chip add" data-act="editList" data-id="${L.id}" aria-label="Editar la lista ${esc(listName(L))}">✏️ Editar</button></div>`;
   h+=`<div class="shop-current"><div><small>Cesta actual · estimación</small><strong>≈ ${eur(total)}</strong>${dn.length?`<small>En el carro: ${eur(dn.reduce((n,i)=>n+(Number(i.price)||0),0))}</small>`:''}</div>${dn.length?`<button class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div>`;
-  if(items.length)h+='<button type="button" class="btn shop-go" data-act="shopMode">🛒 Modo compra</button>';
+  h+=`<div class="shop-go-row">${items.length?'<button type="button" class="btn shop-go" data-act="shopMode">🛒 Modo compra</button>':''}<button type="button" class="btn sec shop-go" data-act="scanProduct" aria-label="Escanear código de barras">🔎 Escanear</button></div>`;
   // Escribir un producto a mano y añadirlo con foto, arriba: siempre a mano aunque la lista sea larga
   h+=`<div class="ck-add2"><div class="quick" style="margin-top:12px"><input class="field" id="qItem" placeholder="Añadir producto (busca en Mercadona)" enterkeyhint="done" autocomplete="off" style="flex:2"><button class="btn sec ck-photo" data-act="shopPhoto" aria-label="Añadir con una foto" title="Añadir con una foto">📷</button><button class="btn" data-act="quickItem" aria-label="Añadir producto">+</button></div>
-    <div id="qSug" class="ck-qsug"></div><button type="button" class="btn sec" data-act="scanProduct" style="width:100%;margin-top:8px">🔎 Escanear código de barras</button></div>`;
+    <div id="qSug" class="ck-qsug"></div></div>`;
   h+=habSection(L)+shoppingReminderCard();
   const secs=[...S.sections,...new Set(items.map(i=>i.section).filter(s=>s&&!S.sections.includes(s)))],rows=[];
   secs.forEach(sec=>{const group=items.filter(i=>(i.section||'Otros')===sec);if(group.length){rows.push(`<li class="sec-head">${esc(sec)} · ${group.length}</li>`);rows.push(...group.map(itemRow))}});
