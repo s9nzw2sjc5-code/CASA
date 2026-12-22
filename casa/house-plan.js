@@ -412,8 +412,8 @@
   if(cold&&(cold.min<=6||(cold.max!==null&&cold.max<=14))){
    const t=findTask(state,'radiadores-purgar',/purgar.*radiador/),purged=t&&(t.done||(t.lastDone&&t.lastDone>=plus(today,-150)));
    const when=`Entra el frío (mínima de ${deg(cold.min)} ${fmt(cold.date)})`;
-   if(purged)recs.push({icon:'🔥',text:`${when}: radiadores purgados ✓. Comprueba que la caldera marca su presión habitual antes de encenderla.`,actions:[]});
-   else recs.push({icon:'🔥',text:`${when}: ¿has puesto ya la calefacción? Antes, purga los radiadores y revisa la presión de la caldera.`,actions:t&&!t.done&&t.date>today?[act(t,today,'Hacer hoy')]:[],tip:t?.id});
+   // Ya purgados: no se repite nada en todo el invierno (antes salía «radiadores purgados ✓» cada día de frío).
+   if(!purged)recs.push({icon:'🔥',text:`${when}: ¿has puesto ya la calefacción? Antes, purga los radiadores y revisa la presión de la caldera.`,actions:t&&!t.done&&t.date>today?[act(t,today,'Hacer hoy')]:[],tip:t?.id});
   }
   const frost=soon.find(d=>d.min!==null&&d.min<=0);
   if(frost)recs.push({icon:'❄️',text:`Riesgo de helada ${fmt(frost.date)} (${deg(frost.min)}): protege las plantas del patio y la terraza y no friegues fuera.`,actions:[]});

@@ -21,7 +21,7 @@ cada función, no la versión actual.
 ## Reparto, avisos, copias, caducidades y modo compra (versión 208)
 
 - `casa/reparto.js` (cálculo) y `casa/reparto-ui.js` (aplicarlo): una vez al día, con los datos ya sincronizados, coloca la limpieza atrasada o amontonada (máximo 3 tareas por persona y día). No asigna tareas a nadie. No mueve citas, pagos, urgentes, Ringo, lo básico diario, la colada con su día ni lo puesto a mano (`manualDate`). Se apaga con `S.cook.repartoOff`.
-- **Asignar** (versión 210): solo a mano, en «Para» dentro de la ficha (`task.assigned`). `task.who` es un dato antiguo que la app rellenaba sola y ya no se enseña. `taskOwner(t)` devuelve la persona asignada o vacío.
+- **Asignar** (versión 212): solo a mano, en «Para» dentro de la ficha (`task.assigned`). `task.who` es un dato antiguo que la app rellenaba sola y ya no se enseña. `taskOwner(t)` devuelve la persona asignada o vacío.
 - `pantryExpiring()` da lo que caduca pronto; `repartoSimilar()` las tareas casi iguales.
 - Avisos del móvil: un solo resumen al día y cada cosa avisa una vez. «Lo de mañana», «Elegir» y «Lo elegido» están apagados de serie.
 - La copia diaria solo se da por hecha si la nube la confirma. Si lleva 2 días fallando, se avisa en Hoy.
