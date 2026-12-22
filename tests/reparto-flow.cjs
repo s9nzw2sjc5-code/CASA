@@ -48,6 +48,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   // Caducidades: solo lo que hay en casa y caduca pronto; al acabarse se olvida la fecha
   const exp=await p.evaluate(()=>{const e=n=>addDays(today(),n);S.pantry=[{id:'y',name:'Yogures',n:4,u:'ud',exp:e(1)},{id:'l',name:'Leche',n:1,u:'ud',exp:e(20)},{id:'q',name:'Queso',n:0,u:'ud',exp:e(0)},{id:'v',name:'Pan',n:1,u:'ud',exp:e(-30)},{id:'s',name:'Sin fecha',n:1,u:'ud'}];const a=pantryExpiring().map(x=>x.name+': '+expLabel(x)),n=avisosCtx().expiring(today());markPantryFinished('y','Yogures');return{a,n,left:pantryExpiring().length,exp:find(S.pantry,'y').exp}});
   assert.deepEqual(exp,{a:['Yogures: Caduca mañana'],n:['Yogures'],left:0,exp:''});
+  // Caducidades: una vez en Hoy («Pronto») y en En casa
+  await p.evaluate(()=>{S.cook.repartoOff=false;find(S.pantry,'y').n=4;find(S.pantry,'y').exp=addDays(today(),1);ui.me='yo';ui.view='hoy';save()});
+  assert.equal((await p.locator('#app').innerText()).split('Yogures').length-1,1);assert.match(await p.locator('details.acuerdate').innerText(),/Yogures\s+Caduca mañana/);
+  await p.evaluate(()=>{ui.view='compras';ui.ckTab='despensa';render()});assert.match(await p.locator('.pan-exp').innerText(),/Yogures/);assert.doesNotMatch(await p.locator('.pan-exp').innerText(),/Leche/);
+  // Hoy: lo de cada uno, primero lo de quien mira
+  await p.evaluate(()=>{const T=(id,title,who)=>({id,title,who,date:today(),repeat:'none',notes:'',done:false});S.tasks=[T('j','Llamar al banco','juanma'),T('m','Comprar sellos','yo')];ui.view='hoy';save()});
+  assert.match(await p.locator('.la-tiles').innerText(),/Te toca a ti[\s\S]*Comprar sellos[\s\S]*Le toca a Juanma[\s\S]*Llamar al banco/);
+  await p.evaluate(()=>{ui.me='juanma';render()});assert.match(await p.locator('.la-tiles').innerText(),/Te toca a ti[\s\S]*Llamar al banco[\s\S]*Le toca a Mari[\s\S]*Comprar sellos/);
+  // Tareas → Todas: avisa de las casi iguales solo si las hay; el reparto automático se apaga y se enciende
+  await p.evaluate(()=>{ui.view='tareas';ui.taskView='todas';render()});assert.equal(await p.locator('[data-act=similarTasks]').count(),0);
+  await p.evaluate(()=>{S.tasks.push({...S.tasks[0],id:'x1',title:'Limpiar horno'},{...S.tasks[0],id:'x2',title:'Limpiar el horno'});save()});await p.locator('[data-act=similarTasks]').click();await p.locator('[data-same=no]').click();assert.equal(await p.locator('[data-act=similarTasks]').count(),0);
+  await p.evaluate(()=>{ui.taskView='zonas';render()});await p.locator('[data-act=repartoToggle]').click();assert.equal(await p.evaluate(()=>repartoOn()),false);await p.locator('[data-act=repartoToggle]').click();assert.equal(await p.evaluate(()=>repartoOn()),true);
   assert.deepEqual(errors,[]);console.log('PASS: copia en la nube con aviso, reparto diario con deshacer, turnos, tareas casi iguales y caducidades. Sin Firebase.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 })().catch(e=>{console.error(e);process.exitCode=1});

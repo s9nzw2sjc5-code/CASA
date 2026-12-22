@@ -18,7 +18,7 @@ la app sin conexión a partir de los archivos reales de `casa/` (un `.js` nuevo 
 Las «versión 70», «versión 102»… que aparecen más abajo son el historial de cuándo llegó
 cada función, no la versión actual.
 
-## Reparto, avisos y copias (versión 207)
+## Reparto, avisos, copias, caducidades y modo compra (versión 208)
 
 - `casa/reparto.js` (cálculo) y `casa/reparto-ui.js` (aplicarlo): una vez al día, con los datos ya sincronizados, coloca la limpieza atrasada o amontonada (máximo 3 tareas por persona y día) y da los turnos de la limpieza «de los dos» (`task.turn={day,who}`). No mueve citas, pagos, urgentes, Ringo, lo básico diario, la colada con su día ni lo puesto a mano (`manualDate`). Se apaga con `S.cook.repartoOff`.
 - `repartoToday()` da lo de hoy por persona; `pantryExpiring()` lo que caduca pronto; `repartoSimilar()` las tareas casi iguales.
@@ -707,3 +707,18 @@ de copias de seguridad incompatibles, además del desbordamiento del botón de
 historial en pantallas estrechas. Se añaden recorridos de uso diario y
 acceso privado. Las pruebas utilizan datos sintéticos y no escriben en el
 hogar real; el informe distingue la lectura real de fotos de las simulaciones.
+
+## Orden de la app (versión 207)
+
+Cada cosa está en un solo sitio:
+
+- **Hoy**: el tiempo con sus consejos, lo importante, lo de días anteriores, lo de hoy, Ringo si toca algo,
+  «Pronto» (lo de los próximos días) y, plegado, «¿Te sobra un rato?» con la limpieza que más falta hace.
+- **Tareas**: Por zonas y Todas.
+- **Compras**: Lista, Productos (con Novedades) y En casa. El presupuesto y el historial, en Gastos.
+- **Agenda**: Calendario (con las fechas importantes) y Archivo (documentos, teléfonos y notas).
+- **Ringo**: su propio apartado.
+- **⚙️ en Hoy**: avisos, supermercados y precios, copias de seguridad, actualizar y cerrar sesión.
+
+El temporizador, el aviso a una hora y «Para tener en cuenta» solo se ven si ya hay alguno guardado: no se borra nada.
+Prueba: `tests/orden-nuevo-flow.cjs`.

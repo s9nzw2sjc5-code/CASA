@@ -55,9 +55,6 @@ const { chromium } = require("playwright"),
     assert.equal(hoy.length, 4, "las 4 hechas hoy salen en Hoy: " + JSON.stringify(hoy));
     assert.ok(hoy.some((s) => s.includes("Limpiar cuarto de baño entrada")), "la limpieza marcada desde Hoy sale en Hoy");
     assert.match(await p.locator("#app .la-ring").textContent(), /4\/5/);
-    // Mismo número en Tareas → «Hechas hoy»
-    await p.evaluate(() => { ui.view = "tareas"; ui.taskView = "hoy"; render(); });
-    assert.match(await p.locator("#app .tz-done summary").textContent(), /Hechas hoy · 4/);
     // Y su fecha queda guardada en el historial
     assert.equal(await p.evaluate(() => S.tasks.find((x) => x.id === "c1").lastDone), await p.evaluate(() => today()));
 

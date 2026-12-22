@@ -49,7 +49,7 @@ const { chromium } = require("playwright"),
     const imp = await p.locator("#app .la-next").first().innerText(); // las citas de hoy, en tarjeta oscura
     assert.match(imp, /Ringo: Peluquería/);
     const acu = await p.locator("details.acuerdate").innerText();
-    assert.match(acu, /Acuérdate/);
+    assert.match(acu, /Pronto/);
     assert.match(acu, /Dentista/); assert.match(acu, /Pasado mañana/);
     assert.match(acu, /Pasar la ITV/);
     assert.doesNotMatch(acu, /Baño principal|Boda|Peluquería/);

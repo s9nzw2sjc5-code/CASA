@@ -201,7 +201,7 @@ body[data-view="tareas"] .hero h1{font-size:1.7rem}
 body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 /* Reorganizar pendientes: casillas, acciones en bloque y fecha concreta */
 /* Tareas: «Para hoy · Por zonas · Todas» y la ficha de cada zona */
-.tz-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:2px 0 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.tz-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;margin:2px 0 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
 .tz-seg button{min-height:42px;border-radius:10px;font-weight:600;font-size:.92rem;color:var(--ink)}
 .tz-seg button.on{background:var(--c-tareas);color:#fff;box-shadow:0 2px 8px color-mix(in srgb,var(--c-tareas) 35%,transparent)}
 .tz-count{margin:2px 0 8px;font-size:.95rem;color:var(--ink)}
@@ -214,7 +214,6 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .tz-title{font-weight:600;font-size:.98rem;line-height:1.3;overflow-wrap:anywhere}
 .tz-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.8rem;color:var(--muted)}.tz-meta i{font-style:normal;opacity:.6}
 .tz-min{color:var(--c-tareas);font-weight:600}.tz-wet{color:var(--c-semana);font-weight:600}
-.wx-tips>summary{list-style:none;cursor:pointer;min-height:40px}.wx-tips>summary::-webkit-details-marker{display:none}.wx-tips[open] .tz-caret{transform:rotate(180deg)}.wx-tips:not([open]){padding-bottom:10px}
 .tz-row.is-done .tz-title{text-decoration:line-through;color:var(--muted)}
 .tz-go{flex:none;color:var(--muted);font-size:1.4rem;line-height:1}
 .tz-why{font-size:.82rem;color:var(--ink);opacity:.85;line-height:1.35}.tz-why.late{color:var(--danger);opacity:1}
@@ -715,6 +714,8 @@ body.nav-top .toast{bottom:90px}
 .ck-th{width:40px;height:40px;border-radius:8px;object-fit:contain;background:#fff;flex:none}
 .ck-money{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ck-mc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--surface);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.ck-mc.wide{grid-column:1/-1}
+.ck-photo{flex:none;padding:0 14px}
 .ck-mc small{color:var(--muted);font-size:.74rem;font-weight:600}
 .ck-mc b{font-size:1.3rem;font-weight:800;line-height:1.15}
 .ck-mc span{color:var(--muted);font-size:.76rem}
@@ -730,7 +731,7 @@ body.nav-top .toast{bottom:90px}
 .ck-wk-r{color:var(--muted);font-size:.76rem;text-align:right;line-height:1.3}
 .ck-week .ck-mbar{flex-basis:100%;display:block}
 .ck-week.near .ck-wk-t b{color:#C77700}.ck-week.over .ck-wk-t b{color:var(--danger)}
-.ck-mbtns{grid-column:1/-1;display:flex;gap:8px}
+.ck-mbtns{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ck-mbtns .btn{flex:1;padding:9px 8px;font-size:.86rem;white-space:normal}
 .ck-it{align-items:flex-start;gap:10px;padding:10px 12px}
 .ck-it .check{margin-top:10px}
@@ -772,7 +773,7 @@ body.nav-top .toast{bottom:90px}
 .history-product-pick>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .history-product-pick>b{flex:none;color:var(--muted)}
 .ck-bh{width:100%;text-align:left}
-.ck-history-link{width:100%;margin-top:12px;white-space:normal;line-height:1.4}
+
 .ck-cartbar .ck-cb-t{flex:1}
 .ck-tip{background:var(--accent-soft);border-radius:14px;padding:10px 12px;margin-top:8px;font-size:.92rem}
 details summary{cursor:pointer}
@@ -831,13 +832,25 @@ body[data-view="tareas"] .home-task-modes .chip{flex:1;border:0;border-radius:7p
 body[data-view="tareas"] .home-task-modes .chip.on{background:var(--accent);color:white;box-shadow:none}
 .task-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0}
 .task-toolbar small{color:var(--muted)}.task-toolbar button{min-height:44px}
-.task-options{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:8px 0 16px;padding:0 12px}
-/* Versión de Hoy (sin desplegable): los botones van dentro del recuadro, con aire entre ellos y sin pisar el borde */
-div.task-options{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px}div.task-options>.hint{flex:1 0 100%;margin:10px 0 2px}div.task-options>.btn{flex:1 1 auto;min-height:44px}
-.task-options>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:.87rem;font-weight:600}
-.task-options>summary::after{content:'⌄';margin-left:auto}
-.task-options-list{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding-bottom:10px}
-.task-options-list button{min-height:44px;text-align:left;padding:8px;font-size:.85rem;color:var(--accent);border-radius:6px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.spare{margin:14px 0 6px;display:grid;gap:8px}.spare>.btn{width:100%;min-height:46px}.sug-fold>.hint{margin:0 0 8px}.sug-fold .tz-more{width:100%;margin:10px 0 12px}.sug-fold .tz-list{margin-bottom:12px}.sug-fold[open] .tz-caret{transform:rotate(180deg)}
+.la-tiles .la-who-h{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:6px 2px 0;font-weight:700;font-size:.95rem;color:var(--ink);background:none;border:0;box-shadow:none;padding:0}.la-who-h span{font-size:.78rem;color:var(--muted);background:var(--surface);border-radius:99px;padding:1px 9px}
+.bk-warn{margin:0 0 12px}.pan-exp{margin-top:12px}.pan-exp .list{margin:0}
+.shop-go{width:100%;min-height:52px;margin:0 0 12px;font-size:1.05rem}
+.shop-mode{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);padding-top:env(safe-area-inset-top,0px)}
+.shop-mode header{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 18px 10px;font-size:1.35rem;border-bottom:1px solid var(--line)}.shop-mode header b{min-width:0;overflow-wrap:anywhere}.shop-mode header span{flex:none;font-size:1.05rem;font-weight:700;color:var(--c-compras)}
+.shop-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 90px}.shop-body h3{margin:16px 6px 8px;font-size:.95rem;color:var(--muted)}.shop-body ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.shop-row{display:flex;align-items:center;gap:16px;width:100%;min-height:72px;padding:12px 16px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);text-align:left;touch-action:manipulation}
+.shop-ck{flex:none;width:36px;height:36px;border-radius:11px;border:3px solid var(--c-compras);display:grid;place-items:center;font-size:1.3rem;font-weight:800;color:var(--tab-ink)}.shop-row.on .shop-ck{background:var(--c-compras)}
+.shop-t{flex:1;min-width:0;font-size:1.3rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.shop-t small{display:block;margin-top:2px;font-size:1rem;font-weight:400;color:var(--muted)}.shop-row.on .shop-t{text-decoration:line-through;color:var(--muted)}
+.shop-empty{text-align:center;font-size:1.3rem;padding:36px 10px}
+.shop-mode footer{flex:none;display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line)}.shop-mode footer .btn{flex:1;min-height:56px;font-size:1.1rem}
+body.shopping-now .toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+.soon-tip .soon-ic{font-size:1.4rem;flex:none}.soon-tip .btn{flex:none;min-height:38px;padding:6px 12px;font-size:.82rem;box-shadow:none}
+.hoy-set{flex:none;width:40px;height:40px;margin-left:6px;border-radius:50%;background:var(--surface);border:1px solid var(--line);font-size:1.15rem;display:grid;place-items:center}
+.hoy-date>div:first-child{min-width:0}.hoy-date .la-hi{font-size:clamp(1.2rem,6.2vw,1.6rem)}.hoy-date .la-sub{font-size:.9rem}
+.la-agrid+.la-arows{margin-top:10px}.list+.home-entry{margin-top:16px}
+.set-list{padding:0}.set-row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;text-align:left;color:var(--ink)}.set-list li+li{border-top:1px solid var(--line)}.set-ic{font-size:1.35rem}.set-t{flex:1;min-width:0}.set-t b{display:block;font-weight:600}.set-t small{color:var(--muted)}
+.av-more{margin:10px 0}.av-more>summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;list-style:none}.av-more>summary::-webkit-details-marker{display:none}.av-more[open] .tz-caret{transform:rotate(180deg)}
 body[data-view="tareas"] .list{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:none}
 body[data-view="tareas"] .row{background:transparent;box-shadow:none;min-height:64px;border-radius:0;padding:10px 12px}
 body[data-view="tareas"] .row-title{white-space:normal;overflow-wrap:anywhere;font-size:.93rem}
@@ -916,9 +929,9 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 .la-tile-main{display:flex;flex-direction:column;flex:1;cursor:pointer;min-width:0}
 .la-em{font-size:1.9rem;line-height:1;margin-bottom:8px}
 .la-tile b{font-size:.95rem;line-height:1.22;margin-top:auto;overflow-wrap:anywhere}
-.la-tile small{font-size:.75rem;color:var(--muted);font-weight:600;margin-top:3px}
+.la-tile small{font-size:.75rem;color:var(--muted);font-weight:600;margin-top:3px}.la-tile small.tz-remind{color:var(--c-recordar)}
 .la-tile-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;min-height:24px}
-.la-tile .tomorrow-ic{font-size:1rem;padding:2px;min-height:0}
+.la-tile .tomorrow-ic{width:auto;height:auto;min-height:36px;margin:-6px -6px -6px 0;padding:0 8px;font-size:.78rem;font-weight:700;color:var(--ink);white-space:nowrap;border-radius:12px}
 .la-ck{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--zc) 55%,var(--muted));background:var(--surface);display:grid;place-items:center;font-weight:800;color:#fff;padding:0;min-height:0}
 .la-ck.on{background:#1FAF7A;border-color:#1FAF7A}
 .la-tile.is-done{opacity:.6}.la-tile.is-done b{text-decoration:line-through}
@@ -954,6 +967,7 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 <script src="cleaning-links.js"></script>
 <script src="home-model.js"></script>
 <script src="cocina.js"></script>
+<script src="compra-rapida.js"></script>
 <script src="cleaning-view.js"></script>
 <script src="home-ui.js"></script>
 <script src="household-ui.js"></script>
@@ -1032,9 +1046,12 @@ try{const r=localStorage.getItem(LS);if(r)S=Object.assign(fresh(),JSON.parse(r))
 CasaReceipts.normalizeHistory(S);
 let ui={view:'hoy',taskFilter:'pend',personFilter:'all',list:null,week:0};
 try{const u=localStorage.getItem(LS+'-ui');if(u)ui=Object.assign(ui,JSON.parse(u))}catch(e){}
-// Al abrir la app: siempre en Hoy (y Tareas, si se abre, en «Para hoy»)
-ui.view='hoy';ui.taskView='hoy';ui.taskZone=null;ui.taskMode='tasks';
-if(ui.ckTab==='novedades')ui.novCat=null;
+// Al abrir la app: siempre en Hoy (y Tareas, si se abre, en «Por zonas»)
+ui.view='hoy';ui.taskView='zonas';ui.taskZone=null;ui.taskMode='tasks';
+// Novedades está ahora dentro de Productos y los ajustes de Compras se abren desde el engranaje de Hoy
+if(ui.ckTab==='novedades'){ui.ckTab='productos';ui.prodCat='nov'}
+if(ui.ckTab==='ajustes')ui.ckTab='lista';
+ui.novCat=null;ui.sugOpen=false;
 let prefRef=null,prefsReady=false;setTimeout(()=>{if(!prefsReady){prefsReady=true;render()}},3000);
 let docRef=null,dbRef=null,saveTimer=null,syncState='local',lastSyncAt=0;
 let lastSaved=null,prevState=null;
@@ -1207,9 +1224,7 @@ function taskRow(t,occ,{dayBtns=false}={}){
     t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:'',
     !preview&&lastDoneLabel(t)?`<span class="last-done">🕒 ${lastDoneLabel(t)}</span>`:'',
     typeof remindLabel==='function'&&remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
-    CasaHousePlan.minutesFor(t)?`<span title="Tiempo aproximado">⏱ ${CasaHousePlan.minutesFor(t)} min</span>`:'',
-    // El consejo va en la línea de detalles para no quitarle ancho al título
-    !preview&&CasaHousePlan.tipFor(t)?`<button class="tip-inline" data-act="taskTip" data-id="${t.id}" aria-label="Cómo hacer ${esc(t.title)}" title="Cómo hacerlo">💡</button>`:''
+    CasaHousePlan.minutesFor(t)?`<span title="Tiempo aproximado">⏱ ${CasaHousePlan.minutesFor(t)} min</span>`:''
   ].join('');
   return`<li class="row task-row ${t.done?'is-done':''} ${preview?'ghost':''} ${urgent?'is-urgent':''}">
     <button class="check round ${t.done?'on':''}" ${preview?'disabled aria-label="Repetición prevista"':`data-act="toggleTask" data-id="${t.id}" aria-label="Completar ${esc(t.title)}"`}></button>
@@ -1271,9 +1286,17 @@ function laTile(x,t){
   const z=taskZone(x),done=x.done||x.lastDone===t,min=CasaHousePlan.minutesFor(x),canToggle=done?canUndoDone(x):true;
   const meta=[done?'Hecha'+(typeof tzDoneTime==='function'?tzDoneTime(x):''):(z.id==='otras'?'':z.name),!done&&x.time?x.time:'',!done&&min?min+' min':''].filter(Boolean).join(' · ');
   return`<li class="la-tile ${done?'is-done':''} ${x.urgent&&!done?'is-urgent':''}" style="--zc:${LA_ZC[z.id]||LA_ZC.otras}">
-    <button class="la-ck ${done?'on':''}" ${canToggle?`data-act="toggleTask" data-id="${x.id}"`:'disabled'} aria-label="${done?'Desmarcar':'Completar'} ${esc(x.title)}">${done?'✓':''}</button>
-    <div class="la-tile-main" data-act="editTask" data-id="${x.id}"><span class="la-em" aria-hidden="true">${laIcon(x,z)}</span><b>${x.urgent&&!done?'❗ ':''}${esc(x.title)}</b><small>${esc(meta)}</small></div>
-    <div class="la-tile-foot">${laWho(x)}${!done&&!x.urgent&&x.date===t?`<button class="tomorrow-ic" data-act="toTomorrow" data-id="${x.id}" aria-label="Pasar ${esc(x.title)} a mañana" title="Pasar a mañana">⏭️</button>`:''}</div></li>`;
+    <button class="la-ck ${done?'on':''}" ${canToggle?`data-act="${done&&!x.done?'undoDone':'toggleTask'}" data-id="${x.id}"`:'disabled'} aria-label="${done?'Desmarcar':'Completar'} ${esc(x.title)}">${done?'✓':''}</button>
+    <div class="la-tile-main" data-act="editTask" data-id="${x.id}"><span class="la-em" aria-hidden="true">${laIcon(x,z)}</span><b>${x.urgent&&!done?'❗ ':''}${esc(x.title)}</b><small>${esc(meta)}</small>${!done&&typeof remindLabel==='function'&&remindLabel(x)?`<small class="tz-remind">${esc(remindLabel(x))}</small>`:''}</div>
+    <div class="la-tile-foot">${laWho(x)}${!done&&!x.urgent&&x.date===t?`<button class="tomorrow-ic" data-act="toTomorrow" data-id="${x.id}" aria-label="Pasar ${esc(x.title)} a mañana" title="Pasar a mañana">⏭️ Mañana</button>`:''}</div></li>`;
+}
+// «Para hoy» por persona: primero lo de quien mira, luego lo de los dos y lo de la otra persona; lo hecho, al final
+function laByPerson(rows,t){
+  const isDone=x=>x.done||x.lastDone===t,tiles=l=>l.map(x=>laTile(x,t)).join(''),pend=rows.filter(x=>!isDone(x)),done=rows.filter(isDone);
+  if(typeof repartoOn!=='function'||!repartoOn())return tiles(rows);
+  const people=repartoPeople(),me=people.find(p=>p.id===ui.me),rest=people.filter(p=>p!==me),of=id=>pend.filter(x=>{const o=taskOwner(x,t);return id?o===id:!people.some(p=>p.id===o)});
+  const groups=[...(me?[['Te toca a ti',of(me.id)]]:[]),['Entre los dos',of('')],...rest.map(p=>['Le toca a '+p.name,of(p.id)])].filter(g=>g[1].length);
+  return groups.map(([n,l])=>`<li class="la-who-h">${esc(n)}<span>${l.length}</span></li>${tiles(l)}`).join('')+(done.length?(groups.length?'<li class="la-who-h">Hechas</li>':'')+tiles(done):'');
 }
 function vHoy(){
   const t=today(),d=new Date(),hr=d.getHours(),nowHM=pad(hr)+':'+pad(d.getMinutes());
@@ -1298,7 +1321,7 @@ function vHoy(){
   const todayAppts=apEvs(S.events.filter(e=>occursOn(e,t))).sort((a,b)=>(a.time||'00:00').localeCompare(b.time||'00:00'));
   const todayImpTasks=S.tasks.filter(x=>!x.done&&!x.urgent&&x.date===t&&isImportantTask(x));
   const todayPetAppts=S.pet.filter(x=>!x.urgent&&x.next===t);
-  // «¡Acuérdate!»: lo de los próximos 3 días, para tenerlo presente con antelación
+  // Para «Pronto»: citas y fechas importantes de los próximos 3 días, para tenerlo presente con antelación
   const soon=upcomingAppointments(t,3);
   // Lo urgente (❗) que toca hoy o está atrasado va arriba, en Importante, y no se repite más abajo
   const urgentTasks=S.tasks.filter(x=>x.urgent&&!x.done&&x.date&&x.date<=t).sort((a,b)=>a.date.localeCompare(b.date)),urgentPets=S.pet.filter(x=>{const dd=petDue(x);return x.urgent&&dd&&dd<=t});
@@ -1306,18 +1329,19 @@ function vHoy(){
   const low=S.staples.filter(s=>stapleLow(s)&&!stapleInList(s));
   const pend=S.items.filter(i=>!i.done).length;
   const evs=S.events.filter(e=>occursOn(e,t)).sort((a,b)=>(a.time||'00:00').localeCompare(b.time||'00:00'));
-  const total=now.length+doneToday.length,done=doneToday.length,pct=total?done/total:0;
+  // Cuenta también lo de días anteriores: el mismo número que el globo de Tareas
+  const total=now.length+late.length+doneToday.length,done=doneToday.length,pct=total?done/total:0;
   const C=113.1;
   const stat=(n,l,v)=>`<button class="hstat" data-act="tab" data-v="${v}"><b>${n}</b><small>${l}</small></button>`;
   const msg=S.cook?.lightDay===t?'Hoy, solo lo que has elegido. El resto tiene su hueco.':'Lo básico para hoy. La limpieza a fondo puede esperar a su momento.';
   // Diseño «Tarjetas»: saludo, semana, anillo de progreso, próxima cita y baldosas
   const me=person(ui.me)||S.people[0]||{name:''};
-  const mins=now.reduce((n,x)=>n+(CasaHousePlan.minutesFor(x)||0),0),left=now.length;
+  const mins=[...now,...late].reduce((n,x)=>n+(CasaHousePlan.minutesFor(x)||0),0),left=now.length+late.length;
   const heroT=!total?'Día libre 🌿':done>=total?'¡Todo hecho! 🎉':done?`Vas bien: quedan ${left} 💪`:(left<=4?'Día tranquilo 🌤️':'Día movidito ⚡');
-  const heroS=!total?'Nada pendiente para hoy.':`${plural(left,'tarea','tareas')} por hacer${mins?' · unos '+mins+' min':''}.${S.cook?.lightDay===t?'<br>Solo lo que has elegido.':''}`;
-  const wk=(()=>{const st=addDays(t,-((d.getDay()+6)%7));return Array.from({length:7},(_,i)=>{const day=addDays(st,i),dd=new Date(day+'T12:00:00'),busy=S.tasks.some(x=>!x.done&&x.date===day)||S.events.some(e=>occursOn(e,day));return`<button class="la-day ${day===t?'on':''}" data-act="tab" data-v="semana" aria-label="${dd.toLocaleDateString('es-ES',{weekday:'long',day:'numeric'})}">${'LMXJVSD'[i]}<b>${dd.getDate()}</b>${busy?'<i></i>':''}</button>`}).join('')})();
-  let h=`<div class="la-head hoy-date"><div><h1 class="la-hi">¡Hola${me.name?', '+esc(me.name):''}! 👋</h1><p class="la-sub">${d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="la-avs">${S.people.slice(0,2).map((x,i)=>`<span class="la-av" style="--pc:${laPersonColor(x.id,i)}" title="${esc(x.name)}">${esc((x.name||'?').charAt(0).toUpperCase())}</span>`).join('')}${typeof avisosBell==='function'?avisosBell():''}</div></div>
-    <div class="la-folds">${houseWxFold()}${mamaCard()}</div>
+  const heroS=!total?'Nada pendiente para hoy.':`${plural(left,'tarea','tareas')} por hacer${late.length?`, ${late.length} de ${late.every(x=>x.date===addDays(t,-1))?'ayer':'días anteriores'}`:''}${mins?' · unos '+mins+' min':''}.${S.cook?.lightDay===t?'<br>Solo lo que has elegido.':''}`;
+  const wk=(()=>{const st=addDays(t,-((d.getDay()+6)%7));return Array.from({length:7},(_,i)=>{const day=addDays(st,i),dd=new Date(day+'T12:00:00'),busy=S.tasks.some(x=>!x.done&&x.date===day)||S.events.some(e=>occursOn(e,day));return`<button class="la-day ${day===t?'on':''}" data-act="tab" data-v="semana" data-day="${day}" aria-label="${dd.toLocaleDateString('es-ES',{weekday:'long',day:'numeric'})}">${'LMXJVSD'[i]}<b>${dd.getDate()}</b>${busy?'<i></i>':''}</button>`}).join('')})();
+  let h=`<div class="la-head hoy-date"><div><h1 class="la-hi">¡Hola${me.name?', '+esc(me.name):''}! 👋</h1><p class="la-sub">${d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="la-avs">${S.people.slice(0,2).map((x,i)=>`<span class="la-av" style="--pc:${laPersonColor(x.id,i)}" title="${esc(x.name)}">${esc((x.name||'?').charAt(0).toUpperCase())}</span>`).join('')}${typeof avisosBell==='function'?avisosBell():''}<button class="hoy-set" data-act="ajustes" aria-label="Ajustes" title="Ajustes">⚙️</button></div></div>
+    <div class="la-folds">${houseWxFold()}</div>
     <div class="la-week">${wk}</div>
     <div class="la-hero" aria-label="${done} de ${total} tareas de hoy hechas"><div class="la-ring" style="--p:${Math.round(pct*100)}"><span>${done}/${total}<small>hechas</small></span></div><div><h2>${heroT}</h2><p>${heroS}</p></div></div>`;
   h+=boardMsgCard();
@@ -1331,21 +1355,22 @@ function vHoy(){
   if(otherEv.length)h+=sec('📅',nextEv?'Más eventos hoy':'Eventos de hoy','var(--c-evento)',ul(otherEv.map(e=>eventRow(e,t))));
   const lateRows=late.filter(x=>!x.urgent),nowRows=[...(typeof collapseDups==='function'?collapseDups:(l=>l))(now.filter(x=>!x.urgent&&!todayImpTasks.includes(x))),...doneToday.filter(x=>!now.includes(x))];
   // Lo atrasado se ve aquí mismo, con «Pasar a hoy» en cada una (las 5 más antiguas; el resto, en Tareas)
-  if(lateRows.length){const lr=lateRows.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||"99:99").localeCompare(String(b.time||"99:99")));h+=sec('⚠️','De días anteriores','var(--danger)',ul(lr.slice(0,5).map(x=>taskRow(x))),`${lr.length>1?`<button class="link" data-act="lateAllToday">Todas a hoy</button>`:''}`)+(lr.length>5?`<button class="late-note" data-act="tab" data-v="tareas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lr.length}</b><small>Ver las ${lr.length} en Tareas</small></span><span aria-hidden="true">›</span></button>`:'')}
-  h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?`<ul class="la-tiles">${nowRows.map(x=>laTile(x,t)).join('')}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,'<span class="la-hint">Toca ○ para marcar</span>','la-plain');
+  if(lateRows.length){const lr=lateRows.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||"99:99").localeCompare(String(b.time||"99:99")));h+=sec('⚠️','De días anteriores','var(--danger)',ul(lr.slice(0,5).map(x=>taskRow(x))),`${lr.length>1?`<button class="link" data-act="lateAllToday">Todas a hoy</button>`:''}`)+(lr.length>5?`<button class="late-note" data-act="tab" data-v="tareas" data-tv="todas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lr.length}</b><small>Ver las ${lr.length} en Tareas</small></span><span aria-hidden="true">›</span></button>`:'')}
+  h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?`<ul class="la-tiles">${laByPerson(nowRows,t)}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,'<span class="la-hint">Toca ○ para marcar</span>','la-plain');
   h+=`<div class="quick"><input class="field" id="qTask" placeholder="Añadir tarea para hoy" enterkeyhint="done"><button class="btn" data-act="quickTask">Añadir</button></div>`;
-  if(soon.length)h+=`<details class="hsec imp acuerdate" style="--sc:var(--c-recordar)"${ui.acuClosed?'':' open'}><summary class="hsec-h" data-act="acuToggle"><span class="hsec-ic" aria-hidden="true">🔔</span><h2>¡Acuérdate!!</h2><span class="imp-n">${soon.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="acu-sub">Citas importantes de los próximos 3 días</p>${ul(soon.map(x=>x.row))}</details>`;
-  // El tiempo y sus consejos en lugar del cuadro de notas (las notas se apuntan en Importantes);
-  // un mensaje que haya llegado se sigue viendo
-  h+=timerCard();
-  h+=`<div class="task-options"><p class="hint">Aquí está lo básico y lo que elijas. En Tareas verás sugerencias de lo que más falta hace y cuánto lleva sin hacerse.</p><button class="btn" data-act="tab" data-v="tareas">Elegir qué hago hoy</button><button class="btn sec" data-act="skipCleaningDay">🌙 Hoy no puedo</button></div>`;
+  // Ringo: lo que toca hoy (o va con retraso), a la vista; lo de los próximos días, en «Pronto»
+  const petRows=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)&&!(x.next&&dd>t)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
+  const petNow=petRows.filter(x=>petDue(x)<=t),petSoon=petRows.filter(x=>petDue(x)>t);
+  if(petNow.length)h+=sec('🐶','Ringo hoy','var(--c-ringo)',ul(petNow.map(petRow)),'<button class="link" data-act="tab" data-v="ringo">Ver todo</button>');
   if(repRems.length)h+=sec('⏰','Recordatorios','var(--c-recordar)',ul(repRems.map(remRow)));
-  const petSoon=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
-  if(petSoon.length)h+=sec('🐶','Ringo','var(--c-ringo)',ul(petSoon.map(petRow)),'<button class="link" data-act="tab" data-v="ringo">Ver todo</button>');
+  // «Pronto»: citas, fechas importantes, Ringo y avisos que no se ven ya más arriba, sin repetir nada
+  const soonRows=[...soon,...petSoon.map(x=>({k:petDue(x)+'99:99',row:petRow(x)}))].sort((a,b)=>a.k.localeCompare(b.k)).map(x=>x.row).concat(pantryExpiring(t).map(expRow),soonNudges());
+  if(soonRows.length)h+=`<details class="hsec imp acuerdate" style="--sc:var(--c-recordar)"${ui.acuClosed?'':' open'}><summary class="hsec-h" data-act="acuToggle"><span class="hsec-ic" aria-hidden="true">🔔</span><h2>Pronto</h2><span class="imp-n">${soonRows.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="acu-sub">Lo importante, lo de Ringo y lo que caduca en los próximos días</p>${ul(soonRows)}</details>`;
+  h+=timerCard();
   const nd=S.tasks.filter(x=>!x.done&&!x.date&&(!CasaCleaningPace.cleaning(x)||typeof oneOffTask==='function'&&oneOffTask(x))),pnd=S.pet.filter(x=>!petDue(x)&&!petGroomingCare(x));
-  if(nd.length||pnd.length)h+=sec('📌','Sin fecha','var(--c-hoy)',ul([...nd.slice(0,5).map(x=>taskRow(x)),...pnd.map(petRow)]),nd.length>5?`<button class="link" data-act="tab" data-v="tareas">Ver las ${nd.length}</button>`:'');
+  if(nd.length||pnd.length)h+=sec('📌','Sin fecha','var(--c-hoy)',ul([...nd.slice(0,5).map(x=>taskRow(x)),...pnd.map(petRow)]),nd.length>5?`<button class="link" data-act="tab" data-v="tareas" data-tv="todas">Ver las ${nd.length}</button>`:'');
   if(low.length)h+=sec('🛒','Se está acabando','var(--c-compras)',`<div class="staples">`+low.map(stapleCard).join('')+`</div>`);
-  return h;
+  return h+suggestFold();
 }
 
 /* «Seleccionar varias» (en Todas): null = fuera del modo; Set = tareas marcadas (solo en memoria) */
@@ -1355,7 +1380,9 @@ const byDateTime=(a,b)=>String(a.date||'9').localeCompare(String(b.date||'9'))||
 function taskSections(pend,t){
   // Lo urgente (❗), primero dentro de cada sección
   const tm=addDays(t,1),pm=addDays(t,2),by=f=>pend.filter(f).sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||byDateTime(a,b));
-  return [['De días anteriores',by(x=>x.date&&x.date<t)],['Hoy',by(x=>x.date===t)],['Mañana',by(x=>x.date===tm)],['Próximos días',by(x=>x.date&&x.date>=pm)],['Sin fecha',by(x=>!x.date)]];
+  // La limpieza con retraso va aparte: no es urgente y así no se mezcla con lo que sí lo es
+  const canWait=x=>!!x.date&&x.date<t&&!x.urgent&&typeof softClean==='function'&&softClean(x);
+  return [['De días anteriores',by(x=>x.date&&x.date<t&&!canWait(x))],['Hoy',by(x=>x.date===t)],['Mañana',by(x=>x.date===tm)],['Próximos días',by(x=>x.date&&x.date>=pm)],['Limpieza que puede esperar',by(canWait)],['Sin fecha',by(x=>!x.date)]];
 }
 function reorgRow(t){
   const on=reorgSel.has(t.id),p=person(t.who),late=!!t.date&&t.date<today(),linked=(S.routines||[]).some(r=>r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(t.id));
@@ -1429,6 +1456,7 @@ function vTareasAll(inTabs){
   h+=`<div class="task-toolbar"><small>${esc({pend:'Pendientes',done:'Hechas',all:'Todas'}[ui.taskFilter]||'Pendientes')} · ${ui.personFilter==='all'?'Todos':esc(person(ui.personFilter)?.name||'Conjunto')}</small><button class="link" data-act="taskFilters">Filtrar</button></div>`;
   h+=reorgSel!==null?`<button class="link" data-act="reorgStart">Terminar de seleccionar</button>`:`<button class="link" data-act="reorgStart">☑️ Seleccionar varias para moverlas</button>`;
   if(reorgSel!==null)return h+reorgPanel(pend);
+  h+=similarNote();
   h+=`<div class="quick"><input class="field" id="qNoDate" placeholder="Añadir algo sin fecha" enterkeyhint="done"><button class="btn" data-act="quickNoDate">Añadir</button></div>`;
   const groups=[];
   if(ui.taskFilter!=='done')groups.push(...taskSections(pend,t));
@@ -1436,7 +1464,7 @@ function vTareasAll(inTabs){
   const shown=groups.filter(g=>g[1].length);
   if(!shown.length)h+=`<div class="empty" style="margin-top:16px">${ui.taskFilter==='done'?'Todavía no has completado ninguna tarea.':'No hay tareas. Pulsa + para crear la primera.'}</div>`;
   shown.forEach(([n,a])=>{h+=`<h2>${n}</h2>`+ul(a.map(x=>taskRow(x)))});
-  return h+houseSeasonSection()+(typeof organizeButton==='function'?organizeButton():'');
+  return h+(typeof organizeButton==='function'?organizeButton():'');
 }
 
 function stapleCard(s){
@@ -1461,7 +1489,7 @@ function dayData(d,imp){
 }
 function dayRows(d,imp){const o=dayData(d,imp);const k=v=>v||'99:99';return[...o.es.map(e=>[e.time||'00:00',eventRow(e,d)]),...o.ts.map(x=>[k(x.time),taskRow(x,d)]),...o.rs.map(r=>[k(r.time),remRow(r,d)]),...o.ps.map(x=>[k(x.next?x.time:''),petRow(x)])].sort((a,b)=>a[0].localeCompare(b[0])).map(a=>a[1])}
 function vSemana(){return vMes()}
-const laAgendaSeg=v=>`<div class="la-seg" role="tablist"><button role="tab" class="${v==='semana'?'on':''}" data-act="tab" data-v="semana" aria-selected="${v==='semana'}">📅 Calendario</button><button role="tab" class="${v==='recordar'?'on':''}" data-act="tab" data-v="recordar" aria-selected="${v==='recordar'}">⭐ Importantes</button></div>`;
+const laAgendaSeg=v=>`<div class="la-seg" role="tablist"><button role="tab" class="${v==='semana'?'on':''}" data-act="tab" data-v="semana" aria-selected="${v==='semana'}">📅 Calendario</button><button role="tab" class="${v==='recordar'?'on':''}" data-act="tab" data-v="recordar" aria-selected="${v==='recordar'}">🗂️ Archivo</button></div>`;
 function vMes(){
   const t=today(),now=new Date();
   const first=new Date(now.getFullYear(),now.getMonth()+(ui.month||0),1);
@@ -1481,25 +1509,23 @@ function vMes(){
     const n=o.es.length+o.ts.length+o.rs.length+o.ps.length;
     h+=`<button class="mcell ${d===t?'today':''} ${d===ui.calDay?'sel':''}" data-act="calDay" data-v="${d}" aria-label="${parse(d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}: ${n} elemento${n===1?'':'s'}">${dd}<span class="dots">${dots.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`;
   }
-  h+=`</div><div class="mlegend"><span><i style="background:var(--c-evento)"></i>Eventos</span><span><i style="background:var(--c-recordar)"></i>Recordatorios</span><span><i style="background:var(--c-ringo)"></i>Ringo</span><span><i style="background:var(--c-tareas)"></i>Temporada</span></div><p class="hint">Se muestran los eventos, los recordatorios con fecha concreta, los mantenimientos, las tareas de temporada, las rutinas de limpieza, garantías y documentos con fecha y los cuidados de Ringo. El resto de tareas está en su pestaña.</p>`;
+  h+=`</div><div class="mlegend"><span><i style="background:var(--c-evento)"></i>Eventos</span><span><i style="background:var(--c-recordar)"></i>Recordatorios</span><span><i style="background:var(--c-ringo)"></i>Ringo</span><span><i style="background:var(--c-tareas)"></i>Temporada</span></div>`;
   const sd=parse(ui.calDay),rows=dayRows(ui.calDay,true);
   h+=`<section class="day ${ui.calDay===t?'is-today':''}"><div class="day-h"><b>${sd.toLocaleDateString('es-ES',{weekday:'long'})}</b><span>${sd.getDate()} de ${sd.toLocaleDateString('es-ES',{month:'long'})}</span><button class="link plus" data-act="newEvent" data-date="${ui.calDay}">+ Evento</button></div>${rows.length?ul(rows):`<div class="empty">Libre</div>`}</section>`;
-  // Electrodomésticos, documentos y mantenimientos están en Importantes; aquí solo sus fechas, en su día
-  return h+houseMonthSection(mStart.slice(0,7));
+  // Fechas importantes: son tareas (salen también en Tareas y en su día) marcadas «⭐ Importante»
+  const imp=S.tasks.filter(x=>!x.done&&isImportantTask(x)).sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999'))||String(a.time||'99').localeCompare(String(b.time||'99')));
+  return h+`<section class="imp-dates"><div class="head-row"><h2>⭐ Fechas importantes</h2><button type="button" class="link" data-act="newImportant">+ Añadir</button></div>${imp.length?ul(imp.map(x=>taskRow(x))):'<p class="hint">Apunta aquí lo que no se puede olvidar: pagos, ITV, cumpleaños…</p>'}</section>`;
 }
 
 // Fecha importante: marcada en la ficha, o un recordatorio de antes pasado a Tareas (salvo que se haya desmarcado)
 function isImportantTask(t){if(!t)return false;if(t.important===true)return true;if(t.important===false||t.maintenance||t.planKey)return false;return String(t.id||'').startsWith('rem-')||!!t.fromReminder}
 function vRecordar(){
-  // Importantes guarda la información de la casa; todo lo que hay que hacer está en Tareas
-  const imp=S.tasks.filter(t=>!t.done&&isImportantTask(t)).sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999'))||String(a.time||'99').localeCompare(String(b.time||'99')));
-  let h=laAgendaSeg('recordar')+`<h1>Importantes</h1><p class="sub">Fechas, documentos, teléfonos y notas</p>${heroStats([[imp.length,'fechas'],[(S.documents||[]).filter(d=>!d.archived).length,'documentos'],[(S.contacts||[]).length,'teléfonos'],[S.notes.length,'notas']])}`;
-  // Fechas importantes: son tareas (salen también en Tareas y en el Calendario) marcadas «⭐ Importante»
-  h+=`<section class="imp-dates"><div class="head-row"><h2>📅 Fechas importantes</h2><button type="button" class="link" data-act="newImportant">+ Añadir</button></div>${imp.length?ul(imp.map(x=>taskRow(x))):'<p class="hint">Apunta aquí lo que no se puede olvidar: pagos, citas, ITV, cumpleaños… También saldrá en Tareas y en el Calendario.</p>'}</section>`;
+  // Archivo: la información de la casa que se consulta de vez en cuando (las fechas están en Calendario y lo que hay que hacer, en Tareas)
+  let h=laAgendaSeg('recordar')+`<h1>Archivo</h1><p class="sub">Documentos, teléfonos y notas</p>${heroStats([[(S.documents||[]).filter(d=>!d.archived).length,'documentos'],[(S.contacts||[]).length,'teléfonos'],[S.notes.length,'notas']])}`;
   h+=`<button type="button" class="btn sec home-entry" data-act="homeHub">🗂️ Electrodomésticos y documentos</button>`;
   h+=contactsSection();
   h+=notesSection();
-  h+=`<p class="hint">Revisiones, mantenimientos y lo que hay que hacer están en Tareas. Los de un electrodoméstico también aparecen en su ficha.</p>`;
+  h+=`<button type="button" class="btn sec home-entry" data-act="houseSearch">🔎 Buscar un producto en Casa</button>`;
   return h;
 }
 
@@ -1824,24 +1850,25 @@ function render(){
   // Lo elegido con la versión anterior («elegir para hoy/mañana») pasa a tener esa fecha
   if(typeof picksToDates==='function'&&picksToDates())return;
   const notice=new URLSearchParams(location.search),noticeId=notice.get('noticeId'),noticeKind=notice.get('noticeKind');
-  // Desde el aviso «Elige qué haces hoy»: abrir Limpieza → Para hoy
-  if(notice.get('open')==='elegir'){history.replaceState(null,'',location.pathname+location.hash);ui.view='tareas';ui.taskMode='tasks';ui.taskView='hoy';ui.taskZone=null}
+  // Desde el aviso «Elige qué haces hoy»: abrir Hoy con «¿Te sobra un rato?» desplegado
+  if(notice.get('open')==='elegir'){history.replaceState(null,'',location.pathname+location.hash);ui.view='hoy';ui.sugOpen=true;setTimeout(()=>$('#app .sug-fold')?.scrollIntoView({block:'start'}),0)}
   if(noticeId&&['task','reminder'].includes(noticeKind)&&find(noticeKind==='task'?S.tasks:S.reminders,noticeId)){history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>answerNotice({kind:noticeKind,id:noticeId}),0)}
   const v={hoy:vHoy,tareas:vTareas,compras:()=>ui.ckTab&&ui.ckTab!=='lista'?vCocina():vCompras(),semana:vSemana,recordar:vRecordar,ringo:vRingo}[ui.view]||vHoy;
   const keepFocus=document.activeElement&&document.activeElement.id;
   const keepScroll=$('#app').scrollTop;
   // Filas de botones que se deslizan de lado (categorías, listas…): se quedan donde estaban al volver a pintar
   const rowsKey=[ui.view,ui.ckTab,ui.taskView,ui.taskMode].join('|'),keepRows=render._rowsKey===rowsKey?[...document.querySelectorAll('#app .chips')].map(el=>[el.className,el.scrollLeft]):[];render._rowsKey=rowsKey;
-  const keepVals={};['qTask','qItem','qQty','qNoDate','qHist','qNote','qNoteR','qRec','qVeto','reorgDate','reorgAway','qLidl'].forEach(k=>{const el=$('#'+k);if(el)keepVals[k]=el.value});
+  const keepVals={};['qTask','qItem','qNoDate','qHist','qNote','qNoteR','qRec','qVeto','reorgDate','reorgAway','qLidl'].forEach(k=>{const el=$('#'+k);if(el)keepVals[k]=el.value});
   if(typeof CasaAvisos!=='undefined'&&typeof avisosCtx==='function'){CasaAvisos.relay(avisosCtx);CasaAvisos.heal(avisosCtx);CasaAvisos.schedule(avisosCtx)}
   document.body.dataset.view=ui.view;document.body.dataset.shopping=ui.view==='compras'&&(!ui.ckTab||ui.ckTab==='lista')?'list':'';
-  replaceAppContent((syncState==='ro'?`<div class="empty" style="border-color:var(--danger);color:var(--danger);margin-bottom:14px;text-align:left">No tienes permiso para guardar cambios: lo que añadas no llegará a la otra persona. Pide que te inviten como Editora o Colaboradora y vuelve a abrir la app.</div>`:'')+v().replace(/<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>(<div class="hero-stats">[\s\S]*?<\/div>)?/,'<header class="hero"><h1>$1</h1><p class="sub">$2</p>$3</header>')+`<p class="sync"><span id="sync">${syncText()}</span><br><button class="link" style="font-size:.8rem;margin-top:6px" data-act="backups">Copias de seguridad</button><br><span>Versión ${APP_VERSION}</span> · <button class="link" data-act="refreshApp">Actualizar Casa</button>${window.casaLogout?'<br><button class="link" style="font-size:.8rem;margin-top:6px" data-act="logout">Cerrar sesión</button>':''}</p>`);
+  replaceAppContent((syncState==='ro'?`<div class="empty" style="border-color:var(--danger);color:var(--danger);margin-bottom:14px;text-align:left">No tienes permiso para guardar cambios: lo que añadas no llegará a la otra persona. Pide que te inviten como Editora o Colaboradora y vuelve a abrir la app.</div>`:'')+v().replace(/<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>(<div class="hero-stats">[\s\S]*?<\/div>)?/,'<header class="hero"><h1>$1</h1><p class="sub">$2</p>$3</header>')+`<p class="sync"><span id="sync">${syncText()}</span></p>`);
   backupWarn();
+  shopModeDraw();
   Object.entries(keepVals).forEach(([k,v])=>{const el=$('#'+k);if(el)el.value=v});
   if(keepVals.qItem)drawQSug();
   $('#app').scrollTop=keepScroll;
   {const seen={};document.querySelectorAll('#app .chips').forEach(el=>{const k=el.className,i=seen[k]=(seen[k]||0);seen[k]++;const prev=keepRows.filter(r=>r[0]===k)[i];if(prev&&prev[1])el.scrollLeft=prev[1]})}
-  if(keepFocus&&['qTask','qItem','qQty','qNoDate','qHist','qNote','qNoteR','qRec','qVeto','qProd'].includes(keepFocus)){const el=$('#'+keepFocus);if(el)el.focus({preventScroll:true})}
+  if(keepFocus&&['qTask','qItem','qNoDate','qHist','qNote','qNoteR','qRec','qVeto','qProd'].includes(keepFocus)){const el=$('#'+keepFocus);if(el)el.focus({preventScroll:true})}
   updSync();
   const t=today();
   // Tareas: lo fijo de hoy y lo elegido sin hacer (la limpieza sin elegir no suma)
@@ -1953,7 +1980,7 @@ function taskSheet(t,date,extra){
     <div id="f_cw" style="display:none;gap:6px;margin-top:8px;align-items:center"><span>Cada</span><input class="field" type="number" min="1" inputmode="numeric" id="f_ce" value="${t.every||''}" style="width:72px;flex:none"><select class="field" id="f_cu">${opt(Object.entries(UNITS),t.unit||'m')}</select></div>
     <div id="calcRep" class="summary" style="display:none"></div>
     <div class="ts-flags"><label class="urgent-check" title="Urgente" data-cap="Urgente"><input type="checkbox" id="f_u" aria-label="Urgente" ${t.urgent?'checked':''}><span aria-hidden="true">❗</span></label>
-    <label class="urgent-check imp-check" title="Verla en Importantes" data-cap="Importante"><input type="checkbox" id="f_imp" aria-label="Fecha importante: verla en Importantes" ${isImportantTask(t)?'checked':''}><span aria-hidden="true">⭐</span></label>
+    <label class="urgent-check imp-check" title="Verla en Fechas importantes" data-cap="Importante"><input type="checkbox" id="f_imp" aria-label="Fecha importante: verla en la Agenda" ${isImportantTask(t)?'checked':''}><span aria-hidden="true">⭐</span></label>
     ${!n&&!t.done?`<label class="ts-move" data-cap="Otra fecha" title="Mover a otra fecha"><input type="date" data-ts-move aria-label="Mover a otra fecha" value="${t.date||today()}"><span aria-hidden="true">📅</span></label>`:''}
     ${!n&&!t.done?`<button type="button" class="tomorrow-ic ts-tomorrow" data-cap="A mañana" data-ts-tomorrow aria-label="Pasar a mañana" title="Pasar a mañana">⏭️</button>`:''}
     ${CasaHousePlan.tipFor(t)?`<button type="button" class="tip-inline ts-tip" data-cap="Consejo" data-ts-tip aria-label="Cómo hacerlo" title="Cómo hacerlo">💡</button>`:''}</div>
@@ -2120,7 +2147,7 @@ function noteBox(){
 }
 function saveNote(id){
   const el=$('#'+id);const v=el&&el.value.trim();if(!v)return;
-  S.notes.push({id:uid(),text:v,at:Date.now(),by:ui.me||''});el.value='';save();toast('Nota guardada en Importantes → Notas guardadas');
+  S.notes.push({id:uid(),text:v,at:Date.now(),by:ui.me||''});el.value='';save();toast('Nota guardada en Agenda → Archivo');
 }
 function sendMsg(){
   const el=$('#qNote');const v=el&&el.value.trim();if(!v){toast('Escribe el mensaje');return}
@@ -2136,7 +2163,7 @@ function whoAmI(then){
 function notesSection(){
   const list=S.notes.slice().sort((a,b)=>b.at-a.at);
   let h=`<h2>📝 Notas guardadas</h2><div class="quick" style="margin:0 0 10px"><input class="field" id="qNoteR" placeholder="Nueva nota" enterkeyhint="done"><button class="btn" data-act="saveNote" data-v="qNoteR">Guardar</button></div>`;
-  if(!list.length)return h+`<div class="empty">Las notas que guardes con 📌 (aquí o arriba en «Hoy») quedan aquí.</div>`;
+  if(!list.length)return h+`<div class="empty">Las notas que guardes quedan aquí.</div>`;
   return h+ul(list.map(n=>{const p=person(n.by);return`<li class="row"><div class="row-main" data-act="editNote" data-id="${n.id}"><div class="row-title note-t">${esc(n.text)}</div><div class="row-meta"><span>${ago(n.at)}</span>${p?`<span class="who">${esc(p.name)}</span>`:''}</div></div></li>`}));
 }
 function noteSheet(n){
@@ -2247,9 +2274,9 @@ const ACT={
   petHygiene:d=>{if(!['Baño','Peluquería'].includes(d.v))return;petSheet(S.pet.find(x=>norm(x.name)===norm(d.v)),d.v)},
   answerNotice,
   refreshApp:()=>{location.reload()},
-  // Al entrar en Tareas desde otra pestaña, siempre «Para hoy» (no la zona, Por zonas, Todas ni Rutinas de antes)
+  // Al entrar en Tareas desde otra pestaña, siempre «Por zonas» (o «Todas» si el enlace lo pide), no la zona ni Rutinas de antes
   acuToggle:()=>{ui.acuClosed=!!$('.acuerdate')?.open},
-  tab:d=>{if(d.v==='tareas'&&ui.view!=='tareas'){ui.taskView='hoy';ui.taskZone=null;ui.taskMode='tasks'}ui.view=d.v;reorgSel=null;if(d.v==='compras'){autoStaples();autoPantry();if(ui.ckTab==='novedades')ui.novCat=null}render();$('#app').scrollTop=0},
+  tab:d=>{if(d.v==='tareas'&&ui.view!=='tareas'){ui.taskView=d.tv||'zonas';ui.taskZone=null;ui.taskMode='tasks'}ui.view=d.v;reorgSel=null;if(d.v==='compras'){autoStaples();autoPantry();ui.novCat=null;if(ui.ckTab==='ajustes')ui.ckTab='lista'}if(d.v==='semana'&&d.day){const a=parse(today()),b=parse(d.day);ui.month=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();ui.calDay=d.day}render();$('#app').scrollTop=0},
   quickTask, quickItem, quickNoDate,
   toggleTask:d=>{
     const task=find(S.tasks,d.id);if(!task)return;const repeating=!task.done&&task.repeat&&task.repeat!=='none',wasDone=task.done;
@@ -2318,7 +2345,7 @@ document.addEventListener('keydown',e=>{
   if(e.target.id==='qTask')quickTask();
   if(e.target.id==='qNoDate')quickNoDate();
   if(e.target.id==='qNoteR')saveNote('qNoteR');
-  if(e.target.id==='qItem'||e.target.id==='qQty')quickItem();
+  if(e.target.id==='qItem')quickItem();
 });
 {let fabY=0;$('#app').addEventListener('scroll',e=>{const y=e.target.scrollTop,d=y-fabY;if(Math.abs(d)<6&&y>60)return;document.body.classList.toggle('fab-away',d>0&&y>60);fabY=y},{passive:true})}
 $('#fab').addEventListener('click',()=>{ui.view==='hoy'?addChooser(today()):ui.view==='semana'?eventSheet(null,ui.calDay):ui.view==='recordar'?remSheet(null):ui.view==='ringo'?(ui.ringoTab==='hist'?histSheet(null):petSheet(null)):taskSheet(null)});

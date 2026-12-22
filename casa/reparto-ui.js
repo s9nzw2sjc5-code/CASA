@@ -52,4 +52,6 @@ function repartoSimilarSheet(){
   if(repartoSimilar().length)repartoSimilarSheet()});
  return ov;
 }
-Object.assign(TASKS_ACT,{similarTasks:()=>repartoSimilarSheet()});
+// En Tareas → Todas, solo si las hay
+function similarNote(){const n=repartoSimilar().length;return n?`<button type="button" class="late-note" data-act="similarTasks"><span aria-hidden="true">👯</span><span><b>${n===1?'Hay dos tareas casi iguales':`Hay ${n} parejas de tareas casi iguales`}</b><small>Dime si son la misma</small></span><span aria-hidden="true">›</span></button>`:''}
+Object.assign(TASKS_ACT,{similarTasks:()=>repartoSimilarSheet(),repartoToggle:()=>{S.cook={...(S.cook||{}),repartoOff:!(S.cook&&S.cook.repartoOff)};save();toastUndo(S.cook.repartoOff?'La limpieza ya no se reparte sola':'La limpieza se reparte sola cada día')}});

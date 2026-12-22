@@ -4,7 +4,7 @@
  const plus=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const protectedTask=t=>t.urgent||t.important||t.maintenance||t.fromReminder||String(t.id||'').startsWith('rem-')||t.remind||t.time||/\b(ringo|fuente|medicacion|pastilla|vacuna|veterinario)\b/.test(norm(t.title));
- const cleaning=t=>!protectedTask(t)&&(t.plan==='casa'||t.mamaKey||/limpi|recoger|ordenar|sabanas|toallas|colada|lavadora|tender|doblar|aspirar|fregar|barrer|basura|ventilar|hacer.*cama/.test(norm(t.title)));
+ const cleaning=t=>!protectedTask(t)&&(t.plan==='casa'||t.mamaKey||/limpi|recoger|ordenar|sabanas|toallas|colada|lavadora|tender|doblar|aspirar|fregar|barrer|basura|ventilar|\bpolvo\b|\bmopa\b|hacer.*cama/.test(norm(t.title)));
  const basic=t=>cleaning(t)&&(t.mamaKey||t.repeat==='daily'||/recoger.*cocina|cocina.*recogida|sacar.*basura/.test(norm(t.title)));
  function earliest(t,next){if(!cleaning(t)||!valid(t.lastDone)||!t.repeat||t.repeat==='none')return '';const d=next(t.lastDone,t);return valid(d)&&d>t.lastDone?d:''}
  function repairs(tasks,today,next){return tasks.filter(t=>!t.done&&valid(t.date)&&t.lastDone<=today).flatMap(t=>{const d=earliest(t,next);return d&&t.date<d&&t.date<=today&&d>today?[{id:t.id,from:t.date,to:d}]:[]})}

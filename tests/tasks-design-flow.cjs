@@ -47,34 +47,34 @@ const { chromium } = require("playwright"),
       ui.view = "tareas"; ui.taskMode = "tasks"; ui.taskView = undefined; ui.taskZone = null; ui.personFilter = "all";
       save();
     });
-    const rows = () => p.evaluate(() => [...document.querySelectorAll(".tz-list:not(.tz-done .tz-list) .tz-title")].map((x) => x.textContent));
 
-    // 1) Para hoy (por defecto): lo fijo de hoy (urgentes primero) y, debajo, sugerencias de limpieza para elegir
-    assert.equal(await p.locator(".tz-seg .on").innerText(), "Para hoy");
-    assert.match(await p.locator(".tz-count").innerText(), /3 para hoy · 1 hecha/);
-    const today1 = await p.locator(".tz-list").first().locator(".tz-title").allInnerTexts();
-    assert.deepEqual(today1, ["Limpiar la fuente de Ringo", "Baño principal: inodoro, lavabo, ducha y espejo", "Pagar la luz"], "lo urgente, arriba; lo que toca hoy, en la lista");
-    const sugs = await p.locator(".tz-sug-row .tz-title").allInnerTexts();
-    assert.deepEqual([...sugs].filter((x) => !/^Nevera/.test(x)).sort(), ["Limpiar el espejo"], "lo atrasado; la nevera solo si toca en 3 días");
-    const banoRow = await p.locator(".tz-row", { hasText: "Baño principal" }).innerText();
-    assert.match(banoRow, /Baños[\s\S]*20 min/);
-    assert.match(await p.locator(".tz-row", { hasText: "Limpiar el espejo" }).innerText(), /Baños[\s\S]*Tocaba hace 1 día/);
-    assert.doesNotMatch(await p.locator(".tz-list").first().innerText(), /Juanma|Mari|Conjunto/, "sin quién se encarga");
-    assert.match(await p.locator(".tz-row", { hasText: "fuente" }).innerText(), /Ringo/);
-    assert.match(await p.locator(".tz-done summary").innerText(), /Hechas hoy · 1/);
-    assert.equal(await p.locator("#app .wx").count(), 1, "los consejos según el tiempo (o pedir la ubicación), en Para hoy");
-    // Marcar desde aquí
-    await p.locator('.tz-row [data-act=toggleTask][data-id="luz"]').click();
+    // 1) Hoy: lo urgente arriba, lo fijo de hoy en baldosas, y, plegadas, las sugerencias de limpieza
+    assert.equal(await p.locator(".tz-seg .on").innerText(), "Por zonas", "Tareas se abre en «Por zonas»");
+    assert.deepEqual(await p.locator(".tz-seg button").allInnerTexts(), ["Por zonas", "Todas"]);
+    await p.locator('#tabs [data-v="hoy"]').click();
+    const tiles = () => p.evaluate(() => [...document.querySelectorAll("#app .la-tile:not(.is-done) .la-tile-main b")].map((x) => x.textContent));
+    assert.match(await p.locator(".hsec.imp").first().innerText(), /Limpiar la fuente de Ringo/);
+    assert.deepEqual(await tiles(), ["Baño principal: inodoro, lavabo, ducha y espejo", "Pagar la luz"]);
+    assert.match(await p.locator("#app .la-ring").innerText(), /1\/4/);
+    assert.match(await p.locator("#app .la-tile", { hasText: "Baño principal" }).innerText(), /Baños[\s\S]*20 min/);
+    assert.equal(await p.locator("#app .hsec", { hasText: "De días anteriores" }).count(), 0, "la limpieza atrasada no se amontona: queda en las sugerencias");
+    assert.equal(await p.locator("details.sug-fold").evaluate((d) => d.open), false, "plegadas de entrada");
+    await p.locator("details.sug-fold > summary").click();
+    assert.match(await p.locator(".tz-sug-row", { hasText: "Limpiar el espejo" }).innerText(), /Baños[\s\S]*Tocaba hace 1 día/);
+    await p.locator("details.sug-fold > summary").click();
+    assert.equal(await p.locator("#app .la-tile.is-done").count(), 1);
+    // Marcar y desmarcar desde aquí
+    await p.locator('.la-tile [data-act=toggleTask][data-id="luz"]').click();
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "luz").done), true);
-    assert.match(await p.locator(".tz-count").innerText(), /2 para hoy · 2 hechas/);
-    await p.locator('.tz-done summary').click();
-    await p.locator('.tz-done [data-act=toggleTask][data-id="luz"]').click();
-    assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "luz").done), false, "se desmarca desde Hechas hoy");
+    assert.match(await p.locator("#app .la-ring").innerText(), /2\/4/);
+    await p.locator('.la-tile.is-done [data-act=toggleTask][data-id="luz"]').click();
+    assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "luz").done), false, "se desmarca desde Hoy");
     // Tocar el nombre abre la ficha de siempre
-    await p.locator('.tz-main[data-id="luz"]').click();
+    await p.locator('.la-tile-main[data-id="luz"]').click();
     assert.equal(await p.locator("#f_t").inputValue(), "Pagar la luz");
     await p.locator(".overlay [data-s=cancel]").last().click();
 
+    await p.locator('#tabs [data-v="tareas"]').click();
     // 2) Por zonas: baldosas con lo pendiente y hecho de esta semana (en su etiqueta accesible; el texto pequeño enseña qué toca), y lo próximo
     await p.locator('[data-act=taskView][data-v=zonas]').click();
     const zones = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".tz-zone")].map((z) => [z.querySelector("b").textContent, z.getAttribute("aria-label").slice(z.querySelector("b").textContent.length + 2)])));
@@ -95,9 +95,9 @@ const { chromium } = require("playwright"),
     await p.locator(".tz-back").click();
     assert.equal(await p.locator(".tz-zones").count(), 1);
 
-    // 4) Sin menús: «¿Cambio de planes?» con botones directos y enlaces a Plan y rutinas y Consejos (sin Personas)
+    // 4) Sin menús: «¿Cambio de planes?» con botones directos y enlace a Plan y rutinas (sin Personas)
     assert.equal(await p.locator("[data-act=taskOrganize]").count(), 0);
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".tz-tools .tz-org b")].map((b) => b.textContent).filter((t) => t !== "Repartir lo atrasado")), ["Hoy no puedo", "Me voy unos días"]);
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".tz-tools .tz-org b")].map((b) => b.textContent).filter((t) => t !== "Repartir lo atrasado")), ["Me voy unos días"]);
     await p.locator('[data-act=taskView][data-v=todas]').click();
     await p.locator("#app [data-act=reorgStart]").click();
     assert.equal(await p.locator(".reorg").count(), 1);
@@ -117,22 +117,20 @@ const { chromium } = require("playwright"),
     assert.ok(await p.evaluate(() => [...document.querySelectorAll("#app h2")].some((h) => h.textContent === "Sin fecha")));
     assert.equal(await p.locator("#qNoDate").count(), 1);
 
-    // Filtro de persona: se aplica también en Para hoy y avisa
+    // Filtro de persona: se aplica en Todas
     await p.locator("[data-act=taskFilters]").click(); await p.locator("#taskPerson").selectOption("juanma"); await p.locator(".overlay [data-s=ok]").last().click();
-    await p.locator('[data-act=taskView][data-v=hoy]').click();
-    assert.deepEqual(await rows(), ["Limpiar el espejo"]);
-    assert.match(await p.locator(".tz-person").innerText(), /Viendo solo lo de Juanma/);
-    await p.locator('.tz-person [data-act=pFilter]').click();
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("#app .task-row .row-title")].map((x) => x.textContent)), ["Limpiar el espejo"]);
+    await p.evaluate(() => { ui.personFilter = "all"; render(); });
     for (const w of [390, 320]) {
       await p.setViewportSize({ width: w, height: 800 });
-      for (const v of ["hoy", "zonas"]) { await p.evaluate((v) => { ui.taskView = v; ui.taskZone = null; render(); }, v); assert.equal(await p.evaluate(() => document.body.scrollWidth <= innerWidth + 2), true, v + " a " + w); }
+      for (const v of ["zonas", "todas"]) { await p.evaluate((v) => { ui.taskView = v; ui.taskZone = null; render(); }, v); assert.equal(await p.evaluate(() => document.body.scrollWidth <= innerWidth + 2), true, v + " a " + w); }
     }
-    if (process.env.SHOT) { await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { ui.taskView = "hoy"; render(); }); await p.screenshot({ path: process.env.SHOT }); }
+    if (process.env.SHOT) { await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { ui.taskView = "zonas"; render(); }); await p.screenshot({ path: process.env.SHOT }); }
 
     // Modo oscuro: listas y opciones con fondo oscuro (texto claro legible) en Tareas y en Hoy; ⏭️ sin círculo
     await p.emulateMedia({ colorScheme: "dark" });
-    for (const [view, tv] of [["tareas", "hoy"], ["tareas", "todas"], ["hoy", "hoy"]]) {
-      await p.evaluate(([v, tv]) => { ui.view = v; ui.taskView = tv; ui.taskZone = null; render(); document.querySelectorAll("details.task-options").forEach((d) => (d.open = true)); }, [view, tv]);
+    for (const [view, tv] of [["tareas", "zonas"], ["tareas", "todas"], ["hoy", "zonas"]]) {
+      await p.evaluate(([v, tv]) => { ui.view = v; ui.taskView = tv; ui.taskZone = null; render(); document.querySelectorAll("#app details").forEach((d) => (d.open = true)); }, [view, tv]);
       const bad = await p.evaluate(() => [...document.querySelectorAll("#app .list, #app .task-options, #app .tz-zone, #app .tz-organize")].filter((el) => {
         const m = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number); return m[0] > 200 && m[1] > 200 && m[2] > 200;
       }).map((el) => el.className));
@@ -147,7 +145,7 @@ const { chromium } = require("playwright"),
       S.tasks.push({ id: "o1", title: "Fecha número", date: 1731900000000 }, { id: "o2", title: null, date: addDays(t, -2) }, { id: "o3", title: "Hecha sin fecha", done: true, doneAt: Date.now() }, { id: "o4", title: "Plan raro", plan: "casa", planKey: 5, date: t });
       const bad = [];
       ui.view = "tareas"; ui.taskMode = "tasks";
-      for (const tv of ["hoy", "zonas", "todas"]) { ui.taskView = tv; ui.taskZone = null; render(); if (document.querySelector(".tz-error")) bad.push(tv); }
+      for (const tv of ["zonas", "todas"]) { ui.taskView = tv; ui.taskZone = null; render(); if (document.querySelector(".tz-error")) bad.push(tv); }
       for (const z of TASK_ZONES) { ui.taskZone = z.id; render(); if (!document.querySelector(".tz-page")) bad.push(z.id); }
       ui.taskZone = null; S.tasks = S.tasks.filter((x) => !/^o\d$/.test(x.id)); render();
       return bad;
@@ -189,21 +187,21 @@ const { chromium } = require("playwright"),
     }
     await p.evaluate(() => { ui.taskMode = "tasks"; render(); });
 
-    // Al salir de Tareas y volver, siempre «Para hoy» (aunque estuviera en una zona, Por zonas, Todas o Rutinas)
+    // Al salir de Tareas y volver, siempre «Por zonas» (aunque estuviera en una zona, Por zonas, Todas o Rutinas)
     for (const setup of ['ui.taskView = "zonas"; ui.taskZone = "banos";', 'ui.taskView = "zonas"; ui.taskZone = null;', 'ui.taskView = "todas";', 'ui.taskMode = "routines";']) {
       await p.evaluate(`ui.view = "tareas"; ui.taskMode = "tasks"; reorgSel = null; ${setup} render();`);
       await p.locator('#tabs [data-v="hoy"]').click();
       await p.locator('#tabs [data-v="tareas"]').click();
-      assert.equal(await p.locator(".tz-seg .on").innerText(), "Para hoy", setup);
+      assert.equal(await p.locator(".tz-seg .on").innerText(), "Por zonas", setup);
       assert.equal(await p.locator(".tz-page").count(), 0, setup);
     }
     // Dentro de Tareas sí se mantiene al cambiar entre sus pestañas
-    await p.locator('[data-act=taskView][data-v=zonas]').click();
+    await p.locator('[data-act=taskView][data-v=todas]').click();
     await p.locator('#tabs [data-v="tareas"]').click();
-    assert.equal(await p.locator(".tz-seg .on").innerText(), "Por zonas");
+    assert.equal(await p.locator(".tz-seg .on").innerText(), "Todas");
 
     // Ficha: 📅 solo icono y ⏭️ para pasar a mañana al momento (con deshacer); en lo urgente no se pospone
-    await p.evaluate(() => { S.tasks.push({ id: "tm", title: "Pasar a mañana", date: today(), repeat: "none", done: false }, { id: "tmu", title: "Urgente", date: today(), repeat: "none", urgent: true, done: false }); save(); ui.view = "tareas"; ui.taskView = "hoy"; render(); taskSheet(S.tasks.find((t) => t.id === "tm")); });
+    await p.evaluate(() => { S.tasks.push({ id: "tm", title: "Pasar a mañana", date: today(), repeat: "none", done: false }, { id: "tmu", title: "Urgente", date: today(), repeat: "none", urgent: true, done: false }); save(); ui.view = "tareas"; ui.taskView = "zonas"; render(); taskSheet(S.tasks.find((t) => t.id === "tm")); });
     assert.equal((await p.locator(".overlay .imp-check").innerText()).trim(), "⭐");
     // ❗ y 📅 son solo el icono (sin casilla cuadrada) y se resaltan al activarlos
     for (const id of ["f_u", "f_imp"]) assert.equal(await p.locator("#" + id).evaluate((el) => getComputedStyle(el).opacity), "0", id + " sin casilla visible");
@@ -249,8 +247,7 @@ const { chromium } = require("playwright"),
     assert.ok(sb1.date > (await p.evaluate(() => addDays(today(), 2))), "la siguiente, después de la que tocaba");
     assert.equal(await p.locator(".tz-sug").count(), 0);
     assert.equal(await p.evaluate(() => S.tasks.filter((t) => /barrer/i.test(t.title)).length), 1, "no se duplica");
-    await p.evaluate(() => { ui.view = "tareas"; ui.taskView = "hoy"; render(); });
-    assert.match(await p.locator(".tz-done summary").innerText(), /Hechas hoy/);
+    assert.match(await p.locator("#app .la-tile.is-done", { hasText: "Barrer entrada" }).innerText(), /Hecha/);
     // A su rutina: la nueva entra en la rutina de la parecida, con su misma repetición
     await p.evaluate(() => { ui.view = "hoy"; render(); });
     await p.locator("#qTask").fill("Limpiar baño pequeño");
@@ -291,15 +288,15 @@ const { chromium } = require("playwright"),
     await p.evaluate(() => { S.tasks = S.tasks.filter((t) => !/^sl/.test(t.id) && t.title !== "fregar todo el salón"); S.routines = []; save(); });
 
     // «Vincular a» en la ficha: elegir una zona mete la tarea en la rutina de esa zona (Por zonas)
-    await p.evaluate(() => { S.tasks.push({ id: "vz", title: "fregar todo", date: today(), repeat: "none", who: "yo", notes: "", done: false }); save(); ui.view = "tareas"; ui.taskView = "hoy"; ui.taskZone = null; render(); });
-    assert.match(await p.locator('.tz-row:has([data-id="vz"])').innerText(), /Toda la casa/);
-    await p.locator('.tz-main[data-id="vz"]').click();
+    await p.evaluate(() => { S.tasks.push({ id: "vz", title: "fregar todo", date: today(), repeat: "none", who: "yo", notes: "", done: false }); save(); ui.view = "hoy"; ui.taskZone = null; render(); });
+    assert.match(await p.locator('.la-tile:has([data-id="vz"])').innerText(), /Toda la casa/);
+    await p.locator('.la-tile-main[data-id="vz"]').click();
     assert.match(await p.locator("#f_zone option").first().innerText(), /Automático · Toda la casa/);
     await p.locator("#f_zone").selectOption("salon");
     await p.locator(".overlay [data-s=ok]").click();
     assert.match(await p.locator("#toast").innerText(), /vinculada a Salón y entrada/);
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "vz").tzZone), "salon");
-    await p.locator('[data-act=taskView][data-v=zonas]').click();
+    await p.locator('#tabs [data-v="tareas"]').click();
     await p.locator('.tz-zone[data-v="salon"]').click();
     assert.match(await p.locator(".tz-page").innerText(), /fregar todo/);
     // Volver a «Automático» la quita de esa zona
@@ -309,18 +306,18 @@ const { chromium } = require("playwright"),
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "vz").tzZone), "");
     await p.evaluate(() => { S.tasks = S.tasks.filter((t) => t.id !== "vz"); ui.taskZone = null; save(); });
 
-    // Marcar sin querer una tarea que se repite: «Deshacer» en el aviso y se puede desmarcar en «Hechas hoy»
-    await p.evaluate(() => { S.tasks.push({ id: "rep1", title: "Repetida de prueba", date: today(), repeat: "weekly", who: "yo", notes: "", done: false }); save(); ui.view = "tareas"; ui.taskView = "hoy"; ui.taskZone = null; render(); });
+    // Marcar sin querer una tarea que se repite: «Deshacer» en el aviso y se puede desmarcar en Hoy
+    await p.evaluate(() => { S.tasks.push({ id: "rep1", title: "Repetida de prueba", date: today(), repeat: "weekly", who: "yo", notes: "", done: false }); save(); ui.view = "hoy"; ui.taskZone = null; render(); });
     const orig = await p.evaluate(() => JSON.stringify(S.tasks.find((t) => t.id === "rep1")));
-    await p.locator('.tz-row [data-act=toggleTask][data-id="rep1"]').first().click();
+    await p.locator('.la-tile [data-act=toggleTask][data-id="rep1"]').first().click();
     assert.match(await p.locator("#toast").innerText(), /Hecha\. Próxima/);
     await p.locator(".toast-undo").click();
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.id === "rep1").date), await p.evaluate(() => today()), "Deshacer en el aviso");
-    await p.locator('.tz-row [data-act=toggleTask][data-id="rep1"]').first().click();
-    await p.evaluate(() => { document.querySelector("#toast").classList.remove("show"); document.querySelector(".tz-done").open = true; });
-    await p.locator('.tz-done [data-act=undoDone][data-id="rep1"]').click();
+    await p.locator('.la-tile [data-act=toggleTask][data-id="rep1"]').first().click();
+    await p.evaluate(() => { document.querySelector("#toast").classList.remove("show"); });
+    await p.locator('.la-tile.is-done .la-ck[data-id="rep1"]').click();
     const back = await p.evaluate(() => S.tasks.find((t) => t.id === "rep1"));
-    assert.equal(back.date, await p.evaluate(() => today()), "desmarcada desde Hechas hoy");
+    assert.equal(back.date, await p.evaluate(() => today()), "desmarcada desde Hoy");
     assert.equal(back.undoPrev, undefined);
     assert.equal(await p.evaluate(() => S.tasks.filter((t) => t.title === "Repetida de prueba").length), 1, "sin duplicar");
     // Añadir a una rutina una tarea que ya existe suelta con el mismo nombre: se usa esa, no se crea otra
@@ -340,7 +337,7 @@ const { chromium } = require("playwright"),
       const keys = ["cocina-semanal", "bano-principal", "dormitorio", "salon", "escaleras", "lavadero", "doblar-1", "entrada", "patio", "nevera", "horno"];
       keys.forEach((k, i) => S.tasks.push({ ...base, id: "pr" + i, title: "Acumulada " + i, date: a(-1 - (i % 4)), plan: "casa", planKey: k }));
       S.tasks.push({ ...base, id: "prImp", title: "Pagar el seguro", date: a(-1), repeat: "none", important: true }, { ...base, id: "prUrg", title: "Fuente urgente", date: a(-2), urgent: true });
-      save(); ui.view = "tareas"; ui.taskView = "hoy"; ui.taskZone = null; ui.personFilter = "all"; render();
+      save(); ui.view = "tareas"; ui.taskView = "zonas"; ui.taskZone = null; ui.personFilter = "all"; render();
     });
     await p.locator("#app .tz-tools [data-act=taskPriority]").click();
     // Enseña el reparto por días (empieza hoy solo si hoy aún queda tiempo: depende del día de la semana)
@@ -366,10 +363,9 @@ const { chromium } = require("playwright"),
     assert.equal(await p.evaluate(() => JSON.stringify(S.tasks.map((t) => [t.id, t.date]))), before, "se puede deshacer");
     await p.evaluate(() => { S.tasks = S.tasks.filter((t) => !/^pr/.test(t.id)); save(); });
 
-    // «Mamá dice» en Hoy: saludo, avisos con su botón y la rutina de mañana y noche
-    await p.evaluate(() => { S.tasks = S.tasks.filter((t) => !t.mamaKey); ui.view = "hoy"; ui.mamaOpen = true; render(); });
-    assert.match(await p.locator(".mama summary").innerText(), /Recordatorios de hoy/);
-    assert.ok(await p.locator(".mama li").count() >= 1 && (await p.locator(".mama li").count()) <= 4);
+    // «Pronto» en Hoy reúne lo que viene, sin una tarjeta aparte de recordatorios
+    await p.evaluate(() => { S.tasks = S.tasks.filter((t) => !t.mamaKey); ui.view = "hoy"; render(); });
+    assert.equal(await p.locator("#app .mama").count(), 0);
     await p.evaluate(() => { const h = new Date().getHours(); if (h >= 12 && h < 20) { CasaMama._h = true; } });
     await p.evaluate(() => mamaAddRoutines());
     assert.equal(await p.evaluate(() => S.tasks.filter((t) => t.mamaKey).length), 3);
@@ -378,9 +374,9 @@ const { chromium } = require("playwright"),
     await p.evaluate(() => { S.tasks = S.tasks.filter((t) => !t.mamaKey); save(); });
 
     // Avisos: si el móvil no los permite, se explica por qué (bloqueados o iPhone abierto desde Safari)
-    await p.evaluate(() => { ui.view = "hoy"; ui.mamaOpen = false; render(); });
+    await p.evaluate(() => { ui.view = "hoy"; render(); });
     assert.equal(await p.locator(".hoy-date .avisos-bell").count(), 1, "campanita al lado de la fecha");
-    assert.equal(await p.locator(".mama .avisos-box, .avisos-box").count(), 0, "sin bloque de avisos bajo los recordatorios");
+    assert.equal(await p.locator("#app .avisos-box").count(), 0, "sin bloque de avisos bajo los recordatorios");
     assert.match(await p.evaluate(() => (() => { const d = document.createElement("div"); d.innerHTML = avisosBox(); return d.textContent; })()), /bloqueados en este móvil|Recibir avisos/);
     const iosMsg = await p.evaluate(() => { const pm = window.PushManager; delete window.PushManager; Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", configurable: true }); const t = (() => { const d = document.createElement("div"); d.innerHTML = avisosBox(); return d.textContent; })(); window.PushManager = pm; delete navigator.userAgent; return t; });
     assert.match(iosMsg, /abre Casa desde su icono de la pantalla de inicio/);
@@ -401,7 +397,7 @@ const { chromium } = require("playwright"),
       Object.defineProperty(Notification, "permission", { get: () => "granted", configurable: true }); // en el móvil: permiso concedido
       window.CasaPush.enable = async ({ publicKey, register }) => { if (!publicKey || publicKey.length < 80) throw Error("sin clave"); await register({ endpoint: "https://fcm.googleapis.com/fcm/send/prueba", keys: { p256dh: "a", auth: "b" } }); };
       ui.me = "yo"; // este móvil es de Mari
-      S.tasks.push({ id: "av1", title: "Cita con hora", date: addDays(today(), 1), time: "17:00", repeat: "none", done: false }); save(); ui.view = "hoy"; ui.mamaOpen = true; render();
+      S.tasks.push({ id: "av1", title: "Cita con hora", date: addDays(today(), 1), time: "17:00", repeat: "none", done: false }); save(); ui.view = "hoy"; render();
     });
     await p.locator(".avisos-bell").click();
     await p.waitForFunction(() => /Avisos activados/.test(document.querySelector("#toast").textContent));
@@ -419,11 +415,11 @@ const { chromium } = require("playwright"),
     await p.evaluate(() => { const fakeSub = { endpoint: "https://fcm.googleapis.com/fcm/send/prueba", toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "a", auth: "b" } }; } }; Object.defineProperty(navigator.serviceWorker, "ready", { value: Promise.resolve({ pushManager: { getSubscription: async () => fakeSub } }), configurable: true }); });
     await p.evaluate(() => { ui.me = "yo"; localStorage.setItem("casa-avisos", "1"); S.cook = { ...S.cook, avisosKey: "clave-de-prueba-0123456789abc", houseLaundry: { twoWashers: true, dryer: true, names: ["Lavadora de arriba", "Lavadora de abajo"] } }; save(); ui.view = "hoy"; render(); });
     avisosCalls.length = 0;
-    // Solo cuando toca poner la lavadora o la secadora
-    assert.equal(await p.locator("[data-act=timerSheet]").count(), 0, "sin colada hoy, sin temporizador");
-    assert.equal(await p.locator("[data-act=alarmSheet]").count(), 1, "el aviso a una hora, siempre");
+    // Temporizador y aviso a una hora: escondidos; siguen funcionando y, si hay alguno en marcha, se ve en Hoy
+    assert.equal(await p.locator("#app [data-act=timerSheet], #app [data-act=alarmSheet]").count(), 0);
+    assert.equal(await p.locator(".timer-row").count(), 0);
     await p.evaluate(() => { S.tasks.push({ id: "col1", title: "Día de colada: poner lavadoras", date: today(), repeat: "weekly", done: false, plan: "casa", planKey: "lavadora-1" }); save(); render(); });
-    await p.locator("[data-act=timerSheet]").first().click();
+    await p.evaluate(() => ACT.timerSheet());
     const aps = await p.locator("#tm_ap").innerText();
     assert.match(aps, /Lavadora de arriba[\s\S]*Lavadora de abajo[\s\S]*Secadora/);
     assert.doesNotMatch(aps, /Lavavajillas|Horno|Otro/);
@@ -440,7 +436,7 @@ const { chromium } = require("playwright"),
     for (let i = 0; i < 20 && !avisosCalls.some((c) => c[0] === "/cancel"); i++) await p.waitForTimeout(100);
     assert.ok(avisosCalls.some((c) => c[0] === "/cancel" && /^tm-/.test(c[1].id)), "al quitarlo, se cancela el aviso");
     // Aviso a una hora para mí, y «Mari dice…» a Juanma ahora mismo
-    await p.locator("[data-act=alarmSheet]").click();
+    await p.evaluate(() => ACT.alarmSheet());
     await p.locator("#al_t").fill("Sacar el pollo del congelador");
     const later = await p.evaluate(() => { const d = new Date(Date.now() + 3 * 3600e3); return [d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"), String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")]; });
     await p.locator("#al_d").fill(later[0]); await p.locator("#al_h").fill(later[1]);
@@ -449,7 +445,7 @@ const { chromium } = require("playwright"),
     const al = avisosCalls.filter((c) => c[0] === "/send").pop();
     assert.deepEqual([al[1].title, al[1].body, al[1].to.join(), al[1].type], ["🔔 Aviso", "Sacar el pollo del congelador", "yo", "alarma"]);
     assert.match(await p.locator(".timer-row.alarm").innerText(), /Sacar el pollo[\s\S]*para mí/);
-    await p.locator("[data-act=alarmSheet]").click();
+    await p.evaluate(() => ACT.alarmSheet());
     await p.locator("#al_to").selectOption("juanma");
     assert.equal(await p.locator("#al_now").isChecked(), true, "a otra persona: ahora mismo por defecto");
     await p.locator("#al_t").fill("haz la cena");
@@ -496,8 +492,8 @@ const { chromium } = require("playwright"),
 
     // Recordatorio en una tarea: para Juanma a una hora; se ve en la lista (cuándo y a quién); se quita; al hacerla, se cancela
     avisosCalls.length = 0;
-    await p.evaluate(() => { ui.me = "yo"; S.tasks.push({ id: "rm1", title: "Llamar al fontanero", date: today(), repeat: "none", done: false }); save(); ui.view = "tareas"; ui.taskView = "hoy"; ui.taskZone = null; render(); });
-    await p.locator('.tz-main[data-id="rm1"]').click();
+    await p.evaluate(() => { ui.me = "yo"; S.tasks.push({ id: "rm1", title: "Llamar al fontanero", date: today(), repeat: "none", done: false }); save(); ui.view = "hoy"; render(); });
+    await p.locator('.la-tile-main[data-id="rm1"]').click();
     await p.locator("#f_rm").check();
     const when = await p.evaluate(() => { const d = new Date(Date.now() + 2 * 3600e3); return [d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"), String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")]; });
     await p.locator("#f_rm_d").fill(when[0]); await p.locator("#f_rm_h").fill(when[1]);
@@ -507,9 +503,9 @@ const { chromium } = require("playwright"),
     const rs = avisosCalls.find((c) => c[0] === "/send");
     assert.deepEqual([rs[1].to.join(), rs[1].title, rs[1].type, rs[1].id], ["juanma", "🔔 Llamar al fontanero", "mensaje", "tr-rm1"]);
     assert.match(rs[1].body, /Mari te lo recuerda/);
-    assert.match(await p.locator('.tz-row:has([data-id="rm1"])').innerText(), new RegExp("🔔 (hoy|mañana) " + when[1] + " · Juanma"));
+    assert.match(await p.locator('.la-tile:has([data-id="rm1"])').innerText(), new RegExp("🔔 (hoy|mañana) " + when[1] + " · Juanma"));
     // Quitarlo
-    await p.locator('.tz-main[data-id="rm1"]').click();
+    await p.locator('.la-tile-main[data-id="rm1"]').click();
     assert.equal(await p.locator("#f_rm").isChecked(), true);
     await p.locator("#f_rm").uncheck();
     await p.locator(".overlay [data-s=ok]").click();
@@ -519,7 +515,7 @@ const { chromium } = require("playwright"),
     // Al marcarla hecha, el recordatorio pendiente se cancela
     await p.evaluate(() => { const t = S.tasks.find((t) => t.id === "rm1"); t.remind = { at: Date.now() + 3600e3, to: ["yo"], by: "yo" }; save(); render(); });
     avisosCalls.length = 0;
-    await p.locator('.tz-row [data-act=toggleTask][data-id="rm1"]').click();
+    await p.locator('.la-tile [data-act=toggleTask][data-id="rm1"]').click();
     for (let i = 0; i < 30 && !avisosCalls.some((c) => c[0] === "/cancel"); i++) await p.waitForTimeout(100);
     assert.ok(avisosCalls.some((c) => c[0] === "/cancel" && c[1].id === "tr-rm1"), "hecha: se cancela");
     await p.evaluate(() => { S.tasks = S.tasks.filter((t) => t.id !== "rm1"); save(); });
@@ -531,10 +527,10 @@ const { chromium } = require("playwright"),
       S.tasks.push({ id: "pm1", title: "Sacar la basura", date: t, repeat: "none", done: false, remind: { at: soon, to: ["juanma"], by: "yo" } },
                    { id: "pm2", title: "Pedir cita médico", date: t, repeat: "none", done: false, remind: { at: soon, to: ["juanma"], by: "juanma" } });
       S.cook.alarms = [{ id: "al-m", text: "Aviso de Mari", at: soon, to: ["yo"], by: "yo" }];
-      ui.me = "juanma"; save(); ui.view = "tareas"; ui.taskView = "hoy"; ui.taskZone = null; render();
+      ui.me = "juanma"; save(); ui.view = "hoy"; render();
     });
     // Juanma no puede cambiar ni borrar el recordatorio que le puso Mari
-    await p.locator('.tz-main[data-id="pm1"]').click();
+    await p.locator('.la-tile-main[data-id="pm1"]').click();
     assert.match(await p.locator(".overlay .ts-remind.locked").innerText(), /puesto por Mari[\s\S]*Solo Mari puede cambiarlo/);
     assert.equal(await p.locator(".overlay #f_rm").count(), 0);
     await p.locator(".overlay [data-s=del]").click();
@@ -543,12 +539,12 @@ const { chromium } = require("playwright"),
     await p.locator(".overlay [data-s=ok]").click();
     assert.equal(await p.evaluate(() => !!S.tasks.find((t) => t.id === "pm1").remind), true, "sigue el recordatorio");
     // Su propio recordatorio sí lo controla (y solo «para mí»)
-    await p.locator('.tz-main[data-id="pm2"]').click();
+    await p.locator('.la-tile-main[data-id="pm2"]').click();
     assert.equal(await p.locator(".overlay #f_rm").isChecked(), true);
     assert.deepEqual(await p.locator("#f_rm_to option").allInnerTexts(), ["Para mí"]);
     await p.locator(".overlay [data-s=cancel]").click();
     // Al completarla, el recordatorio de Mari no se cancela
-    await p.locator('.tz-row [data-act=toggleTask][data-id="pm1"]').click();
+    await p.locator('.la-tile [data-act=toggleTask][data-id="pm1"]').click();
     await p.waitForTimeout(300);
     assert.ok(!avisosCalls.some((c) => c[0] === "/cancel" && c[1].id === "tr-pm1"), "hecha por Juanma: el de Mari sigue");
     // El aviso de Mari en Hoy no tiene ✕ para Juanma
