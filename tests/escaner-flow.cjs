@@ -55,7 +55,7 @@ const products={[cookie]:{product_name:'Galletas <b>prueba</b>',brands:'Marca Un
   await p.locator('[data-scan-file]').setInputFiles({name:'codigo.png',mimeType:'image/png',buffer:Buffer.from(photo,'base64')});await facts.waitFor();assert.equal(asked.filter(x=>x[0]===cookie).length,1,'no se vuelve a pedir');
   await p.locator('.scan-sheet [data-s=cancel]').click();
   // Desde la lista se vuelve a ver la ficha, y el modo compra también escanea
-  await p.evaluate(()=>itemSheet(S.items[0]));await p.locator('[data-nutrition]').click();await p.locator('.scan-sheet .scan-facts').waitFor();assert.equal(await p.locator('[data-scan-add]').count(),0);await p.locator('.scan-sheet [data-s=cancel]').click();await p.locator('.overlay [data-s=cancel]').click();
+  await p.evaluate(()=>itemSheet(S.items[0]));await p.locator('.overlay [data-act=nutri]').click();await p.locator('.nutri-sheet .scan-facts').waitFor();assert.equal(asked.filter(x=>x[0]===cookie).length,1);await p.locator('.nutri-sheet [data-s=cancel]').click();await p.locator('.overlay [data-s=cancel]').click();
   await p.locator('[data-act=shopMode]').click();await p.locator('.shop-scan').click();await p.locator('.scan-sheet').waitFor();if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-camara.png'});await p.locator('.scan-sheet [data-s=cancel]').click();
   for(const width of [320,390]){await p.setViewportSize({width,height:740});assert(await p.locator('.shop-mode footer').evaluate(e=>e.scrollWidth<=e.clientWidth+1))}
   if(process.env.SHOT){await p.locator('[data-act=shopModeClose]').click();await p.screenshot({path:process.env.SHOT+'-lista.png'})}
