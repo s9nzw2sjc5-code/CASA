@@ -1194,6 +1194,9 @@ function updSync(){document.querySelectorAll('[data-sync-status],#sync').forEach
 /* ---------- búsquedas ---------- */
 const BOTH={id:'ambos',name:'Conjunto'};
 const person=id=>id==='ambos'?BOTH:S.people.find(p=>p.id===id);
+// Persona a la que se ha asignado una tarea a mano ('' = sin asignar). «who» es un dato antiguo que la app rellenaba sola: no cuenta.
+const taskOwner=x=>x&&x.assigned&&S.people.some(p=>p.id===x.assigned)?x.assigned:'';
+const forTask=x=>ui.personFilter==='all'||taskOwner(x)===ui.personFilter;
 const forPerson=x=>ui.personFilter==='all'||(x.who||'yo')===ui.personFilter||(x.who==='ambos'&&ui.personFilter!=='ambos'?true:false);
 function migratePeople(){
   let ch=false;const yo=S.people.find(p=>p.id==='yo');
@@ -1205,7 +1208,7 @@ function migratePeople(){
   [...S.people].sort((a,b)=>canon(a)-canon(b)).forEach(p=>{const k=norm(p.name);if(seen.has(k))remap[p.id]=seen.get(k);else seen.set(k,p.id)});
   if(Object.keys(remap).length){
     S.people=S.people.filter(p=>!remap[p.id]);
-    [S.tasks,S.events].forEach(a=>a.forEach(x=>{if(remap[x.who])x.who=remap[x.who]}));
+    [S.tasks,S.events].forEach(a=>a.forEach(x=>{if(remap[x.who])x.who=remap[x.who];if(remap[x.assigned])x.assigned=remap[x.assigned]}));
     if(remap[ui.personFilter])ui.personFilter=remap[ui.personFilter];
     ch=true;
   }
@@ -1231,7 +1234,7 @@ function autoStaples(){
 /* ---------- filas ---------- */
 function taskRow(t,occ,{dayBtns=false}={}){
   if(typeof occ!=='string')occ=undefined;
-  const p=person(t.who);
+  const owner=person(taskOwner(t));
   const preview=occ&&occ!==t.date; // repetición futura
   const chosen=!dayBtns&&!occ&&!t.done&&typeof dayPicks==='function'&&softClean(t)&&dayPicks().includes(t.id)&&t.lastDone!==today();
   const late=t.date&&t.date<today()&&!t.done&&!chosen;
@@ -1242,6 +1245,7 @@ function taskRow(t,occ,{dayBtns=false}={}){
     t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:'',
     !preview&&lastDoneLabel(t)?`<span class="last-done">🕒 ${lastDoneLabel(t)}</span>`:'',
     typeof remindLabel==='function'&&remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
+    owner?`<span class="who">Para ${esc(owner.name)}</span>`:'',
     CasaHousePlan.minutesFor(t)?`<span title="Tiempo aproximado">⏱ ${CasaHousePlan.minutesFor(t)} min</span>`:''
   ].join('');
   return`<li class="row task-row ${t.done?'is-done':''} ${preview?'ghost':''} ${urgent?'is-urgent':''}">
@@ -1298,7 +1302,8 @@ const LA_PC=['#FF6B3D','#2B9BFF'];
 const laPersonColor=(id,i)=>{const k=(S.people||[]).findIndex(p=>p.id===id);return LA_PC[(k>=0?k:i||0)%2]};
 const LA_ZC={banos:'#8A5CFF',cocina:'#FF6B3D',salon:'#1FAF7A',dormitorios:'#E0A800',colada:'#2B9BFF',ventanas:'#3FB8C9',exterior:'#5DAA2F',estancias:'#9A7B5B',ringo:'#F08A24',casa:'#E64A8A',otras:'#6B7489'};
 function laEventIcon(e){const n=taskNorm(e.title+' '+(e.place||''));return /dentist/.test(n)?'🦷':/medic|doctor|centro de salud|hospital|analisis|quiron/.test(n)?'🩺':/cumple/.test(n)?'🎂':/veterin|ringo/.test(n)?'🐶':/pelu/.test(n)?'💇':/cena|comida|restaurante/.test(n)?'🍽️':/viaje|vuelo|tren|aeropuerto/.test(n)?'✈️':/reunion|trabajo/.test(n)?'💼':'📅'}
-function laWho(t){const id=(typeof taskOwner==='function'&&taskOwner(t,t.date>today()?t.date:today()))||t.who||'yo';if(id==='ambos'){const a=S.people.slice(0,2);return`<span class="la-who both" title="Los dos" style="--pc:${LA_PC[0]};--pc2:${LA_PC[1]}">${a.map(x=>esc((x.name||'?').charAt(0).toUpperCase())).join('·')}</span>`}const p=person(id);return p?`<span class="la-who" style="--pc:${laPersonColor(id)}" title="${esc(p.name)}">${esc((p.name||'?').charAt(0).toUpperCase())}</span>`:''}
+// Solo lleva inicial lo que se ha asignado a mano en la ficha («Para»)
+function laWho(t){const id=taskOwner(t),p=id&&person(id);return p?`<span class="la-who" style="--pc:${laPersonColor(id)}" title="Para ${esc(p.name)}">${esc((p.name||'?').charAt(0).toUpperCase())}</span>`:''}
 function laIcon(x,z){if(z.id!=='otras'&&z.id!=='casa')return z.icon;const n=taskNorm(x.title);const k=[[/basura|reciclaje|contenedor/,'🗑️'],[/llamar|telefono/,'📞'],[/pagar|factura|banco|recibo|ibi|seguro/,'💶'],[/regalo|cumple/,'🎁'],[/coche|itv|taller|gasolina/,'🚗'],[/medic|dentist|farmacia|cita/,'🩺'],[/compra|comprar|mercadona|super/,'🛒'],[/correos|paquete|pedido|devolver/,'📦'],[/plantas|regar/,'🪴'],[/aspirar/,'🧹'],[/fregar|barrer/,'🧽'],[/polvo/,'🪶'],[/email|correo|papeles|documento/,'📄']].find(([r])=>r.test(n));return k?k[1]:z.icon}
 function laTile(x,t){
   const z=taskZone(x),done=x.done||x.lastDone===t,min=CasaHousePlan.minutesFor(x),canToggle=done?canUndoDone(x):true;
@@ -1308,21 +1313,16 @@ function laTile(x,t){
     <div class="la-tile-main" data-act="editTask" data-id="${x.id}"><span class="la-em" aria-hidden="true">${laIcon(x,z)}</span><b>${x.urgent&&!done?'❗ ':''}${esc(x.title)}</b><small>${esc(meta)}</small>${!done&&typeof remindLabel==='function'&&remindLabel(x)?`<small class="tz-remind">${esc(remindLabel(x))}</small>`:''}</div>
     <div class="la-tile-foot">${laWho(x)}${!done&&!x.urgent&&x.date===t?`<button class="tomorrow-ic" data-act="toTomorrow" data-id="${x.id}" aria-label="Pasar ${esc(x.title)} a mañana" title="Pasar a mañana">⏭️ Mañana</button>`:''}</div></li>`;
 }
-// «Para hoy» por persona: primero lo de quien mira, luego lo de los dos y lo de la otra persona; lo hecho, al final
 // Apartados plegables: cada uno recuerda en este móvil si se dejó abierto o cerrado (ui.folds)
 function foldOpen(k,def){if(window.CASA_FOLDS_OPEN)return true;const f=ui.folds||{};return Object.prototype.hasOwnProperty.call(f,k)?!!f[k]:def}
 function foldSec(k,ic,title,body,o={}){const{n='',pv='',color='var(--c-tareas)',def=true,cls='',extra=''}=o;
   return`<details class="hsec fsec ${cls}" data-fold="${k}" style="--sc:${color}"${foldOpen(k,def)?' open':''}><summary class="hsec-h"><span class="hsec-ic" aria-hidden="true">${ic}</span><h2>${title}</h2>${pv?`<span class="fsec-pv">${esc(pv)}</span>`:''}${n!==''?`<span class="imp-n fsec-n">${n}</span>`:''}<span class="tz-caret" aria-hidden="true">⌄</span></summary>${extra?`<div class="fsec-x">${extra}</div>`:''}${body}</details>`}
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details[data-fold]')){const k=d.dataset.fold;if(foldOpen(k,null)===d.open)return;ui.folds={...(ui.folds||{}),[k]:d.open};try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(err){}}},true);
-function laByPerson(rows,t){
+// Lo pendiente de hoy, junto; lo hecho, plegado al final
+function laToday(rows,t){
   const isDone=x=>x.done||x.lastDone===t,tiles=l=>l.map(x=>laTile(x,t)).join(''),pend=rows.filter(x=>!isDone(x)),done=rows.filter(isDone);
-  if(typeof repartoOn!=='function'||!repartoOn())return tiles(rows);
-  const people=repartoPeople(),me=people.find(p=>p.id===ui.me),rest=people.filter(p=>p!==me),of=id=>pend.filter(x=>{const o=taskOwner(x,t);return id?o===id:!people.some(p=>p.id===o)});
-  const groups=[...(me?[['Te toca a ti',of(me.id)]]:[]),['Entre los dos',of('')],...rest.map(p=>['Le toca a '+p.name,of(p.id)])].filter(g=>g[1].length);
-  // Cada grupo se pliega por separado; abierto de entrada solo «Te toca a ti» (o el primero si no hay nada tuyo)
-  const grp=(k,n,l,c,def)=>`<li class="la-who-g"><details data-fold="${k}"${foldOpen(k,def)?' open':''}><summary class="la-who-h">${esc(n)}${c!==''?`<span>${c}</span>`:''}<span class="tz-caret" aria-hidden="true">⌄</span></summary><ul class="la-tgrid">${tiles(l)}</ul></details></li>`;
-  const mine=me&&groups.some(g=>g[0]==='Te toca a ti');
-  return groups.map(([n,l],i)=>grp('who-'+(n==='Te toca a ti'?'me':n==='Entre los dos'?'both':'other'),n,l,l.length,n==='Te toca a ti'||(!mine&&i===0))).join('')+(done.length?(groups.length?grp('who-done','Hechas',done,done.length,false):tiles(done)):'');
+  if(!pend.length||!done.length)return tiles(rows);
+  return tiles(pend)+`<li class="la-who-g"><details data-fold="who-done"${foldOpen('who-done',false)?' open':''}><summary class="la-who-h">Hechas<span>${done.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><ul class="la-tgrid">${tiles(done)}</ul></details></li>`;
 }
 function vHoy(){
   const t=today(),d=new Date(),hr=d.getHours(),nowHM=pad(hr)+':'+pad(d.getMinutes());
@@ -1382,7 +1382,7 @@ function vHoy(){
   const lateRows=late.filter(x=>!x.urgent),nowRows=[...(typeof collapseDups==='function'?collapseDups:(l=>l))(now.filter(x=>!x.urgent&&!todayImpTasks.includes(x))),...doneToday.filter(x=>!now.includes(x))];
   // Lo atrasado se ve aquí mismo, con «Pasar a hoy» en cada una (las 5 más antiguas; el resto, en Tareas)
   if(lateRows.length){const lr=lateRows.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||"99:99").localeCompare(String(b.time||"99:99")));h+=foldSec('late','⚠️','De días anteriores',ul(lr.slice(0,5).map(x=>taskRow(x)))+(lr.length>5?`<button class="late-note" data-act="tab" data-v="tareas" data-tv="todas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lr.length}</b><small>Ver las ${lr.length} en Tareas</small></span><span aria-hidden="true">›</span></button>`:''),{n:lr.length,pv:lr[0].title,color:'var(--danger)',def:false,extra:lr.length>1?`<button class="link" data-act="lateAllToday">Todas a hoy</button>`:''})}
-  {const np=nowRows.filter(x=>!(x.done||x.lastDone===t)).length;h+=foldSec('today','✅','Para hoy',nowRows.length?`<ul class="la-tiles">${laByPerson(nowRows,t)}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,{n:np||'',cls:'la-plain'})}
+  {const np=nowRows.filter(x=>!(x.done||x.lastDone===t)).length;h+=foldSec('today','✅','Para hoy',nowRows.length?`<ul class="la-tiles">${laToday(nowRows,t)}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,{n:np||'',cls:'la-plain'})}
   h+=`<div class="quick"><input class="field" id="qTask" placeholder="Añadir tarea para hoy" enterkeyhint="done"><button class="btn" data-act="quickTask">Añadir</button></div>`;
   // Ringo: lo que toca hoy (o va con retraso), a la vista; lo de los próximos días, en «Pronto»
   const petRows=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)&&!(x.next&&dd>t)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
@@ -1411,7 +1411,7 @@ function taskSections(pend,t){
   return [['De días anteriores',by(x=>x.date&&x.date<t&&!canWait(x))],['Hoy',by(x=>x.date===t)],['Mañana',by(x=>x.date===tm)],['Próximos días',by(x=>x.date&&x.date>=pm)],['Limpieza que puede esperar',by(canWait)],['Sin fecha',by(x=>!x.date)]];
 }
 function reorgRow(t){
-  const on=reorgSel.has(t.id),p=person(t.who),late=!!t.date&&t.date<today(),linked=(S.routines||[]).some(r=>r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(t.id));
+  const on=reorgSel.has(t.id),late=!!t.date&&t.date<today(),linked=(S.routines||[]).some(r=>r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(t.id));
   const when=t.date?`${relDate(t.date)}${t.time?' a las '+t.time:''}`:'Sin fecha';
   return`<li class="row reorg-row ${on?'is-picked':''}"><button class="check round ${on?'on':''}" data-act="reorgPick" data-id="${t.id}" role="checkbox" aria-checked="${on}" aria-label="Seleccionar ${esc(t.title)}"></button>
     <div class="row-main" data-act="reorgPick" data-id="${t.id}"><div class="row-title">${esc(t.title)}</div><div class="row-meta">${t.urgent?'<span class="urgent-tag">❗ No se puede posponer</span>':''}<span>${esc(when)}</span>${t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:''}${linked?'<span>🧹 Rutina</span>':''}</div></div></li>`;
@@ -1453,7 +1453,7 @@ function moveTasks(ids,date){
 // Solo las tareas de la persona elegida en el filtro; las urgentes (❗) no se posponen. Un solo guardado, con «Deshacer».
 function awayTasks(days){
   const t=today(),back=addDays(t,days),last=addDays(t,days-1),moved=[],blocked=[],soft=new Set();
-  const mine=S.tasks.filter(x=>!x.done&&forPerson(x)),inWindow=mine.filter(x=>x.date&&x.date<=last);
+  const mine=S.tasks.filter(x=>!x.done&&forTask(x)),inWindow=mine.filter(x=>x.date&&x.date<=last);
   const isSoft=x=>CasaCleaningPace.cleaning(x);
   // 1) Lo que no es limpieza, como siempre
   const shifted=new Map();
@@ -1462,7 +1462,7 @@ function awayTasks(days){
   let plan=[];
   if(inWindow.some(isSoft)){
     const view=mine.map(x=>shifted.has(x.id)?{...x,date:shifted.get(x.id)}:x.date&&!tzDate(x.date)?{...x,date:''}:x);
-    try{plan=CasaCleaningPace.plan(view,last,nextOcc,prioMinutes,{start:back}).plan}
+    try{plan=CasaCleaningPace.plan(view,last,nextOcc,prioMinutes,{start:back,avoid:rainOn}).plan}
     catch(e){plan=inWindow.filter(isSoft).map(x=>({id:x.id,to:addDays(x.date<t?t:x.date,days)}))}
   }
   for(const p of plan){if(!shifted.has(p.id)){shifted.set(p.id,p.to);soft.add(p.id)}}
@@ -1475,7 +1475,7 @@ function awayTasks(days){
 function vTareasAll(inTabs){
   const t=today();
   let list=S.tasks.slice();
-  if(ui.personFilter!=='all')list=list.filter(forPerson);
+  if(ui.personFilter!=='all')list=list.filter(forTask);
   const pend=list.filter(x=>!x.done),done=list.filter(x=>x.done);
   let h=inTabs?'':`<h1>Tareas</h1><p class="sub">${pend.length} pendiente${pend.length===1?'':'s'}</p>`;
   if(!inTabs)h+=`${heroStats([[pend.filter(x=>x.date===t).length,'hoy'],[pend.filter(x=>x.date&&x.date<t).length,'de antes'],[pend.filter(x=>!x.date).length,'sin fecha'],[done.length,'hechas']])}`;
@@ -1507,7 +1507,7 @@ const isRep=o=>o.repeat&&o.repeat!=='none';
 function dayData(d,imp){
   return{
     // En la vista de mes solo entran las tareas de temporada (radiadores, aire acondicionado…)
-    ts:S.tasks.filter(x=>(!imp||CasaHousePlan.isSeasonal(x)||x.maintenance)&&occursOn(x,d)&&forPerson(x)),
+    ts:S.tasks.filter(x=>(!imp||CasaHousePlan.isSeasonal(x)||x.maintenance)&&occursOn(x,d)&&forTask(x)),
     rs:[...S.reminders.filter(r=>(r.done?r.date===d:occursOn(r,d))&&!(imp&&isRep(r)&&r.kind!=='maintenance')&&!(r.kind==='maintenance'&&r.done)),...S.reminders.filter(r=>r.kind==='maintenance'&&(r.maintenanceLog||[]).includes(d)).map(r=>({...r,historyDate:d})),...homeCalendarItems(d)],
     ps:S.pet.filter(x=>petDue(x)===d),
     es:S.events.filter(e=>occursOn(e,d)&&forPerson(e))
@@ -2003,7 +2003,8 @@ function taskSheet(t,date,extra){
     <input class="field ts-title" id="f_t" value="${esc(t.title)}" placeholder="Nombre de la tarea" aria-label="Tarea">
     <div class="grid2 ts-grid"><div><label for="f_d">Fecha ${clr('f_d')}</label><input class="field" type="date" id="f_d" value="${t.date}"></div>
     <div><label for="f_h">Hora ${clr('f_h')}</label><input class="field" type="time" id="f_h" value="${t.time||''}"></div>
-    <div class="ts-full"><label for="f_r">Repetir</label><select class="field" id="f_r">${opt(Object.entries(REP),t.repeat||'none')}</select></div>
+    <div><label for="f_r">Repetir</label><select class="field" id="f_r">${opt(Object.entries(REP),t.repeat||'none')}</select></div>
+    <div><label for="f_who">Para</label><select class="field" id="f_who">${opt([['','Sin asignar'],...S.people.map(p=>[p.id,p.name])],taskOwner(t))}</select></div>
     ${tzZoneSelectHtml(t)}</div>
     <div id="f_cw" style="display:none;gap:6px;margin-top:8px;align-items:center"><span>Cada</span><input class="field" type="number" min="1" inputmode="numeric" id="f_ce" value="${t.every||''}" style="width:72px;flex:none"><select class="field" id="f_cu">${opt(Object.entries(UNITS),t.unit||'m')}</select></div>
     <div id="calcRep" class="summary" style="display:none"></div>
@@ -2024,7 +2025,7 @@ function taskSheet(t,date,extra){
     if(!n&&urgent&&t.urgent&&t.date&&(!d||CasaHousePlan.blocksPostpone(t,d,today()))){toast('Es urgente ❗: no se puede posponer. Desmarca «Urgente» si de verdad hay que cambiarla.');return false}
     let remind=taskRemindRead(ov);if(remind===false)return false;if(remind==='keep')remind=t.remind||null;
     const prevRemind=t.remind?{...t.remind}:null;
-    const o={title,date:d,time:d?val(ov,'f_h'):'',who:n?'ambos':(t.who||'ambos'),repeat:rep,notes:val(ov,'f_n'),urgent,important:ov.querySelector('#f_imp').checked,tzZone:val(ov,'f_zone'),remind,alerts:alertsRead(ov),...cus};
+    const o={title,date:d,time:d?val(ov,'f_h'):'',who:n?'ambos':(t.who||'ambos'),assigned:val(ov,'f_who'),repeat:rep,notes:val(ov,'f_n'),urgent,important:ov.querySelector('#f_imp').checked,tzZone:val(ov,'f_zone'),remind,alerts:alertsRead(ov),...cus};
     let saved;if(n){saved={id:uid(),done:false,...(t.applianceId?{applianceId:t.applianceId,maintenance:true}:{}),...(o.repeat==='none'&&!o.tzZone&&!t.tzZone&&!t.plan?{own:true}:{}),...o};S.tasks.push(saved)}else{saved=find(S.tasks,t.id);if(saved){if(o.date&&o.date!==saved.date)saved.manualDate=o.date;Object.assign(saved,o)}}
     if(saved)taskRemindSync(saved,prevRemind);
     const zn=o.tzZone&&o.tzZone!==prevZone?TASK_ZONES.find(z=>z.id===o.tzZone):null;
@@ -2148,7 +2149,7 @@ function peopleSheet(){
   ov.querySelector('#pplList').addEventListener('click',e=>{
     const b=e.target.closest('[data-pdel]');if(!b)return;
     const id=b.dataset.pdel;S.people=S.people.filter(p=>p.id!==id);
-    S.tasks.forEach(t=>{if(t.who===id)t.who='yo'});if(ui.personFilter===id)ui.personFilter='all';save();draw();
+    S.tasks.forEach(t=>{if(t.who===id)t.who='ambos';if(t.assigned===id)t.assigned=''});if(ui.personFilter===id)ui.personFilter='all';save();draw();
   });
 }
 
@@ -2274,8 +2275,8 @@ function taskDoneHtml(t){const log=taskDoneLog(t);if(!log.length)return '';retur
 const canUndoDone=t=>!!t&&(t.done||!!(t.undoPrev&&t.undoPrev.day===today()&&t.lastDone===today()));
 // Si ya hay una tarea pendiente con ese mismo nombre, no se crea otra: se ofrece la que existe
 function quickDup(el,v){const k=CasaCleaningPace.dupKey({title:v}),x=k&&S.tasks.find(t=>t&&!t.done&&CasaCleaningPace.dupKey(t)===k);if(!x)return false;toast(`Ya tienes «${x.title}». Elígela con Hoy o Mañana, o márcala como hecha.`);if(typeof tzSuggestFor==='function')tzSuggestFor(el);return true}
-function quickNoDate(){const el=$('#qNoDate');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:'',who:ui.me||'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save();toast('Añadida a «Sin fecha»')}
-function quickTask(){const el=$('#qTask');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:today(),who:ui.me||'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save()}
+function quickNoDate(){const el=$('#qNoDate');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:'',who:'ambos',repeat:'none',notes:'',done:false,own:true});el.value='';save();toast('Añadida a «Sin fecha»')}
+function quickTask(){const el=$('#qTask');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:today(),who:'ambos',repeat:'none',notes:'',done:false,own:true});el.value='';save()}
 const ACT={
   skipCleaningDay:()=>skipCleaningDay(),
   taskFilters:()=>taskFilters(),
@@ -2286,10 +2287,10 @@ const ACT={
   taskMode:d=>{ui.taskMode=d.v;ui.view='tareas';reorgSel=null;render();$('#app').scrollTop=0},
   reorgStart:()=>{reorgSel=reorgSel===null?new Set():null;render()},
   reorgPick:d=>{if(reorgSel===null)return;reorgSel.has(d.id)?reorgSel.delete(d.id):reorgSel.add(d.id);render()},
-  reorgAll:()=>{if(reorgSel===null)return;const ids=S.tasks.filter(x=>!x.done&&forPerson(x)).map(x=>x.id),all=ids.length&&ids.every(id=>reorgSel.has(id));ids.forEach(id=>all?reorgSel.delete(id):reorgSel.add(id));render()},
+  reorgAll:()=>{if(reorgSel===null)return;const ids=S.tasks.filter(x=>!x.done&&forTask(x)).map(x=>x.id),all=ids.length&&ids.every(id=>reorgSel.has(id));ids.forEach(id=>all?reorgSel.delete(id):reorgSel.add(id));render()},
   reorgMove:d=>{
     if(reorgSel===null)return;
-    const visible=new Set(S.tasks.filter(x=>!x.done&&forPerson(x)).map(x=>x.id)),ids=[...reorgSel].filter(id=>visible.has(id));
+    const visible=new Set(S.tasks.filter(x=>!x.done&&forTask(x)).map(x=>x.id)),ids=[...reorgSel].filter(id=>visible.has(id));
     if(!ids.length){toast('Marca antes alguna tarea');return}
     const date=d.v==='today'?today():d.v==='tomorrow'?addDays(today(),1):($('#reorgDate')?.value||'');
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||ds(parse(date))!==date){toast('Elige una fecha válida');return}

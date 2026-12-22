@@ -15,7 +15,7 @@
  // Próxima vez que toca según su ritmo, contando desde la fecha atrasada (la primera después de «today»).
  function nextOn(t,today,next){if(!t.repeat||t.repeat==='none'||t.repeat==='daily'||!valid(t.date))return '';let d=t.date,n=0;while(d<=today&&n++<800){const nd=next(d,t);if(!valid(nd)||nd<=d)return '';d=nd}return d>today?d:''}
  const SKIP_DAYS=3;
- function plan(tasks,today,next,minutes,{keep=[],start=plus(today,1),cap=capFor}={}){
+ function plan(tasks,today,next,minutes,{keep=[],start=plus(today,1),cap=capFor,avoid=()=>false}={}){
   const kept=new Set(keep),candidates=tasks.filter(t=>!t.done&&cleaning(t)&&valid(t.date)&&t.date<=today&&!kept.has(t.id));
   candidates.sort((a,b)=>String(a.date).localeCompare(b.date)||String(a.lastDone||'').localeCompare(b.lastDone||'')||String(a.id).localeCompare(String(b.id)));
   const ids=new Set(candidates.map(t=>t.id)),load={},count={},end=plus(start,365);
@@ -23,11 +23,11 @@
   for(const t of tasks.filter(t=>!t.done&&valid(t.date)&&!ids.has(t.id)&&!basic(t))){let d=t.date,n=0;while(d<=end&&n++<800){if(d>=start&&!(ids.has(t.id)&&d===t.date)){load[d]=(load[d]||0)+minutes(t)}if(!t.repeat||t.repeat==='none')break;const nd=next(d,t);if(!valid(nd)||nd<=d)break;d=nd}}
   const rows=[];
   for(const t of candidates){if(basic(t)){rows.push({id:t.id,title:t.title,from:t.date,to:start,min:minutes(t),important:false});continue}
-   const floor=earliest(t,next),m=minutes(t);let natural=nextOn(t,today,next);if(natural&&natural<start)natural='';if(natural&&floor&&floor>natural)natural=floor;
+   const floor=earliest(t,next),m=minutes(t);let natural=nextOn(t,today,next);if(natural&&(natural<start||avoid(t,natural)))natural='';if(natural&&floor&&floor>natural)natural=floor;
    // Repetida que vuelve a tocar en pocos días: se salta la vez perdida y sigue su ritmo (sin marcarla como hecha).
    if(natural&&days(start,natural)<=SKIP_DAYS){rows.push({id:t.id,title:t.title,from:t.date,to:natural,min:m,important:false,skip:true});load[natural]=(load[natural]||0)+m;continue}
    let d=start;if(floor&&floor>d)d=floor;
-   while(d<=end&&(!natural||d<natural)&&((count[d]||0)>=cap(d).count||((load[d]||0)>0&&(load[d]||0)+m>cap(d).min)))d=plus(d,1);
+   while(d<=end&&(!natural||d<natural)&&(avoid(t,d)||(count[d]||0)>=cap(d).count||((load[d]||0)>0&&(load[d]||0)+m>cap(d).min)))d=plus(d,1);
    // Si ningún día cumple el límite, se usa el menos cargado (y con menos aplazadas) en vez de fallar.
    if(d>end){let best=start,bl=Infinity,bc=Infinity;for(let x=start;x<=end;x=plus(x,1)){const l=load[x]||0,c=count[x]||0;if(l<bl||(l===bl&&c<bc)){best=x;bl=l;bc=c}}d=best}
    // Nunca más tarde que su próxima vez: si no cabe antes, se salta la vez perdida.

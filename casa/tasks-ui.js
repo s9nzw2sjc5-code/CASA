@@ -44,7 +44,7 @@ const tzDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.
 const taskDoneDay=t=>tzDate(t.done?t.doneAt:t.lastDone);
 const taskWeekday=d=>(new Date(d+'T12:00:00').getDay()+6)%7;
 function taskWeek(){const t=today(),start=addDays(t,-taskWeekday(t));return{t,start,end:addDays(start,6)}}
-const taskMine=()=>(S.tasks||[]).filter(x=>x&&forPerson(x)).map(x=>x.date&&!tzDate(x.date)?{...x,date:''}:x);
+const taskMine=()=>(S.tasks||[]).filter(x=>x&&forTask(x)).map(x=>x.date&&!tzDate(x.date)?{...x,date:''}:x);
 // «Mañana», «Sábado»… para lo de esta semana y la próxima; si no, la fecha
 const tzDay=d=>{const n=Math.round((new Date(d+'T12:00:00')-new Date(today()+'T12:00:00'))/864e5);if(n===0)return'Hoy';if(n===1)return'Mañana';if(n>1&&n<7){const w=new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long'});return w.charAt(0).toUpperCase()+w.slice(1)}return relDate(d)};
 // ¿Llueve hoy según la última previsión guardada?
@@ -73,7 +73,7 @@ function lateCleaningCount(){try{return priorityPlan().plan.filter(p=>p.from<tod
 function organizeButton(){
  const late=lateCleaningCount(),b=(act,i,t,d)=>`<button type="button" data-act="${act}"><span aria-hidden="true">${i}</span><span><b>${t}</b><small>${d}</small></span><span aria-hidden="true">›</span></button>`;
  return foldSec('t-plans','✈️','¿Cambio de planes?',`<div class="tz-org">${late?b('taskPriority','⚡','Repartir lo atrasado',`${plural(late,'tarea atrasada','tareas atrasadas')}, ${late===1?'repartida':'repartidas'} sin cargar ningún día`):''}${b('awaySheet','✈️','Me voy unos días','La limpieza se reparte desde la vuelta')}</div>
- <p class="tz-links"><button class="link" data-act="taskMode" data-v="routines">🧽 Plan y rutinas</button>${repartoPeople().length===2?` · <button class="link" data-act="repartoToggle" aria-pressed="${repartoOn()}">🤝 Repartir sola: ${repartoOn()?'sí':'no'}</button>`:''}</p>`,{pv:'Me voy unos días, repartir…',color:'var(--c-recordar)',cls:'tz-tools',def:false});
+ <p class="tz-links"><button class="link" data-act="taskMode" data-v="routines">🧽 Plan y rutinas</button> · <button class="link" data-act="repartoToggle" aria-pressed="${repartoOn()}">📅 Recolocar limpieza atrasada: ${repartoOn()?'sí':'no'}</button></p>`,{pv:'Me voy unos días, repartir…',color:'var(--c-recordar)',cls:'tz-tools',def:false});
 }
 const personNote=()=>ui.personFilter==='all'?'':`<p class="hint tz-person">Viendo solo lo de ${esc((person(ui.personFilter)||{name:'Conjunto'}).name)} · <button class="link" data-act="pFilter" data-v="all">Ver de todos</button></p>`;
 
@@ -350,7 +350,7 @@ function tzZoneSelectHtml(t){
 // Minutos por día: entre semana poco, el fin de semana más (como el plan de limpieza)
 const PRIO_CAP=()=>25;
 const prioMinutes=x=>CasaHousePlan.minutesFor(x)||(x&&x.mamaKey&&(CasaMama.ROUTINES.find(r=>r.key===x.mamaKey)||{}).min)||15;
-function priorityPlan(){return CasaCleaningPace.plan(flexMine(),today(),nextOcc,prioMinutes,{start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:[...taskMine().filter(CasaCleaningPace.basic).map(t=>t.id),...taskMine().filter(t=>t.date===today()).map(t=>t.id)]})}
+function priorityPlan(){return CasaCleaningPace.plan(flexMine(),today(),nextOcc,prioMinutes,{avoid:rainOn,start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:[...taskMine().filter(CasaCleaningPace.basic).map(t=>t.id),...taskMine().filter(t=>t.date===today()).map(t=>t.id)]})}
 function taskPrioritySheet(){
  let result;try{result=priorityPlan()}catch(e){toast(e.message);return}const {plan,load}=result,t=today();
  if(!plan.length){toast('No hay tareas acumuladas que reorganizar');return}
@@ -387,7 +387,7 @@ const avisosCtx=()=>({today:today(),addDays,me:ui.me||'',houseKey:(S.cook&&S.coo
  soft:softClean,picks:taskMine().filter(x=>!x.done&&softClean(x)&&x.date===today()).map(x=>x.id),picksTomorrow:taskMine().filter(x=>!x.done&&softClean(x)&&x.date===addDays(today(),1)).map(x=>x.id),suggest:day=>CasaCleaningPace.suggest(flexMine().filter(t=>!t.done),day,nextOcc,{picked:day===today()?dayPicks():[],ahead:0}).filter(s=>s.late>=0),
  nudges:day=>CasaMama.nudges({...mamaInput(day,9),tasks:(S.tasks||[]).filter(t=>t&&!t.done&&(!CasaCleaningPace.cleaning(t)||CasaCleaningPace.basic(t)))}),minutes:prioMinutes,
  // Caducidades en el resumen: solo dos veces por producto (3 días antes y la víspera)
- expiring:day=>pantryExpiring(day).filter(x=>[1,3].includes(diff(day,x.exp))).map(x=>x.name),owner:t=>typeof taskOwner==='function'?taskOwner(t,t.date>today()?t.date:today()):(t.who&&t.who!=='ambos'?t.who:'')});
+ expiring:day=>pantryExpiring(day).filter(x=>[1,3].includes(diff(day,x.exp))).map(x=>x.name),owner:t=>taskOwner(t)});
 function avisosAlerts(){
  const t=today(),days=Array.from({length:46},(_,i)=>addDays(t,i)),out=[];
  const add=(kind,x,title,dates,time)=>{if(!Array.isArray(x.alerts)||!x.alerts.length)return;for(const d of dates)out.push({kind,id:x.id,title,date:d,time:time||'',alerts:x.alerts})};
@@ -487,7 +487,7 @@ const AVISO_TYPES=[['resumen','Resumen del día'],['elegir','Elegir qué limpio 
 function avisosSheet(){
  const h=CasaAvisos.hours(),P=CasaAvisos.prefs(),me=meName(),on=k=>P.types[k]!==false?'checked':'';
  // Vista previa del resumen de la mañana con lo de hoy
- const t=today(),todo=(S.tasks||[]).filter(x=>!x.done&&x.date===t&&forPerson(x)),evs=(S.events||[]).filter(e=>occursOn(e,t)&&e.time);
+ const t=today(),todo=(S.tasks||[]).filter(x=>!x.done&&x.date===t&&forTask(x)),evs=(S.events||[]).filter(e=>occursOn(e,t)&&e.time);
  const prev=todo.length||evs.length?`${plural(todo.length+evs.length,'cosa','cosas')} hoy: ${[...todo.slice(0,3).map(x=>x.title.toLowerCase()),...evs.slice(0,1).map(e=>e.title.toLowerCase()+' a las '+e.time)].join(', ')}${todo.length>3?'…':''}`:'Hoy no tienes nada pendiente 🌿';
  const sw=k=>`<input type="checkbox" class="la-sw" data-av-type="${k}" ${on(k)} aria-label="${esc((AVISO_TYPES.find(a=>a[0]===k)||[k,k])[1])}">`;
  const tile=(k,ic,l,extra,c)=>`<label class="la-atile" style="--zc:${c}"><span class="la-atop"><span class="la-em" aria-hidden="true">${ic}</span>${sw(k)}</span><b>${l}</b>${extra}</label>`;
@@ -497,7 +497,7 @@ function avisosSheet(){
   <div class="la-avstat" data-av-status><span>Comprobando quién los tiene activados…</span></div>
   <p class="la-h">¿Qué quieres que te avise?</p>
   <div class="la-agrid">${tile('resumen','☀️','Resumen del día',time('av_m',h.morning,'Hora del resumen del día'),'#FF6B3D')}${tile('urgente','🚨','Lo urgente',time('av_n',h.noon,'Hora de lo urgente'),'#F43F5E')}${tile('citas','📅','Citas','<small>30 min antes</small>','#2B9BFF')}${tile('hora','⏰','Tareas con hora','<small>A su hora</small>','#1FAF7A')}${tile('ringo','🐶','Ringo','<small>Vacunas, pastillas…</small>','#F08A24')}</div>
-  <div class="la-arows"><label class="la-arow"><span class="la-arow-ic" aria-hidden="true">👤</span><span><b>Solo lo mío y lo de los dos</b><small>Lo del otro, a su móvil</small></span><input type="checkbox" class="la-sw" id="av_mine" ${P.mine?'checked':''}></label></div>
+  <div class="la-arows"><label class="la-arow"><span class="la-arow-ic" aria-hidden="true">👤</span><span><b>Sin lo asignado al otro</b><small>Lo que asignes a una persona, solo a su móvil</small></span><input type="checkbox" class="la-sw" id="av_mine" ${P.mine?'checked':''}></label></div>
   <details class="av-more"><summary><b>Más avisos</b><span class="tz-caret" aria-hidden="true">⌄</span></summary>
   <div class="la-agrid">${tile('manana','🌙','Lo de mañana',time('av_e',h.evening,'Hora de lo de mañana'),'#7A5CFF')}</div>
   <div class="la-arows">${row('timers','⏲️','Lavadora y temporizadores','Cuando terminan')}${row('alarma','🔔','Avisos a una hora','Los que pones a mano')}${row('mensaje','💬','Mensajes del otro','«… dice»')}${row('elegir','🧹','Elegir qué limpio hoy','Por la mañana')}${row('elegido','🌙','Lo elegido que queda','Por la noche')}</div></details>
@@ -684,7 +684,7 @@ function skipCleaningDay(){
  const due=taskMine().filter(t=>!t.done&&CasaCleaningPace.cleaning(t)&&t.date&&t.date<=today());
  const ov=sheet('Hoy, un día ligero',`<p class="hint">Marca solo lo que quieres mantener hoy. Lo demás se reparte desde mañana contando el trabajo ya programado, sin marcarlo como hecho. Las citas, tareas urgentes y avisos importantes no se cambian.</p><div class="home-checklist">${due.map(t=>`<label><input type="checkbox" data-light-keep="${esc(t.id)}" ${CasaCleaningPace.basic(t)||t.manualDate===today()&&t.date===today()?'checked':''}><span>${esc(t.title)}</span></label>`).join('')}</div><p class="hint">Objetivo: unos 25 minutos extra entre semana y 60 el fin de semana, además de lo básico. Las que se repiten y vuelven a tocar en pocos días pasan directamente a su próxima vez.</p>`,{saveLabel:'Saltar hoy y repartir',autoFocus:false,onSave:()=>{
   const listed=new Set(due.map(t=>t.id)),keep=[...ov.querySelectorAll('[data-light-keep]:checked')].map(el=>el.dataset.lightKeep).concat(taskMine().filter(x=>!x.done&&x.date===today()&&!listed.has(x.id)).map(x=>x.id));
-  let result;try{result=CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{keep})}catch(e){toast(e.message);return false}
+  let result;try{result=CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{keep,avoid:rainOn})}catch(e){toast(e.message);return false}
   for(const p of result.plan){const task=find(S.tasks,p.id);task.date=p.to;task.skippedCount=(Number(task.skippedCount)||0)+1;task.lastSkipped=today()}
   tasksToDay(keep.filter(id=>{const x=find(S.tasks,id);return x&&softClean(x)&&x.date<today()}),today());S.cook={...S.cook,lightDay:today(),lightKeep:[]};
   (S.routines||[]).filter(r=>r.linkedTasks&&!r.archived).forEach(r=>r.date=CasaCleaningLinks.effectiveDate(S,r));

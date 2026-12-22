@@ -112,10 +112,10 @@ const P = require("../casa/house-plan.js");
     assert.equal(await planCount(), 0);
     await p.evaluate(() => ACT.housePlan());
     await p.locator('[data-plan-zone="gimnasio"]').uncheck();
-    await p.locator("#planWho").selectOption("alternar");
+    assert.equal(await p.locator("#planWho").count(), 0, "el plan no asigna tareas a nadie");
     await ok();
     assert.equal(await planCount(), expected);
-    assert.deepEqual(await p.evaluate(() => [...new Set(S.tasks.filter((t) => t.plan === "casa").map((t) => t.who))].sort()), ["juanma", "yo"]);
+    assert.deepEqual(await p.evaluate(() => [...new Set(S.tasks.filter((t) => t.plan === "casa").map((t) => t.who))].sort()), ["ambos"]);
     await p.evaluate(() => ACT.housePlan());
     assert.match(await p.locator(".overlay").innerText(), new RegExp("Ya tienes " + expected + " tareas del plan"));
     // Recuerda las zonas elegidas: el gimnasio sigue desmarcado y no hay nada nuevo que crear

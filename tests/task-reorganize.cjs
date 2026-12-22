@@ -60,12 +60,12 @@ const { chromium } = require("playwright"),
       const t = today(), add = (n) => addDays(t, n);
       S.tasks = [
         { id: "late", title: "Pasar la aspiradora", date: add(-2), who: "yo", repeat: "none", notes: "Salón y pasillo", done: false },
-        { id: "today", title: "Poner la lavadora", date: t, time: "09:00", who: "juanma", repeat: "none", notes: "", done: false },
+        { id: "today", title: "Poner la lavadora", date: t, time: "09:00", who: "juanma", assigned: "juanma", repeat: "none", notes: "", done: false },
         { id: "tomorrow", title: "Comprar pilas", date: add(1), who: "yo", repeat: "none", notes: "", done: false },
         { id: "weekly", title: "Revisar la caldera", date: add(5), who: "yo", repeat: "weekly", notes: "Llamar antes", done: false },
         { id: "nodate", title: "Llamar al fontanero", date: "", who: "yo", repeat: "none", notes: "", done: false },
-        { id: "bath", title: "Limpiar baño", date: add(3), who: "juanma", repeat: "none", notes: "", done: false },
-        { id: "shower", title: "Limpiar ducha", date: add(3), who: "juanma", repeat: "none", notes: "", done: false },
+        { id: "bath", title: "Limpiar baño", date: add(3), who: "juanma", assigned: "juanma", repeat: "none", notes: "", done: false },
+        { id: "shower", title: "Limpiar ducha", date: add(3), who: "juanma", assigned: "juanma", repeat: "none", notes: "", done: false },
         { id: "finished", title: "Tarea ya hecha", date: t, who: "yo", repeat: "none", notes: "", done: true, doneAt: t },
       ];
       S.routines = [CasaCleaningLinks.link(S, null, "routine-bath", "Baño y ducha", ["bath", "shower"], Date.now())];

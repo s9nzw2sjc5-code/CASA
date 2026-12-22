@@ -157,7 +157,6 @@
   if(m>=item.window[0]&&m<=item.window[1])return plus(today,2+(n%5)*2);
   return (y+1)+'-'+pad(item.month)+'-'+pad(item.mday);
  }
- function whoFor(opt,item,i){if(opt.who!=='alternar')return opt.who||'yo';const ids=(opt.people||[]).length?opt.people:['yo'];return ids[(item.day??i)%ids.length]}
  const KIND={week:'semanal',fortnight:'semanal',month4:'rincon',every:'rincon',year:'temporada'};
 
  // Fecha y repetición de una plantilla (n reparte las de temporada que caen ya)
@@ -238,7 +237,7 @@
    if(item.zone&&!zones.has(item.zone))return;
    if(has(item)){skipped.push(item.key);return}
    const s=scheduleFor(item,today,inSeason);if(item.kind==='year'&&s.date<plus(today,30))inSeason++;
-   const t={id:opt.uid(),title:item.title,time:'',who:whoFor(opt,item,i),notes:item.notes||'',done:false,plan:'casa',planKey:item.key,planKind:KIND[item.kind],...s};
+   const t={id:opt.uid(),title:item.title,time:'',who:opt.who||'ambos',notes:item.notes||'',done:false,plan:'casa',planKey:item.key,planKind:KIND[item.kind],...s};
    if(item.urgent)t.urgent=true;
    tasks.push(t);
   });
@@ -362,8 +361,9 @@
  function sky(c){if(c===0)return['☀️','Despejado'];if(c===1||c===2)return['🌤️','Poco nuboso'];if(c===3)return['☁️','Nublado'];if(c===45||c===48)return['🌫️','Niebla'];if(c>=51&&c<=57)return['🌦️','Llovizna'];if(c>=61&&c<=67||c>=80&&c<=82)return['🌧️','Lluvia'];if(c>=71&&c<=77||c===85||c===86)return['🌨️','Nieve'];if(c>=95)return['⛈️','Tormenta'];return['🌡️','Previsión']}
  // Siempre de fuera: tender, terraza, patio… · De fuera salvo que el nombre hable de algo de dentro: entrada, porche, acera…
  const OUTDOOR=/\b(tender|terraza|patio|por fuera|exterior|toldos?|canaletas?|jardin|balcon|fachada|regar|riego|puerta de la calle|escalones de fuera)\b/;
+ // (la entrada se ensucia con la lluvia aunque sea por dentro: no se quiere barrerla ese día)
  const OUTDOOR_MAYBE=/\b(entrada|porche|acera)\b/;
- const INDOOR=/\b(bano|banos|aseo|cuarto de bano|inodoro|ducha|lavabo|recibidor|cocina|dormitorio|habitacion|salon|sotano|armario|dentro)\b/;
+ const INDOOR=/\b(bano|banos|aseo|cuarto de bano|inodoro|ducha|lavabo|cocina|dormitorio|habitacion|salon|sotano|armario|dentro)\b/;
  const isOutdoor=t=>{const n=norm(t.title);return OUTDOOR.test(n)||OUTDOOR_MAYBE.test(n)&&!INDOOR.test(n)};
  const isWash=t=>['lavadora-1','lavadora-2','lavadora-sabanas','lavadora-toallas'].includes(baseKey(t.planKey))||/\blavadoras?\b/.test(norm(t.title))&&/\bponer\b/.test(norm(t.title));
  const deg=v=>Math.round(v)+' °C';

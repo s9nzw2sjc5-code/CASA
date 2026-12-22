@@ -1,13 +1,14 @@
-/* Reparto con calma: qué limpieza va cada día y a quién le toca, sin amontonar.
+/* Reparto con calma: qué limpieza va cada día, sin amontonar y sin tareas de fuera los días de lluvia. No asigna tareas a nadie.
    - Solo mueve limpieza flexible. Citas, pagos, urgentes, Ringo, lo básico de cada día, la colada (sábanas, toallas…)
      y lo que se haya puesto a mano en una fecha se quedan donde están.
-   - Como mucho MAX tareas por persona y día (contando también lo que no es limpieza).
+   - Para toda la casa: 3 tareas al día entre semana y 4 el sábado y el domingo, contando también lo que no es limpieza.
+     Lo de 5 minutos o menos solo suma minutos y lo básico diario no cuenta. Lo de media hora o más, en fin de semana.
    - Lo atrasado va al primer día con hueco; si la tarea vuelve a tocar antes, se salta la vez perdida. Nunca se marca como hecha.
    Funciones puras: no cambian lo que reciben. Sin datos personales en el código. */
 (function(root){
  'use strict';
  const P=root.CasaCleaningPace||(typeof require!=='undefined'?require('./cleaning-pace.js'):null);
- const MAX=3,HORIZON=35,SPREAD=7,SKIP_DAYS=3;
+ const HORIZON=35,SPREAD=14,SKIP_DAYS=3,LONG=30,TINY=5,BUSY=90;
  const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
  const plus=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
  const days=(a,b)=>Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/864e5);
@@ -16,64 +17,63 @@
  const laundry=t=>/\b(sabanas?|toallas?|colada|lavadoras?|secadora|tender|doblar)\b/.test(norm(t.title));
  const movable=(t,flexible)=>!t.done&&valid(t.date)&&P.cleaning(t)&&!P.basic(t)&&(!flexible||flexible(t));
  const pinned=t=>t.manualDate===t.date||laundry(t);
- const perPerson=d=>{const w=new Date(d+'T12:00:00Z').getUTCDay();return w===0||w===6?60:25};
+ const weekend=d=>{const w=new Date(d+'T12:00:00Z').getUTCDay();return w===0||w===6};
+ const capFor=d=>weekend(d)?{count:4,min:90}:{count:3,min:45};
  // ¿Cuánto suele pasar entre una vez y la siguiente? (0 = no se repite)
  function period(t,next){if(!t.repeat||t.repeat==='none')return 0;const n=next(t.date,t);return valid(n)&&n>t.date?days(t.date,n):0}
- /* input: {tasks,today,people:[ids],next,minutes,flexible(t),start} → [{id,title,from,to,skip,late}] */
+ /* input: {tasks,today,next,minutes,flexible(t),start,rain(t,día): ¿es de fuera y ese día llueve?} → [{id,title,from,to,skip,late,rain}] */
  function plan(input){
-  const {today,next}=input,tasks=(input.tasks||[]).filter(t=>t&&!t.done&&valid(t.date)),minutes=input.minutes||(()=>15);
-  const people=Math.max(1,(input.people||[]).length),start=input.start&&input.start>today?input.start:today,end=plus(today,HORIZON);
-  const count={},load={},rows=[],add=(d,t,k)=>{count[d]=(count[d]||0)+k;load[d]=(load[d]||0)+k*minutes(t)};
+  const {today,next}=input,tasks=(input.tasks||[]).filter(t=>t&&!t.done&&valid(t.date)),minutes=input.minutes||(()=>15),rain=input.rain||(()=>false);
+  const start=input.start&&input.start>today?input.start:today,end=plus(today,HORIZON);
+  const count={},load={},rows=[],add=(d,t,k)=>{if(P.basic(t))return;if(minutes(t)>TINY)count[d]=(count[d]||0)+k;load[d]=(load[d]||0)+k*minutes(t)};
   const isLate=t=>movable(t,input.flexible)&&t.date<today;
   // Todas las veces que toca cada tarea en las próximas semanas (no solo la primera)
   const each=(t,k)=>{let d=t.date,n=0;if(d<today&&!isLate(t))add(today,t,k);while(d<=end&&n++<200){if(d>=today)add(d,t,k);if(!t.repeat||t.repeat==='none')break;const x=next(d,t);if(!valid(x)||x<=d)break;d=x}};
   for(const t of tasks)if(!isLate(t))each(t,1);
-  const fits=(d,t)=>(count[d]||0)<people*MAX&&(!(load[d]>0)||load[d]+minutes(t)<=people*perPerson(d));
-  const over=d=>(count[d]||0)>people*MAX||(load[d]||0)>people*perPerson(d)&&(count[d]||0)>1;
-  // 1) Días demasiado llenos de esta semana: lo que menos prisa tiene pasa al siguiente día con hueco
+  const room=(d,t)=>{const c=capFor(d);return(count[d]||0)+(minutes(t)>TINY?1:0)<=c.count&&(!(load[d]>0)||load[d]+minutes(t)<=c.min)};
+  const over=d=>{const c=capFor(d);return(count[d]||0)>c.count||(load[d]||0)>c.min&&(count[d]||0)>1};
+  // Primer día con hueco entre dos fechas: sin lluvia si es de fuera y, si es larga, mejor en fin de semana
+  const find=(t,from,to)=>{
+   for(const strict of minutes(t)>=LONG?[true,false]:[false])for(let d=from;d<=to;d=plus(d,1))if(room(d,t)&&!rain(t,d)&&(!strict||weekend(d)))return d;
+   // Lo largo que no cabe en ningún fin de semana: un día con pocas tareas, aunque ese día pase del tiempo previsto
+   if(minutes(t)>=LONG)for(let d=from;d<=to;d=plus(d,1))if((count[d]||0)<capFor(d).count&&(load[d]||0)+minutes(t)<=BUSY&&!rain(t,d))return d;
+   return'';
+  };
+  // El menos cargado (sin lluvia si es de fuera), para cuando no hay ningún hueco
+  const lightest=(t,from,n)=>{let best='';for(let i=0;i<n;i++){const d=plus(from,i);if(rain(t,d))continue;if(!best||(count[d]||0)<(count[best]||0)||(count[d]||0)===(count[best]||0)&&(load[d]||0)<(load[best]||0))best=d}return best};
+  const free=t=>movable(t,input.flexible)&&!pinned(t)&&!rows.some(r=>r.id===t.id);
+  // 1) Lo de fuera que cae en un día de lluvia pasa al siguiente día seco con hueco
+  for(const t of tasks){
+   if(t.date<today||t.date>plus(today,SPREAD)||!free(t)||!rain(t,t.date))continue;
+   each(t,-1);const from=plus(t.date,1),to=find(t,from,plus(from,13))||lightest(t,from,14);
+   if(to){rows.push({id:t.id,title:t.title,from:t.date,to,late:false,rain:true});each({...t,date:to},1)}else each(t,1);
+  }
+  // 2) Días demasiado llenos: lo que menos prisa tiene pasa al siguiente día con hueco
   for(let i=0;i<SPREAD;i++){
-   const day=plus(today,i);
-   const list=tasks.filter(t=>t.date===day&&movable(t,input.flexible)&&!pinned(t)&&!rows.some(r=>r.id===t.id)).map(t=>({t,p:period(t,next)}))
+   const day=plus(today,i);if(!over(day))continue;
+   const list=tasks.filter(t=>t.date===day&&free(t)).map(t=>({t,p:period(t,next)}))
     .filter(x=>!x.p||x.p>=7).sort((a,b)=>(b.p||30)-(a.p||30)||minutes(b.t)-minutes(a.t)||String(a.t.id).localeCompare(String(b.t.id)));
    for(const {t,p} of list){
     if(!over(day))break;
-    each(t,-1);let to='';
-    for(let n=1;n<=Math.min(p?p-1:14,14);n++){const d=plus(day,n);if(fits(d,t)){to=d;break}}
+    each(t,-1);const to=find(t,plus(day,1),plus(day,Math.min(p?p-1:14,27)));
     if(to){rows.push({id:t.id,title:t.title,from:t.date,to,late:false});each({...t,date:to},1)}else each(t,1);
    }
   }
-  // 2) Lo atrasado, lo que más falta hace primero
+  // 3) Lo atrasado, lo que más falta hace primero
   const late=tasks.filter(isLate).map(t=>({t,score:days(t.date,today)/(period(t,next)||7)})).sort((a,b)=>b.score-a.score||String(a.t.id).localeCompare(String(b.t.id)));
   for(const {t} of late){
    let natural=P.nextOn(t,today,next);const floor=P.earliest(t,next);if(natural&&floor>natural)natural=floor;
+   if(natural&&rain(t,natural))natural='';
    let to='',skip=false;
    if(natural&&days(start,natural)<=SKIP_DAYS){to=natural;skip=true}
    else{
-    for(let d=floor>start?floor:start;d<=end&&(!natural||d<natural);d=plus(d,1))if(fits(d,t)){to=d;break}
+    to=find(t,floor>start?floor:start,natural?plus(natural,-1):end);
     if(!to&&natural){to=natural;skip=true}
-    // Ningún día con hueco: el menos cargado de las dos próximas semanas
-    if(!to){to=start;for(let n=0;n<14;n++){const d=plus(start,n);if((count[d]||0)<(count[to]||0)||(count[d]||0)===(count[to]||0)&&(load[d]||0)<(load[to]||0))to=d}}
+    if(!to)to=lightest(t,start,14)||start;
    }
    rows.push({id:t.id,title:t.title,from:t.date,to,skip,late:true});each({...t,date:to},1);
   }
   return rows;
- }
- // De quién es una tarea ese día: de su persona o, si es «de los dos», de a quien le toque por turno ('' = de los dos)
- const ownerOf=(t,day)=>t.who&&t.who!=='ambos'?t.who:t.turn&&t.turn.day===day&&t.turn.who?t.turn.who:'';
- /* Turnos del día para la limpieza «de los dos»: se igualan tareas y minutos y, a igualdad, le toca a quien no la hizo la última vez.
-    Los turnos ya dados ese día no cambian. input: {tasks (las de ese día), day, people:[{id,name}], minutes} → {idTarea: idPersona} */
- function turns(input){
-  const {day}=input,people=input.people||[],minutes=input.minutes||(()=>15),out={},n={},m={};
-  if(people.length<2)return out;for(const p of people){n[p.id]=0;m[p.id]=0}
-  const give=(id,t)=>{if(id in n){n[id]++;m[id]+=minutes(t)}},todo=[];
-  for(const t of input.tasks||[]){const o=ownerOf(t,day);if(o)give(o,t);else if(!t.done&&P.cleaning(t))todo.push(t)}
-  todo.sort((a,b)=>minutes(b)-minutes(a)||String(a.id).localeCompare(String(b.id)));
-  for(const t of todo){
-   const last=p=>(t.turn&&t.turn.who?t.turn.who===p.id:!!t.lastDoneBy&&norm(t.lastDoneBy)===norm(p.name))?1:0;
-   const best=people.slice().sort((a,b)=>(n[a.id]>=MAX)-(n[b.id]>=MAX)||(Math.abs(m[a.id]-m[b.id])>10?m[a.id]-m[b.id]:0)||last(a)-last(b)||m[a.id]-m[b.id]||n[a.id]-n[b.id]||String(a.id).localeCompare(String(b.id)))[0];
-   out[t.id]=best.id;give(best.id,t);
-  }
-  return out;
  }
  // Tareas casi iguales («Limpiar baño» / «Limpiar el baño»): se proponen, nunca se juntan solas
  const STOP=new Set(['de','la','el','los','las','del','al','y','a','en','con','por','para','un','una','que','mi','tu','su','lo']);
@@ -92,5 +92,5 @@
   const log=[...(a.doneLog||[]),...(b.doneLog||[])].filter(e=>e&&valid(e.day)).sort((x,y)=>x.day.localeCompare(y.day)||(x.at||0)-(y.at||0)).slice(-20);if(log.length)out.doneLog=log;
   if(!out.notes&&b.notes)out.notes=b.notes;return out;
  }
- const api={MAX,plan,turns,ownerOf,laundry,similar,join};root.CasaReparto=api;if(typeof module!=='undefined')module.exports=api;
+ const api={capFor,plan,laundry,similar,join};root.CasaReparto=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
