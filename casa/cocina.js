@@ -1509,7 +1509,7 @@ function ticketLinePlan(a,store,inventory){
   const q=parseQty(a.name.match(/(?:^|[\s(])(\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|l|ud))\b/i)?.[1]||'');
   const amount=a.kg?a.kg*1000:p?p.size*a.units:q?q.n*a.units:a.units;
   const unit=a.kg?'g':p?p.d==='ud'?'ud':p.fmt==='l'?'ml':'g':q?q.d==='ud'?'ud':/^(l|ml|cl)$/.test(q.raw)?'ml':'g':'ud';
-  const nonFood=/\b(bolsa(s)? plastico|bolsa(s)? papel|descuento|cupon)\b/.test(norm(a.name))||a.price<=0;
+  const nonFood=/\b(bolsa(s)? plastico|bolsa(s)? papel|bolsa(s)? de compra|descuento|cupon)\b/.test(norm(a.name))||a.price<=0;
   return {mid:p?p.id:'',amount,unit,packSize:p?p.size:1,packLabel:p?prodSize(p):'1 ud',category:p?p.cat:'',packUnit:p?(p.d==='ud'?'ud':p.fmt==='l'?'ml':'g'):'',loc:p?defLoc(p):'Despensa',weight:existing?unitW(existing.name)||0:0,inventory:nonFood?'':inventory===undefined?existing?existing.id:possible.length>1?'':'new':inventory,confident:nonFood||(!!p&&sameName.length<=1&&(!existing||sameName.length===1)),ambiguous:possible.length>1&&homeTabOn(),label:p?p.name:'Producto sin envase identificado: confirmar cantidad'};
 }
 function prepareTicket(t){return {...t,lines:t.lines.map(l=>{const alias=S.cook?.receiptAliases?.[CasaReceipts.norm(t.store)+'|'+CasaReceipts.norm(l.originalName||l.name)],name=alias?.name||l.name;return {...l,originalName:l.originalName||l.name,name,nice:alias?name:l.nice||name,plan:ticketLinePlan({...l,name},t.store,l.plan?.inventory)}})}}
@@ -1537,7 +1537,7 @@ async function commitTicket(t,options={},progress=()=>{}){
   clearTimeout(saveTimer);
   const identity=await CasaReceipts.identify(t);
   progress('Guardando compra, despensa y lista de la compra…');
-  const saved=await receiptDeadline(dbRef.transactPatch('hogar/estado',data=>CasaReceipts.patch(data,t,identity,{...options,by:meName(),defaultStores:CK_STORES})),20000,'El guardado no ha respondido a tiempo. Reintenta este ticket: se comprobará si llegó a guardarse para no duplicarlo.');
+  const saved=await receiptDeadline(dbRef.transactPatch('hogar/estado',data=>CasaReceipts.patch(data,t,identity,{...options,by:meName(),defaultStores:CK_STORES,pantryOptional:!homeTabOn()})),20000,'El guardado no ha respondido a tiempo. Reintenta este ticket: se comprobará si llegó a guardarse para no duplicarlo.');
   // No afirmar que se guardó hasta releer desde Firestore, incluso si el cliente perdió la respuesta.
   let verified;
   progress('Comprobando que la compra ha quedado guardada…');
@@ -1828,6 +1828,7 @@ const CK_ACT={
   ckHomeTab:()=>{S.cook=S.cook||{};S.cook.homeTab=!homeTabOn();save();toast(S.cook.homeTab?'«En casa» visible en Compras':'«En casa» oculta en Compras')},
   ckPendingReceipt:d=>ticketFlow({pendingId:d.id}),
   ckReceiptDraft:d=>resumeReceiptDraft(d.id),
+  ckReceiptDraftDrop:d=>discardReceiptDraft(d.id),
   ckSpend:()=>spendSheet(),
   toggleItem:d=>{const i=find(S.items,d.id);if(!i)return;
     if(!i.done&&!ui.me){whoAmI(()=>CK_ACT.toggleItem(d));return}

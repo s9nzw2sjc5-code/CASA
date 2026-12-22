@@ -35,7 +35,7 @@ async function receiptDoubtPreviews(t,file,ov){
 
 function pendingReceiptsHTML(){
   const pending=(S.buys||[]).filter(b=>b.receiptPending&&!b.voided);
-  const drafts=receiptDrafts(),draftHTML=drafts.length?`<section class="ck-box" style="margin-top:12px;padding:14px;border:2px solid var(--accent)"><b>🧾 Tickets por terminar</b><p class="hint">La transcripción está conservada en este dispositivo. Continúa la revisión o el guardado sin repetir la lectura.</p>${drafts.map(d=>`<button type="button" class="btn sec" style="width:100%;margin-top:6px" data-act="ckReceiptDraft" data-id="${esc(d.id)}">${esc(d.ticket.store)} · ${esc(d.ticket.date)} · ${eur(d.ticket.total)} · Retomar</button>`).join('')}</section>`:'';
+  const drafts=receiptDrafts(),draftHTML=drafts.length?`<section class="ck-box" style="margin-top:12px;padding:14px;border:2px solid var(--accent)"><b>🧾 Tickets por terminar</b><p class="hint">La transcripción está conservada en este dispositivo. Continúa la revisión o el guardado sin repetir la lectura.</p>${drafts.map(d=>`<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="btn sec" style="flex:1;min-width:0;white-space:normal" data-act="ckReceiptDraft" data-id="${esc(d.id)}">${esc([d.ticket.store||'Sin comercio',d.ticket.date?relDate(d.ticket.date):'sin fecha',eur(d.ticket.total||0)].join(' · '))} · Retomar</button><button type="button" class="btn sec" style="flex:none;min-width:48px" data-act="ckReceiptDraftDrop" data-id="${esc(d.id)}" aria-label="Quitar este ticket pendiente">🗑️</button></div>`).join('')}</section>`:'';
   return draftHTML+(pending.length?`<section class="ck-box" style="margin-top:12px;padding:14px;border:2px solid var(--accent)"><b>📷 Tickets pendientes de comprobar</b><p class="hint">Comprueba también lo que compraste sin apuntarlo en la lista.</p>${pending.map(b=>`<button class="btn sec" style="width:100%;margin-top:6px" data-act="ckPendingReceipt" data-id="${esc(b.id)}">${esc(b.store)} · ${esc(b.date)} · Añadir ticket</button>`).join('')}</section>`:'');
 }
 
@@ -49,6 +49,12 @@ async function receiptKeepDraft(ticket,options={},preferredKey=''){
   }catch(e){return ''}
 }
 function receiptDropDraft(key){try{if(key&&key.startsWith(receiptDraftPrefix()))localStorage.removeItem(key)}catch(e){}}
+// Solo borra la lectura pendiente de este dispositivo: ni compras guardadas ni la foto
+function discardReceiptDraft(id){
+  const draft=receiptDrafts().find(d=>d.id===id);if(!draft)return;
+  const saved=localStorage.getItem(draft.key);receiptDropDraft(draft.key);render();
+  toast('Ticket pendiente quitado',()=>{try{localStorage.setItem(draft.key,saved)}catch(e){}render()});
+}
 async function resumeReceiptDraft(id){
   const draft=receiptDrafts().find(d=>d.id===id);if(!draft)return toast('No se encuentra la transcripción pendiente.');
   let file;try{if(draft.ticket.imageHash)file=await receiptDeadline(ReceiptArchive.get(draft.ticket.imageHash),1000,'Foto no disponible')}catch(e){}
@@ -83,6 +89,8 @@ async function saveReceiptPurchase(ticket,file,options={},progress=()=>{},previo
   let result;
   try{result=await commitTicket(ticket,options,progress)}catch(e){e.draftSaved=!!draftKey;render();throw e}
   receiptDropDraft(draftKey);if(previousDraft!==draftKey)receiptDropDraft(previousDraft);
+  // Otras lecturas pendientes de esta misma foto ya no hacen falta
+  if(ticket.imageHash)for(const d of receiptDrafts())if(d.ticket.imageHash===ticket.imageHash)receiptDropDraft(d.key);
   render();
   if(file&&ticket.imageHash){
     progress('Compra verificada. Conservando la foto en este dispositivo…');
@@ -104,7 +112,7 @@ function receiptQuickPlan(t){
     if(plan.ambiguous||matches.length>1)reasons.push('Hay coincidencias que necesitan confirmación');
     if(pending&&!prior&&credits.some(p=>(plan.mid&&p.mid===plan.mid)||receiptNameMatches(p.name,a.name)))reasons.push('Confirma lo ya registrado en casa');
     const existing=(S.pantry||[]).find(p=>p.id===plan.inventory);
-    if(existing&&existing.u!==plan.unit)reasons.push('Confirma la cantidad y unidad que añadir a casa');
+    if(homeTabOn()&&existing&&existing.u!==plan.unit)reasons.push('Confirma la cantidad y unidad que añadir a casa');
     if(a.kg&&matches.length)reasons.push('Confirma las unidades de Compras del producto por peso');
     return {...a,plan};
   })};

@@ -42,7 +42,7 @@ async function itemPhotoStore(name,file){
 // Artículos de una compra que pueden llevar foto: sin descuentos, sin bolsas y sin los de Mercadona (ya la tienen)
 function itemPhotoLines(lines){
  const seen=new Set();
- return(lines||[]).filter(x=>{const k=norm(x?.name);if(!k||seen.has(k)||x.mid||x.plan?.mid||x.price<0||/\b(bolsas? (de )?(plastico|papel|rafia)|descuento|cupon)\b/.test(k))return false;seen.add(k);return true})
+ return(lines||[]).filter(x=>{const k=norm(x?.name);if(!k||seen.has(k)||x.mid||x.plan?.mid||x.price<0||/\b(bolsas? (de )?(plastico|papel|rafia|compra)|descuento|cupon)\b/.test(k))return false;seen.add(k);return true})
   .map(x=>({...x,unit:x.kg?0:x.price>0?Math.round(x.price/(x.units||1)*100)/100:0}));
 }
 // Tras guardar un tique de Lidl: las fotos seguras se ponen solas y se piden las que falten
