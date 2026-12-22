@@ -29,7 +29,8 @@ const { chromium } = require("playwright"),
     browser = await chromium.launch({ args: ["--no-sandbox"] });
     const shots = process.env.CASA_CAPTURAS;
     if (shots) fs.mkdirSync(shots, { recursive: true });
-    for (const [width, height] of [[320, 568], [390, 844], [430, 932]]) {
+    // La última vuelta usa una letra más ancha: así se ve si algún texto empuja la pantalla
+    for (const [width, height, font] of [[320, 568], [390, 844], [430, 932], [320, 568, "DejaVu Sans"]]) {
       const p = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: "es-ES", timezoneId: "Europe/Madrid", serviceWorkers: "block" });
       p.on("pageerror", (e) => problems.push(`${width}: error ${e.message}`));
       await p.route("https://**/*", (r) => r.abort());
@@ -48,6 +49,7 @@ const { chromium } = require("playwright"),
         S.cook = { ...S.cook, planDays: PLAN_DAYS_V, budgetM: 300, keepPreference: { value: "conservar" } };
         ui.view = "hoy"; ui.me = "yo"; ui.personFilter = "all"; save();
       });
+      if (font) await p.addStyleTag({ content: `*{font-family:"${font}",sans-serif!important}` });
       // Lo que asoma por la derecha o la izquierda de la pantalla, sin contar lo que se desliza a propósito
       const check = async (name) => {
         await p.waitForTimeout(700);
@@ -63,11 +65,11 @@ const { chromium } = require("playwright"),
             const r = e.getBoundingClientRect(), q = e.parentElement.getBoundingClientRect();
             return r.width > 1 && getComputedStyle(e).opacity !== "0" && getComputedStyle(e).position !== "absolute" && r.right > q.right + 1;
           }).map((e) => "fecha u hora fuera de su columna: #" + e.id);
-          const wide = document.documentElement.scrollWidth > W + 1 ? ["la pantalla se desliza de lado"] : [];
+          const wide = document.documentElement.scrollWidth > W + 1 || document.querySelector("#app").scrollWidth > document.querySelector("#app").clientWidth + 1 ? ["la pantalla se desliza de lado"] : [];
           return [...bad, ...dates, ...wide];
         });
         out.forEach((x) => problems.push(`${width} ${name}: ${x}`));
-        if (shots) await p.screenshot({ path: path.join(shots, `${width}-${name}.png`) });
+        if (shots) await p.screenshot({ path: path.join(shots, `${width}${font ? "-letra-ancha" : ""}-${name}.png`) });
       };
       for (const v of ["hoy", "tareas", "compras", "semana", "ringo"]) {
         await p.locator(`#tabs [data-v="${v}"]`).click();
