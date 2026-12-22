@@ -27,15 +27,16 @@ function lidlPhoto(name,unit){
 // Lo comprado en Lidl según los tiques guardados: último precio, precio anterior y cuántas veces
 function lidlBought(){
  const by=new Map(),buys=(S.buys||[]).filter(b=>b&&!b.voided&&norm(b.store)==='lidl').sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.at||0)-(b.at||0));
- for(const b of buys)for(const x of itemPhotoLines(buyItems(b))){
+ for(const b of buys){const off=new Map();let last='';for(const x of buyItems(b)){if(x.price<0&&/^descuento/i.test(x.name)){if(last)off.set(last,(off.get(last)||0)-x.price)}else last=norm(x.name)}
+  for(const x of itemPhotoLines(buyItems(b))){
   const k=norm(x.name),old=by.get(k),per=x.price>0?Math.round(x.price/(x.kg||x.units||1)*100)/100:null;
-  by.set(k,{name:x.name,kg:!!x.kg,price:per??old?.price??null,prev:per!==null&&old&&old.kg===!!x.kg?old.price:null,date:b.date,times:(old?.times||0)+1});
- }
+  by.set(k,{name:x.name,kg:!!x.kg,price:per??old?.price??null,prev:per!==null&&old&&old.kg===!!x.kg?old.price:null,date:b.date,off:off.get(k)||0,times:(old?.times||0)+1});
+ }}
  return[...by.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.name.localeCompare(b.name,'es'));
 }
 function lidlMineCard(x){
  const ph=itemPhoto({name:x.name,store:'Lidl'}),dif=x.price!=null&&x.prev!=null?Math.round((x.price-x.prev)*100)/100:0;
- return`<li class="lidl-card lidl-mine"><button type="button" class="lidl-img" data-act="lidlPhoto" data-v="${esc(x.name)}" aria-label="${ph?'Cambiar':'Poner'} la foto de ${esc(x.name)}">${ph?`<img data-habit-img src="${esc(imgUrl(ph.path,192))}" alt="" loading="lazy">`:''}<span ${ph?'hidden':''} aria-hidden="true">📷</span></button><div class="lidl-info"><span class="lidl-name">${esc(x.name)}</span><span class="lidl-price">${x.price!=null?`<b>${lidlEur(x.price)}${x.kg?'/kg':''}</b>`:'<small>Sin precio</small>'}</span>${dif?`<small>${dif>0?'▲ Ha subido':'▼ Ha bajado'} ${lidlEur(Math.abs(dif))}</small>`:''}<small class="lidl-when">${esc(relDate(x.date))}${x.times>1?` · ${x.times} veces`:''}</small><button class="btn sec" data-act="lidlAgain" data-v="${esc(x.name)}" aria-label="Añadir ${esc(x.name)} a la lista">+ Lista</button></div></li>`;
+ return`<li class="lidl-card lidl-mine"><button type="button" class="lidl-img" data-act="lidlPhoto" data-v="${esc(x.name)}" aria-label="${ph?'Cambiar':'Poner'} la foto de ${esc(x.name)}">${ph?`<img data-habit-img src="${esc(imgUrl(ph.path,192))}" alt="" loading="lazy">`:''}<span ${ph?'hidden':''} aria-hidden="true">📷</span></button><div class="lidl-info"><span class="lidl-name">${esc(x.name)}</span><span class="lidl-price">${x.price!=null?`<b>${lidlEur(x.price)}${x.kg?'/kg':''}</b>`:'<small>Sin precio</small>'}</span>${dif?`<small>${dif>0?'▲ Ha subido':'▼ Ha bajado'} ${lidlEur(Math.abs(dif))}</small>`:''}${x.off?`<small class="lidl-plus">Con ${lidlEur(x.off)} de descuento</small>`:''}<small class="lidl-when">${esc(relDate(x.date))}${x.times>1?` · ${x.times} veces`:''}</small><button class="btn sec" data-act="lidlAgain" data-v="${esc(x.name)}" aria-label="Añadir ${esc(x.name)} a la lista">+ Lista</button></div></li>`;
 }
 const LIDL_FILTERS=[['semana','🏷️ Esta semana'],['finde','🎉 Fin de semana'],['proxima','⏭️ Próxima semana'],['super','🛒 Comida'],['fruta','🥬 Fruta y verdura'],['limpieza','🧴 Limpieza']];
 const LIDL_WHEN={semana:'Esta semana',finde:'Fin de semana',proxima:'Próxima semana','finde-proxima':'Fin de semana que viene'};

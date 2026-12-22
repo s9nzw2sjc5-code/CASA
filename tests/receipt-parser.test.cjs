@@ -58,3 +58,10 @@ test('a Lidl ticket: units after the name, weight below the article and Lidl Plu
  assert.equal(parser().parseTicket('MERCADONA\n05/11/2026\nLeche 1,00\nTotal 1,00').lines[0].quantityObserved,false);
  const odd=parser().parseTicket('LIDL\n05/11/2026\nPlátano 1,98 A\n0,494 kg x 1,99 EUR/kg\nTotal 1,98');assert.equal(odd.lines[0].kg,undefined);assert.equal(odd.lines[0].reviewRequired,true,'un peso que no cuadra se revisa');
 });
+test('a Lidl paper ticket: discounts under their article subtract even without the minus sign',()=>{
+ const t=parser().parseTicket("LIDL SUPERMERCADOS S.A.U.\nEUR\nMAYONESA 3,49 B\nDesc. -0,54\nPALITOS 1,89B\nDesc. 0,10\nTOMATE 2,60 A\n0,766 kg x 3,39 EUR/kg\nPROMO LIDL PLUS 0,40\nSALSA 1,398\nPROMD LIOL PLUS -0,20 B\nARROZ\nDESCAFEINADO 2,00 B\nTOTAL 12,01\nENTREGA 12,01\nDesc. total en compra\n1,24EUR\n6034 618163702 05.11.2614:27");
+ assert.equal(t.date,'2026-11-05','la hora va pegada al año');assert.equal(t.total,12.01);assert.equal(R.validate(t).sumCents,1201);
+ assert.deepEqual(Array.from(t.lines,l=>[l.name,l.price].join('|')),['MAYONESA|3.49','Descuento MAYONESA|-0.54','PALITOS|1.89','Descuento PALITOS|-0.1','TOMATE|2.6','Descuento Lidl Plus TOMATE|-0.4','SALSA|1.39','Descuento Lidl Plus SALSA|-0.2','ARROZ|1.88','DESCAFEINADO|2']);
+ assert.deepEqual(Array.from(t.lines).filter(l=>l.reviewRequired).map(l=>l.name),['ARROZ'],'el importe calculado con el total se confirma');
+ const two=parser().parseTicket('LIDL SUPERMERCADOS S.A.U.\nEUR\nARROZ\nLECHE\nPAN 1,00 A\nTOTAL 3,00');assert(Array.from(two.lines).slice(0,2).every(l=>Number.isNaN(l.price)),'con dos sin leer no se inventa nada');
+});
