@@ -943,6 +943,19 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 .la-tile.is-urgent{box-shadow:inset 0 0 0 2px var(--danger)}
 .la-who{width:24px;height:24px;border-radius:12px;padding:0 6px;min-width:24px;display:inline-grid;place-items:center;font-size:.68rem;font-weight:800;color:#fff;background:var(--pc)}
 .la-who.both{width:auto;background:linear-gradient(90deg,var(--pc) 50%,var(--pc2) 50%)}
+
+/* ===== Tema Pistacho (22-dic-2026, elegido por María): fondo verde claro con manchas de hoja, tarjetas color hueso,
+   verde para lo principal y mostaza de apoyo. Solo en modo claro; la forma de las tarjetas no cambia. ===== */
+@media not (prefers-color-scheme:dark){
+:root:not([data-theme="dark"]){--bg:#E4F2C6;--surface:#FFFDF5;--ink:#22301A;--muted:#5C6B4A;--line:#D2E2B2;--done:#A9B795;--shadow:0 2px 12px rgba(46,70,20,.10);--c-hoy:#4E7A1E;--c-tareas:#3F7A3A;--c-compras:#2E8B57;--c-semana:#5A7F2B;--c-ringo:#3E8A6E;--c-recordar:#E9A23B;--accent:#4E7A1E;--accent-ink:#FFFDF5}
+:root:not([data-theme="dark"]) body,:root:not([data-theme="dark"]) body[data-view]{--accent:#4E7A1E;--g2:#8DBF45;--accent-ink:#FFFDF5}
+:root:not([data-theme="dark"]) body{background:radial-gradient(60% 26% at 108% 6%,#CDE6A2 0 60%,transparent 61%),radial-gradient(48% 20% at -12% 38%,#D6EBB0 0 60%,transparent 61%),radial-gradient(56% 22% at 112% 72%,#D6EBB0 0 60%,transparent 61%) #E4F2C6 fixed}
+:root:not([data-theme="dark"]) .la-hero{background:linear-gradient(135deg,#4E7A1E,#8DBF45);box-shadow:0 14px 30px -12px rgba(78,122,30,.55)}
+}
+:root[data-theme="light"]{--bg:#E4F2C6;--surface:#FFFDF5;--ink:#22301A;--muted:#5C6B4A;--line:#D2E2B2;--done:#A9B795;--shadow:0 2px 12px rgba(46,70,20,.10);--c-hoy:#4E7A1E;--c-tareas:#3F7A3A;--c-compras:#2E8B57;--c-semana:#5A7F2B;--c-ringo:#3E8A6E;--c-recordar:#E9A23B;--accent:#4E7A1E;--accent-ink:#FFFDF5}
+:root[data-theme="light"] body,:root[data-theme="light"] body[data-view]{--accent:#4E7A1E;--g2:#8DBF45;--accent-ink:#FFFDF5}
+:root[data-theme="light"] body{background:radial-gradient(60% 26% at 108% 6%,#CDE6A2 0 60%,transparent 61%),radial-gradient(48% 20% at -12% 38%,#D6EBB0 0 60%,transparent 61%),radial-gradient(56% 22% at 112% 72%,#D6EBB0 0 60%,transparent 61%) #E4F2C6 fixed}
+:root[data-theme="light"] .la-hero{background:linear-gradient(135deg,#4E7A1E,#8DBF45);box-shadow:0 14px 30px -12px rgba(78,122,30,.55)}
 </style>
 </head>
 <body>
