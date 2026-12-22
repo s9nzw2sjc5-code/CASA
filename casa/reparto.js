@@ -1,6 +1,6 @@
 /* Reparto con calma: qué limpieza va cada día, sin amontonar y sin tareas de fuera los días de lluvia. No asigna tareas a nadie.
-   - Solo mueve limpieza flexible. Citas, pagos, urgentes, Ringo, lo básico de cada día, la colada (sábanas, toallas…)
-     y lo que se haya puesto a mano en una fecha se quedan donde están.
+   - Solo mueve limpieza flexible. Citas, pagos, urgentes, Ringo, lo básico de cada día y las fechas elegidas en la ficha se quedan
+     donde están. La colada (sábanas, toallas…) tiene su día: solo se mueve si ese día se pasa del tope, y siempre se quedan dos.
    - Para toda la casa: 3 tareas al día entre semana y 4 el sábado y el domingo, contando también lo que no es limpieza
      y lo de 5 minutos. Solo lo básico diario va aparte. Lo de media hora o más, mejor en fin de semana.
    - El tope manda: si el plan entero no cabe, la limpieza se hace más de tarde en tarde, pero no se amontona.
@@ -16,11 +16,12 @@
  const plus=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
  const days=(a,b)=>Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/864e5);
  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- // La colada tiene su día (y la ropa se dobla después): no se adelanta ni se retrasa para igualar días
- const laundry=t=>/\b(sabanas?|toallas?|colada|lavadoras?|secadora|tender|doblar)\b/.test(norm(t.title));
+ // La colada tiene su día (y la ropa se dobla después). Limpiar la propia máquina (filtro, goma…) no es colada
+ const laundry=t=>/\b(sabanas?|toallas?|colada|lavadoras?|secadora|tender|doblar)\b/.test(norm(t.title))&&!/\b(filtro|goma|condensador)\b/.test(norm(t.title));
  const movable=(t,flexible)=>!t.done&&valid(t.date)&&P.cleaning(t)&&!P.basic(t)&&(!flexible||flexible(t));
  const chosen=t=>t.manualDate===t.date;
- const fixed=(t,today)=>laundry(t)||chosen(t)&&(!!t.manualFirm||t.manualOn===today);
+ const soft=t=>chosen(t)||laundry(t); // con su día, pero cede si hay demasiado
+ const fixed=(t,today)=>chosen(t)&&(!!t.manualFirm||t.manualOn===today);
  const weekend=d=>{const w=new Date(d+'T12:00:00Z').getUTCDay();return w===0||w===6};
  const capFor=d=>weekend(d)?{count:4,min:90}:{count:3,min:45};
  // ¿Cuánto suele pasar entre una vez y la siguiente? (0 = no se repite)
@@ -51,10 +52,10 @@
   const lightest=(t,from)=>{let best='';for(let d=from;d<=end;d=plus(d,1)){if(rain(t,d))continue;const c=real.count[d]||0,m=real.count[best]||0;if(!best||c<m||c===m&&(real.load[d]||0)<(real.load[best]||0))best=d}return best};
   // Hueco antes de que vuelva a tocar; si no cabe, el primero que haya después: mejor hacerla más tarde que amontonarla
   const place=(t,from,to)=>find(t,from,to)||find(t,from,end,real)||lightest(t,from);
-  const free=t=>movable(t,input.flexible)&&!(input.force?laundry(t)||!!t.manualFirm&&chosen(t):fixed(t,today))&&!rows.some(r=>r.id===t.id);
+  const free=t=>movable(t,input.flexible)&&!(input.force?!!t.manualFirm&&chosen(t):fixed(t,today))&&!rows.some(r=>r.id===t.id);
   // 1) Lo de fuera que cae en un día de lluvia pasa al siguiente día seco con hueco
   for(const t of tasks){
-   if(t.date<today||t.date>plus(today,SPREAD)||!free(t)||chosen(t)||!rain(t,t.date))continue;
+   if(t.date<today||t.date>plus(today,SPREAD)||!free(t)||soft(t)||!rain(t,t.date))continue;
    each(t,-1);const from=plus(t.date,1),to=place(t,from,plus(from,13));
    if(to){rows.push({id:t.id,title:t.title,from:t.date,to,late:false,rain:true});each({...t,date:to},1)}else each(t,1);
   }
@@ -62,11 +63,12 @@
   for(let i=0;i<SPREAD;i++){
    const day=plus(today,i);if(!over(all,day))continue;
    const list=tasks.filter(t=>t.date===day&&free(t)).map(t=>({t,p:period(t,next)}))
-    .filter(x=>!x.p||x.p>=2).sort((a,b)=>chosen(a.t)-chosen(b.t)||(need(a.t,a.p,day)>=1.5)-(need(b.t,b.p,day)>=1.5)||(need(a.t,a.p,day)>=1.5?need(a.t,a.p,day)-need(b.t,b.p,day):0)||(b.p||30)-(a.p||30)||minutes(b.t)-minutes(a.t)||String(a.t.id).localeCompare(String(b.t.id)));
+    .filter(x=>!x.p||x.p>=2).sort((a,b)=>laundry(a.t)-laundry(b.t)||chosen(a.t)-chosen(b.t)||(need(a.t,a.p,day)>=1.5)-(need(b.t,b.p,day)>=1.5)||(need(a.t,a.p,day)>=1.5?need(a.t,a.p,day)-need(b.t,b.p,day):0)||(b.p||30)-(a.p||30)||minutes(b.t)-minutes(a.t)||String(a.t.id).localeCompare(String(b.t.id)));
    for(const {t,p} of list){
     if(!over(all,day))break;
     // Lo que se puso a mano solo se toca si de verdad hay demasiado ese día (sin contar repeticiones previstas)
-    const full=over(real,day);if(chosen(t)&&!full)continue;
+    const full=over(real,day);if(soft(t)&&!full)continue;
+    if(laundry(t)&&tasks.filter(x=>x.date===day&&laundry(x)&&!rows.some(r=>r.id===x.id)).length<=2)continue;
     each(t,-1);const from=plus(day,1),until=plus(day,Math.min(p?p-1:14,27)),to=full?place(t,from,until):find(t,from,until);
     if(to&&(!full||(real.count[to]||0)<=(real.count[day]||0))){rows.push({id:t.id,title:t.title,from:t.date,to,late:false});each({...t,date:to},1)}else each(t,1);
    }
@@ -87,6 +89,21 @@
   }
   return rows;
  }
+ // Pasar a otros días las tareas que se elijan (sean o no de limpieza), cada una al primer día con hueco desde mañana
+ function spread({tasks,today,ids,minutes=()=>15,rain=()=>false}){
+  const on=new Set(ids),count={},load={},rows=[],put=(d,t)=>{count[d]=(count[d]||0)+1;load[d]=(load[d]||0)+minutes(t)},list=(tasks||[]).filter(t=>t&&!t.done&&valid(t.date)&&!P.basic(t));
+  for(const t of list)if(!on.has(t.id))put(t.date,t);
+  for(const t of list.filter(t=>on.has(t.id))){
+   let best='';for(let i=1;i<=HORIZON;i++){const d=plus(today,i),c=capFor(d);if(rain(t,d))continue;if((count[d]||0)<c.count&&(!load[d]||load[d]+minutes(t)<=c.min)){best=d;break}if(!best||(count[d]||0)<(count[best]||0))best=d}
+   best=best||plus(today,1);put(best,t);rows.push({id:t.id,title:t.title,from:t.date,to:best});
+  }
+  return rows;
+ }
+ // La misma tarea dos veces (mismo nombre y mismo día): grupos con la que se queda primero (la que toca más a menudo)
+ function repeated(tasks,period=()=>0){
+  const by=new Map();for(const t of (tasks||[]).filter(t=>t&&!t.done&&valid(t.date)&&P.cleaning(t))){const k=[P.dupKey(t),t.date,t.assigned||''].join('|');if(!by.has(k))by.set(k,[]);by.get(k).push(t)}
+  return [...by.values()].filter(g=>g.length>1).map(g=>g.slice().sort((a,b)=>(period(a)||1e6)-(period(b)||1e6)||!!b.planKey-!!a.planKey||String(a.id).localeCompare(String(b.id))));
+ }
  // Tareas casi iguales («Limpiar baño» / «Limpiar el baño»): se proponen, nunca se juntan solas
  const STOP=new Set(['de','la','el','los','las','del','al','y','a','en','con','por','para','un','una','que','mi','tu','su','lo']);
  const words=t=>[...new Set(norm(t.title).replace(/[^a-z0-9ñ ]/g,' ').split(/\s+/).filter(w=>w&&!STOP.has(w)).map(w=>w.length>4?w.replace(/s$/,''):w))].sort().join(' ');
@@ -94,7 +111,10 @@
  function similar(tasks,ignored=[]){
   const no=new Set(ignored),by=new Map(),out=[];
   for(const t of (tasks||[]).filter(t=>t&&!t.done&&t.title)){const k=words(t);if(!k)continue;if(!by.has(k))by.set(k,[]);by.get(k).push(t)}
-  for(const g of by.values())for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){const a=g[i],b=g[j];if(P.dupKey(a)===P.dupKey(b)||a.planKey&&b.planKey)continue;const key=pairKey(a,b);if(!no.has(key)){no.add(key);out.push({key,a,b})}}
+  for(const g of by.values())for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){const a=g[i],b=g[j];if(P.dupKey(a)===P.dupKey(b)&&(a.date===b.date||!P.cleaning(a))||a.planKey&&b.planKey)continue;const key=pairKey(a,b);if(!no.has(key)){no.add(key);out.push({key,a,b})}}
+  // Colada antigua («Sábanas y toallas: poner la lavadora») que ya está en el plan («Poner la lavadora de toallas»)
+  const wash=(tasks||[]).filter(t=>t&&!t.done&&t.title&&laundry(t)).map(t=>({t,w:new Set(words(t).split(' '))}));
+  for(const x of wash.filter(x=>x.t.planKey))for(const y of wash.filter(y=>!y.t.planKey)){if(x.w.size<3||y.w.size<=x.w.size||![...x.w].every(w=>y.w.has(w)))continue;const key=pairKey(x.t,y.t);if(!no.has(key)){no.add(key);out.push({key,a:x.t,b:y.t})}}
   return out;
  }
  // Juntar dos: se queda la primera con la última vez y el historial de las dos
@@ -104,5 +124,5 @@
   const log=[...(a.doneLog||[]),...(b.doneLog||[])].filter(e=>e&&valid(e.day)).sort((x,y)=>x.day.localeCompare(y.day)||(x.at||0)-(y.at||0)).slice(-20);if(log.length)out.doneLog=log;
   if(!out.notes&&b.notes)out.notes=b.notes;return out;
  }
- const api={capFor,waiting,plan,laundry,similar,join};root.CasaReparto=api;if(typeof module!=='undefined')module.exports=api;
+ const api={spread,repeated,capFor,waiting,plan,laundry,similar,join};root.CasaReparto=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

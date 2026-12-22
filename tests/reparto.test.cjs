@@ -50,6 +50,21 @@ test('lo largo va al fin de semana; lo básico va aparte y lo de 5 minutos sí c
   const tasks = [...['a', 'b', 'c'].map((id) => T(id, 'Limpiar ' + id, T0, { repeat: 'weekly' })), T('h', 'Limpiar el horno', T0, { repeat: 'monthly' }), T('m1', 'Limpiar espejo', T0, { repeat: 'weekly' }), T('d', 'Recoger la cocina', T0, { repeat: 'daily' })];
   assert.deepEqual(plan(tasks, { minutes: mins }).map((r) => [r.id, r.to]), [['h', add(T0, 4)], ['a', add(T0, 1)]]);
 });
+test('colada: se queda en su día, pero no se amontona; limpiar el filtro no es colada', () => {
+  const L = (n) => Array.from({ length: n }, (_, i) => T('c' + i, 'Sábanas y toallas: paso ' + i, T0, { repeat: 'weekly' }));
+  assert.deepEqual(plan(L(3)), []); assert.equal(plan([...L(2), T('p1', 'Pagar luz', T0), T('p2', 'Pagar agua', T0)]).length, 0); assert.equal(plan(L(9)).length, 6);
+  assert.equal(R.laundry({ title: 'Secadora: vaciar el filtro' }), false); assert.equal(R.laundry({ title: 'Lavar toallas' }), true);
+});
+test('repetidas: mismo nombre y mismo día; se queda la que toca más a menudo; otro día, se pregunta', () => {
+  const a = T('a', 'Sábanas y toallas: Poner la lavadora', T0, { repeat: 'monthly' }), b = { ...a, id: 'b', repeat: 'weekly' }, c = { ...a, id: 'c', date: add(T0, 3) }, pay = T('x', 'Pagar luz', T0);
+  assert.deepEqual(R.repeated([a, b, c, pay, { ...pay, id: 'y' }], (t) => (t.repeat === 'weekly' ? 7 : 30)).map((g) => g.map((t) => t.id)), [['b', 'a']]);
+  assert.deepEqual(R.similar([a, c]).map((x) => [x.a.id, x.b.id]), [['a', 'c']]);
+  assert.deepEqual(R.similar([b, T('pl', 'Poner la lavadora de toallas', T0, { planKey: 'lavadora-toallas' })]).map((x) => [x.a.id, x.b.id]), [['pl', 'b']]);
+});
+test('elegir qué se queda: el resto, sea de lo que sea, va a días con hueco', () => {
+  const tasks = Array.from({ length: 10 }, (_, i) => T('r' + i, 'Recado ' + i, T0)), rows = R.spread({ tasks, today: T0, ids: tasks.slice(3).map((t) => t.id), minutes: () => 10 }), n = perDay(after(tasks, rows));
+  assert.equal(rows.length, 7); assert.equal(n[T0], 3); assert.ok(Object.values(n).every((k) => k <= 4));
+});
 test('un día con 15 (muchas pasadas «a hoy» otro día) se queda en el tope, aunque el resto de la semana esté llena', () => {
   const busy = Array.from({ length: 30 }, (_, i) => T('s' + i, 'Limpiar sala ' + i, add(T0, i % 7), { repeat: 'weekly' }));
   const pile = Array.from({ length: 15 }, (_, i) => T('p' + i, 'Limpiar rincón ' + i, T0, { repeat: i % 2 ? 'weekly' : 'monthly', manualDate: T0 }));
