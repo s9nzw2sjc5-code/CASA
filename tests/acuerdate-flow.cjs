@@ -27,6 +27,8 @@ const { chromium } = require("playwright"),
     browser = await chromium.launch({ args: ["--no-sandbox"] });
     p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "es-ES", timezoneId: "Europe/Madrid", serviceWorkers: "block" });await p.addInitScript(()=>{if(!localStorage.getItem('casa-app-v1-ui'))localStorage.setItem('casa-app-v1-ui',JSON.stringify({folds:{soon:true}}))});
     p.on("pageerror", (e) => errors.push(e.message));
+    // A mediodía: por la noche Hoy añade «Mañana: …» y la prueba dependería de la hora a la que se lanza
+    await p.clock.setFixedTime(new Date(new Date().setUTCHours(11, 0, 0, 0)));
     await p.route("https://**/*", (r) => r.abort());
     await p.goto("http://127.0.0.1:" + server.address().port + "/casa/", { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof ACT !== "undefined" && ACT.housePlan);
