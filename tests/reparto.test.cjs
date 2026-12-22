@@ -32,15 +32,8 @@ test('no se amontona al dejar tareas sin hacer varios días seguidos', () => {
   let tasks = Array.from({ length: 12 }, (_, i) => T('w' + i, 'Limpiar sitio ' + i, add(T0, i % 7), { repeat: 'weekly' }));
   for (let d = 0; d < 21; d++) { const today = add(T0, d); tasks = after(tasks, plan(tasks, { today })); assert.ok((perDay(tasks)[today] || 0) <= 6); assert.ok(tasks.every((t) => t.date >= today)); assert.equal(tasks.length, 12); }
 });
-test('turnos: equilibra, respeta a quien ya la tiene, no cambia turnos dados y alterna', () => {
-  const tasks = [T('a', 'Limpiar baño', T0, { lastDoneBy: 'Mari' }), T('b', 'Limpiar cocina', T0), T('c', 'Aspirar', T0), T('d', 'Fregar', T0), T('e', 'Llamar al banco', T0, { who: 'yo' }), T('f', 'Comprar regalo', T0)];
-  const got = R.turns({ tasks, day: T0, people: two, minutes: () => 15 }), n = Object.values(got).reduce((o, w) => ({ ...o, [w]: (o[w] || 0) + 1 }), { yo: 1 });
-  assert.equal(got.e, undefined); assert.equal(got.f, undefined, 'lo que no es limpieza sigue siendo de los dos'); assert.equal(got.a, 'juanma', 'la última vez la hizo Mari');
-  assert.ok(Math.abs(n.yo - n.juanma) <= 1, JSON.stringify(n));
-  const kept = tasks.map((t) => got[t.id] ? { ...t, turn: { day: T0, who: got[t.id] } } : t);
-  assert.deepEqual(R.turns({ tasks: [...kept, T('g', 'Barrer', T0)], day: T0, people: two }), { g: n.yo > n.juanma ? 'juanma' : R.turns({ tasks: [...kept, T('g', 'Barrer', T0)], day: T0, people: two }).g });
-  const nextDay = add(T0, 7), again = R.turns({ tasks: [{ ...kept[0], date: nextDay }], day: nextDay, people: two }); assert.equal(again.a, 'yo', 'la siguiente vez le toca al otro');
-  assert.equal(R.ownerOf(kept[0], T0), got.a); assert.equal(R.ownerOf(kept[0], nextDay), '', 'el turno vale solo ese día');
+test('solo cambia fechas: no asigna tareas a nadie', () => {
+  assert.equal(R.turns, undefined); for (const r of plan([T('a', 'Limpiar baño', add(T0, -20), { repeat: 'monthly' })])) assert.ok(!('who' in r) && !('assigned' in r));
 });
 test('casi iguales: se proponen; sábanas y toallas, no; lo descartado no vuelve; al juntar no se pierde historial', () => {
   const a = T('a', 'Limpiar baño', T0, { lastDone: '2027-01-01', doneLog: [{ day: '2027-01-01', at: 1 }] }), b = T('b', 'Limpiar el baño', T0, { lastDone: '2027-01-08', doneLog: [{ day: '2027-01-08', at: 2 }] });

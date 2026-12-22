@@ -33,8 +33,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   await p.waitForFunction(()=>!document.querySelector('.bk-warn'));assert.deepEqual(await p.evaluate(()=>Object.keys(fake.copies)),['d-'+await p.evaluate(()=>today())]);
   // Reparto: una vez, con los datos sincronizados
   await p.waitForFunction(()=>S.cook.repartoDay===today()&&S.tasks.filter(t=>/rincón/.test(t.title)).every(t=>t.date>=today()),null,{timeout:30000});
-  const st=await p.evaluate(()=>{const n={};S.tasks.forEach(t=>n[t.date]=(n[t.date]||0)+1);const r=repartoToday();return{max:Math.max(...Object.values(n)),people:r.people.map(x=>x.tasks.length),both:r.both.length,cita:find(S.tasks,'cita').date===today(),done:S.tasks.some(t=>t.done),mine:r.people[0].tasks.some(x=>x.id==='cita')}});
-  assert(st.max<=6,'día con '+st.max);assert(st.people.every(n=>n<=3)&&st.people.reduce((a,b)=>a+b)>1,JSON.stringify(st));assert.equal(st.both,0);assert(st.cita&&st.mine&&!st.done);
+  const st=await p.evaluate(()=>{const n={};S.tasks.forEach(t=>n[t.date]=(n[t.date]||0)+1);return{max:Math.max(...Object.values(n)),assigned:S.tasks.filter(t=>t.assigned||t.turn).length,cita:find(S.tasks,'cita').date===today(),done:S.tasks.some(t=>t.done)}});
+  assert(st.max<=6,'día con '+st.max);assert.equal(st.assigned,0,'no asigna a nadie');assert(st.cita&&!st.done);
   // Deshacer devuelve las fechas y no se vuelve a repartir hoy
   await p.locator('.toast-undo').click();assert(await p.evaluate(()=>S.tasks.some(t=>t.date<today())));await p.waitForFunction(()=>syncState==='ok'&&!dirty());
   assert.equal(await p.evaluate(()=>repartoAuto()),false);
@@ -52,14 +52,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   await p.evaluate(()=>{S.cook.repartoOff=false;find(S.pantry,'y').n=4;find(S.pantry,'y').exp=addDays(today(),1);ui.me='yo';ui.view='hoy';save()});
   assert.equal((await p.locator('#app').innerText()).split('Yogures').length-1,1);assert.match(await p.locator('details.acuerdate').innerText(),/Yogures\s+Caduca mañana/);
   await p.evaluate(()=>{ui.view='compras';ui.ckTab='despensa';render()});assert.match(await p.locator('.pan-exp').innerText(),/Yogures/);assert.doesNotMatch(await p.locator('.pan-exp').innerText(),/Leche/);
-  // Hoy: lo de cada uno, primero lo de quien mira
-  await p.evaluate(()=>{const T=(id,title,who)=>({id,title,who,date:today(),repeat:'none',notes:'',done:false});S.tasks=[T('j','Llamar al banco','juanma'),T('m','Comprar sellos','yo')];ui.view='hoy';save()});
-  assert.match(await p.locator('.la-tiles').innerText(),/Te toca a ti[\s\S]*Comprar sellos[\s\S]*Le toca a Juanma[\s\S]*Llamar al banco/);
-  await p.evaluate(()=>{ui.me='juanma';render()});assert.match(await p.locator('.la-tiles').innerText(),/Te toca a ti[\s\S]*Llamar al banco[\s\S]*Le toca a Mari[\s\S]*Comprar sellos/);
+  // Asignar: lo que la app rellenaba sola no se ve; solo lo elegido en «Para»
+  await p.evaluate(()=>{const T=(id,title,who)=>({id,title,who,date:today(),repeat:'none',notes:'',done:false,turn:{day:today(),who:'juanma'}});S.tasks=[T('j','Llamar al banco','juanma'),T('m','Comprar sellos','yo')];ui.view='hoy';save()});
+  assert.equal(await p.locator('#app .la-who').count(),0);assert.doesNotMatch(await p.locator('#app').innerText(),/toca a|Entre los dos|Juanma/);assert.deepEqual(await p.evaluate(()=>S.tasks.map(t=>avisosCtx().owner(t))),['','']);
+  await p.evaluate(()=>taskFilters());assert.equal(await p.locator('#taskPerson').count(),0,'sin nada asignado no hay filtro');await p.locator('.overlay [data-s=cancel]').click();
+  await p.locator('.la-tile-main[data-id=j]').click();assert.equal(await p.locator('#f_who').inputValue(),'');await p.locator('#f_who').selectOption('juanma');await p.locator('.overlay [data-s=ok]').click();
+  assert.equal(await p.locator('#app .la-who').count(),1);assert.equal(await p.locator('#app .la-who').getAttribute('title'),'Para Juanma');assert.equal(await p.evaluate(()=>avisosCtx().owner(find(S.tasks,'j'))),'juanma');
+  await p.evaluate(()=>{ui.view='tareas';ui.taskView='todas';render()});assert.deepEqual(await p.locator('#app .task-row .who').allInnerTexts(),['Para Juanma']);
+  await p.evaluate(()=>taskFilters());await p.locator('#taskPerson').selectOption('juanma');await p.locator('.overlay [data-s=ok]').click();assert.equal(await p.locator('#app .task-row').count(),1);await p.evaluate(()=>{ui.personFilter='all';taskSheet(find(S.tasks,'j'))});
+  await p.locator('#f_who').selectOption('');await p.locator('.overlay [data-s=ok]').click();assert.equal(await p.locator('#app .who').count(),0,'se puede quitar');
+  // Añadir deprisa no asigna
+  await p.evaluate(()=>{ui.view='hoy';render()});await p.locator('#qTask').fill('Regar');await p.locator('[data-act=quickTask]').click();assert.deepEqual(await p.evaluate(()=>{const t=S.tasks.find(t=>t.title==='Regar');return[t.who,taskOwner(t)]}),['ambos','']);
   // Tareas → Todas: avisa de las casi iguales solo si las hay; el reparto automático se apaga y se enciende
   await p.evaluate(()=>{ui.view='tareas';ui.taskView='todas';render()});assert.equal(await p.locator('[data-act=similarTasks]').count(),0);
   await p.evaluate(()=>{S.tasks.push({...S.tasks[0],id:'x1',title:'Limpiar horno'},{...S.tasks[0],id:'x2',title:'Limpiar el horno'});save()});await p.locator('[data-act=similarTasks]').click();await p.locator('[data-same=no]').click();assert.equal(await p.locator('[data-act=similarTasks]').count(),0);
   await p.evaluate(()=>{ui.taskView='zonas';render()});await p.locator('[data-act=repartoToggle]').click();assert.equal(await p.evaluate(()=>repartoOn()),false);await p.locator('[data-act=repartoToggle]').click();assert.equal(await p.evaluate(()=>repartoOn()),true);
-  assert.deepEqual(errors,[]);console.log('PASS: copia en la nube con aviso, reparto diario con deshacer, turnos, tareas casi iguales y caducidades. Sin Firebase.');
+  assert.deepEqual(errors,[]);console.log('PASS: copia en la nube con aviso, reparto diario con deshacer, asignar solo a mano, tareas casi iguales y caducidades. Sin Firebase.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 })().catch(e=>{console.error(e);process.exitCode=1});

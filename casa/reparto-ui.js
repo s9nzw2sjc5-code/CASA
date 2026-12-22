@@ -1,28 +1,11 @@
-/* Reparto en la app: una vez al día, al abrir Casa ya sincronizada, coloca la limpieza y da los turnos (reparto.js). */
-const repartoPeople=()=>(S.people||[]).slice(0,2);
-const repartoOn=()=>repartoPeople().length===2&&!(S.cook&&S.cook.repartoOff);
-// Lo pendiente de un día: lo de esa fecha y lo básico o fijo que viene de antes (lo que se ve en Hoy)
-const repartoDay=day=>(S.tasks||[]).filter(x=>x&&!x.done&&x.lastDone!==day&&tzDate(x.date)&&(x.date===day||day===today()&&x.date<day&&!softClean(x)));
-// De quién es una tarea hoy (o el día que se diga): id de la persona, o '' si es de los dos
-const taskOwner=(x,day=today())=>repartoOn()?CasaReparto.ownerOf(x,day):(x.who&&x.who!=='ambos'?x.who:'');
-/* Para pintar «Hoy»: {people:[{id,name,tasks,done,minutes}],both:[tareas de los dos]} */
-function repartoToday(){
- const t=today(),pend=collapseDups(repartoDay(t).sort(byDateTime)),done=(S.tasks||[]).filter(x=>x&&taskDoneDay(x)===t);
- const people=repartoPeople().map(p=>{const tasks=pend.filter(x=>taskOwner(x,t)===p.id);return{id:p.id,name:p.name,tasks,done:done.filter(x=>(x.done?x.doneBy:x.lastDoneBy)===p.name||!(x.done?x.doneBy:x.lastDoneBy)&&taskOwner(x,t)===p.id),minutes:tasks.reduce((n,x)=>n+prioMinutes(x),0)}});
- return{people,both:pend.filter(x=>!people.some(p=>p.id===taskOwner(x,t)))};
-}
-function repartoTurns(day){
- let n=0;const done=(S.tasks||[]).filter(x=>x&&taskDoneDay(x)===day&&x.turn&&x.turn.day===day).map(x=>({...x,done:true}));
- const got=CasaReparto.turns({tasks:[...repartoDay(day),...done],day,people:repartoPeople(),minutes:prioMinutes});
- for(const [id,who] of Object.entries(got)){const x=find(S.tasks,id);if(x&&!x.done){x.turn={day,who};n++}}
- return n;
-}
-// Coloca la limpieza y da los turnos de hoy y mañana. Devuelve lo que ha movido (sin guardar: lo hace quien llama)
+/* Reparto en la app: una vez al día, al abrir Casa ya sincronizada, coloca la limpieza en días con hueco (reparto.js).
+   Solo cambia fechas: nunca asigna tareas a nadie (eso se hace a mano, en «Para», dentro de la ficha). */
+const repartoOn=()=>!(S.cook&&S.cook.repartoOff);
+// Coloca la limpieza. Devuelve lo que ha movido (sin guardar: lo hace quien llama)
 function repartoApply(){
- const t=today(),rows=CasaReparto.plan({tasks:S.tasks,today:t,people:repartoPeople(),next:nextOcc,minutes:prioMinutes,flexible:softClean,start:S.cook?.lightDay===t?addDays(t,1):t}).filter(r=>r.to!==r.from);
+ const t=today(),rows=CasaReparto.plan({tasks:S.tasks,today:t,people:(S.people||[]).slice(0,2),next:nextOcc,minutes:prioMinutes,flexible:softClean,start:S.cook?.lightDay===t?addDays(t,1):t}).filter(r=>r.to!==r.from);
  for(const r of rows){const x=find(S.tasks,r.id);if(x)x.date=r.to}
  if(rows.length){const ids=new Set(rows.map(r=>r.id));(S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).some(id=>ids.has(id)))r.date=CasaCleaningLinks.effectiveDate(S,r)})}
- repartoTurns(t);repartoTurns(addDays(t,1));
  return rows;
 }
 // Una vez al día y solo con los datos al día (nunca con datos viejos de este móvil ni mientras se escribe)
@@ -54,4 +37,4 @@ function repartoSimilarSheet(){
 }
 // En Tareas → Todas, solo si las hay
 function similarNote(){const n=repartoSimilar().length;return n?`<button type="button" class="late-note" data-act="similarTasks"><span aria-hidden="true">👯</span><span><b>${n===1?'Hay dos tareas casi iguales':`Hay ${n} parejas de tareas casi iguales`}</b><small>Dime si son la misma</small></span><span aria-hidden="true">›</span></button>`:''}
-Object.assign(TASKS_ACT,{similarTasks:()=>repartoSimilarSheet(),repartoToggle:()=>{S.cook={...(S.cook||{}),repartoOff:!(S.cook&&S.cook.repartoOff)};save();toastUndo(S.cook.repartoOff?'La limpieza ya no se reparte sola':'La limpieza se reparte sola cada día')}});
+Object.assign(TASKS_ACT,{similarTasks:()=>repartoSimilarSheet(),repartoToggle:()=>{S.cook={...(S.cook||{}),repartoOff:!(S.cook&&S.cook.repartoOff)};save();toastUndo(S.cook.repartoOff?'La limpieza atrasada se queda donde está':'La limpieza atrasada se recoloca sola')}});

@@ -51,9 +51,7 @@ test('solo crea las zonas marcadas, no duplica y reparte responsables', () => {
   assert.equal(again.skipped.length, first.length);
   const own = P.buildPlan({ tasks: [{ id: 'x', title: 'Lavar las cortinas', date: '', done: false }] }, { zones: ['ventanas'], who: 'yo', today: TODAY, uid });
   assert.ok(!own.tasks.some(t => t.planKey === 'cortinas'));
-  const alt = P.buildPlan({ tasks: [] }, { zones: allZones, who: 'alternar', people: ['yo', 'juanma'], today: TODAY, uid }).tasks;
-  assert.equal(alt.find(t => t.planKey === 'cocina-semanal').who, 'yo');
-  assert.equal(alt.find(t => t.planKey === 'bano-principal').who, 'juanma');
+  assert.ok(P.buildPlan({ tasks: [] }, { zones: allZones, today: TODAY, uid }).tasks.every((t) => t.who === 'ambos'), 'sin asignar');
 });
 
 test('lee la previsión de Open-Meteo y tolera valores vacíos', () => {

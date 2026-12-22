@@ -1,7 +1,7 @@
-/* Reparto con calma: qué limpieza va cada día y a quién le toca, sin amontonar.
+/* Reparto con calma: qué limpieza va cada día, sin amontonar. No asigna tareas a nadie.
    - Solo mueve limpieza flexible. Citas, pagos, urgentes, Ringo, lo básico de cada día, la colada (sábanas, toallas…)
      y lo que se haya puesto a mano en una fecha se quedan donde están.
-   - Como mucho MAX tareas por persona y día (contando también lo que no es limpieza).
+   - Como mucho MAX tareas al día por cada persona de la casa (contando también lo que no es limpieza).
    - Lo atrasado va al primer día con hueco; si la tarea vuelve a tocar antes, se salta la vez perdida. Nunca se marca como hecha.
    Funciones puras: no cambian lo que reciben. Sin datos personales en el código. */
 (function(root){
@@ -58,23 +58,6 @@
   }
   return rows;
  }
- // De quién es una tarea ese día: de su persona o, si es «de los dos», de a quien le toque por turno ('' = de los dos)
- const ownerOf=(t,day)=>t.who&&t.who!=='ambos'?t.who:t.turn&&t.turn.day===day&&t.turn.who?t.turn.who:'';
- /* Turnos del día para la limpieza «de los dos»: se igualan tareas y minutos y, a igualdad, le toca a quien no la hizo la última vez.
-    Los turnos ya dados ese día no cambian. input: {tasks (las de ese día), day, people:[{id,name}], minutes} → {idTarea: idPersona} */
- function turns(input){
-  const {day}=input,people=input.people||[],minutes=input.minutes||(()=>15),out={},n={},m={};
-  if(people.length<2)return out;for(const p of people){n[p.id]=0;m[p.id]=0}
-  const give=(id,t)=>{if(id in n){n[id]++;m[id]+=minutes(t)}},todo=[];
-  for(const t of input.tasks||[]){const o=ownerOf(t,day);if(o)give(o,t);else if(!t.done&&P.cleaning(t))todo.push(t)}
-  todo.sort((a,b)=>minutes(b)-minutes(a)||String(a.id).localeCompare(String(b.id)));
-  for(const t of todo){
-   const last=p=>(t.turn&&t.turn.who?t.turn.who===p.id:!!t.lastDoneBy&&norm(t.lastDoneBy)===norm(p.name))?1:0;
-   const best=people.slice().sort((a,b)=>(n[a.id]>=MAX)-(n[b.id]>=MAX)||(Math.abs(m[a.id]-m[b.id])>10?m[a.id]-m[b.id]:0)||last(a)-last(b)||m[a.id]-m[b.id]||n[a.id]-n[b.id]||String(a.id).localeCompare(String(b.id)))[0];
-   out[t.id]=best.id;give(best.id,t);
-  }
-  return out;
- }
  // Tareas casi iguales («Limpiar baño» / «Limpiar el baño»): se proponen, nunca se juntan solas
  const STOP=new Set(['de','la','el','los','las','del','al','y','a','en','con','por','para','un','una','que','mi','tu','su','lo']);
  const words=t=>[...new Set(norm(t.title).replace(/[^a-z0-9ñ ]/g,' ').split(/\s+/).filter(w=>w&&!STOP.has(w)).map(w=>w.length>4?w.replace(/s$/,''):w))].sort().join(' ');
@@ -92,5 +75,5 @@
   const log=[...(a.doneLog||[]),...(b.doneLog||[])].filter(e=>e&&valid(e.day)).sort((x,y)=>x.day.localeCompare(y.day)||(x.at||0)-(y.at||0)).slice(-20);if(log.length)out.doneLog=log;
   if(!out.notes&&b.notes)out.notes=b.notes;return out;
  }
- const api={MAX,plan,turns,ownerOf,laundry,similar,join};root.CasaReparto=api;if(typeof module!=='undefined')module.exports=api;
+ const api={MAX,plan,laundry,similar,join};root.CasaReparto=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

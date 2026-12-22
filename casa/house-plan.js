@@ -157,7 +157,6 @@
   if(m>=item.window[0]&&m<=item.window[1])return plus(today,2+(n%5)*2);
   return (y+1)+'-'+pad(item.month)+'-'+pad(item.mday);
  }
- function whoFor(opt,item,i){if(opt.who!=='alternar')return opt.who||'yo';const ids=(opt.people||[]).length?opt.people:['yo'];return ids[(item.day??i)%ids.length]}
  const KIND={week:'semanal',fortnight:'semanal',month4:'rincon',every:'rincon',year:'temporada'};
 
  // Fecha y repetición de una plantilla (n reparte las de temporada que caen ya)
@@ -238,7 +237,7 @@
    if(item.zone&&!zones.has(item.zone))return;
    if(has(item)){skipped.push(item.key);return}
    const s=scheduleFor(item,today,inSeason);if(item.kind==='year'&&s.date<plus(today,30))inSeason++;
-   const t={id:opt.uid(),title:item.title,time:'',who:whoFor(opt,item,i),notes:item.notes||'',done:false,plan:'casa',planKey:item.key,planKind:KIND[item.kind],...s};
+   const t={id:opt.uid(),title:item.title,time:'',who:opt.who||'ambos',notes:item.notes||'',done:false,plan:'casa',planKey:item.key,planKind:KIND[item.kind],...s};
    if(item.urgent)t.urgent=true;
    tasks.push(t);
   });

@@ -36,7 +36,7 @@ const { chromium } = require("playwright"),
       const t = today(), a = (n) => addDays(t, n), base = { repeat: "none", notes: "", done: false, who: "yo" };
       S.tasks = [
         { ...base, id: "bano", title: "Baño principal: inodoro, lavabo, ducha y espejo", date: t, repeat: "weekly", plan: "casa", planKey: "bano-principal" },
-        { ...base, id: "espejo", title: "Limpiar el espejo", date: a(-1), who: "juanma" },
+        { ...base, id: "espejo", title: "Limpiar el espejo", date: a(-1), who: "juanma", assigned: "juanma" },
         { ...base, id: "fuente", title: "Limpiar la fuente de Ringo", date: t, urgent: true },
         { ...base, id: "luz", title: "Pagar la luz", date: t },
         { ...base, id: "cocina", title: "Cocina: encimera", date: a(-30), done: true, doneAt: t, plan: "casa", planKey: "cocina-semanal" },
@@ -113,7 +113,7 @@ const { chromium } = require("playwright"),
     const tm = p.locator('[data-act=toTomorrow][data-id="luz"]');
     assert.equal(await tm.innerText(), "⏭️");
     assert.equal(await tm.getAttribute("title"), "Pasar a mañana");
-    assert.equal(await p.locator("#app .task-row .who").count(), 0);
+    assert.equal(await p.locator("#app .task-row .who").count(), 1, "solo la asignada a mano");
     assert.ok(await p.evaluate(() => [...document.querySelectorAll("#app h2")].some((h) => h.textContent === "Sin fecha")));
     assert.equal(await p.locator("#qNoDate").count(), 1);
 
