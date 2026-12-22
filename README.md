@@ -18,6 +18,13 @@ la app sin conexión a partir de los archivos reales de `casa/` (un `.js` nuevo 
 Las «versión 70», «versión 102»… que aparecen más abajo son el historial de cuándo llegó
 cada función, no la versión actual.
 
+## Reparto, avisos y copias (versión 207)
+
+- `casa/reparto.js` (cálculo) y `casa/reparto-ui.js` (aplicarlo): una vez al día, con los datos ya sincronizados, coloca la limpieza atrasada o amontonada (máximo 3 tareas por persona y día) y da los turnos de la limpieza «de los dos» (`task.turn={day,who}`). No mueve citas, pagos, urgentes, Ringo, lo básico diario, la colada con su día ni lo puesto a mano (`manualDate`). Se apaga con `S.cook.repartoOff`.
+- `repartoToday()` da lo de hoy por persona; `pantryExpiring()` lo que caduca pronto; `repartoSimilar()` las tareas casi iguales.
+- Avisos del móvil: un solo resumen al día y cada cosa avisa una vez. «Lo de mañana», «Elegir» y «Lo elegido» están apagados de serie.
+- La copia diaria solo se da por hecha si la nube la confirma. Si lleva 2 días fallando, se avisa en Hoy.
+
 ## Pruebas
 
 `node tests/run-all.cjs` corre todas las pruebas de `tests/` (unitarias, recorridos con

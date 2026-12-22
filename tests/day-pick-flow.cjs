@@ -44,7 +44,8 @@ await p.locator('.tz-sug-row [data-day=hoy][data-ids=horno]').click();
 assert(await p.evaluate(()=>!priorityPlan().plan.some(r=>r.id==='horno')),'el reparto respeta lo elegido');
 // Avisos del móvil con lo elegido: el baño quitado y el horno elegido
 {const items=await p.evaluate(()=>{const c=avisosCtx();c.today=addDays(today(),0);return CasaAvisos.build(c).map(x=>x.tag+'|'+x.title+'|'+x.body)});
- const any=items.join('\n');assert(!/Limpiar baño/.test(any.split('\n').filter(x=>/casa-noche|casa-manana/.test(x)).join('')),'lo no elegido no entra en el resumen');}
+ const hoyDia=await p.evaluate(()=>today());// el baño se ha pasado a mañana: en el resumen de mañana sí sale
+ const any=items.join('\n');assert(!/Limpiar baño/.test(any.split('\n').filter(x=>/casa-noche/.test(x)||x.startsWith('casa-manana-'+hoyDia)).join('')),'lo no elegido no entra en el resumen');}
 assert.deepEqual(await p.evaluate(()=>{const c=avisosCtx();return [c.picks,c.soft({title:'Limpiar baño'}),c.soft({title:'Llamar al seguro'})]}),[['horno'],true,false]);
 // Tocar el aviso «Elige qué haces hoy» abre Limpieza → Para hoy
 await p.evaluate(()=>{ui.view='hoy';render()});

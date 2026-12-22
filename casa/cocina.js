@@ -214,6 +214,10 @@ function pantryFind(name){
   return(S.pantry||[]).find(x=>norm(x.name)===k)||(S.pantry||[]).find(x=>{const pw=words(x.name);return allIn(pw,w)||allIn(w,pw)});
 }
 const pantryLow=x=>!(x.n>0);
+// Caducidades: solo los productos que hay en casa y tienen fecha puesta. De 3 días antes a 14 después (luego se deja de insistir)
+const EXP_DAYS=3;
+const pantryExpiring=(day=today())=>(S.pantry||[]).filter(x=>x&&x.n>0&&CasaHome.validDate(x.exp)&&diff(day,x.exp)<=EXP_DAYS&&diff(day,x.exp)>=-14).sort((a,b)=>a.exp.localeCompare(b.exp));
+const expLabel=(x,day=today())=>{const n=diff(day,x.exp);return n<-1?`Caducó hace ${-n} días`:n===-1?'Caducó ayer':n===0?'Caduca hoy':n===1?'Caduca mañana':`Caduca en ${n} días`};
 function setPantryPresent(x,packs=1){
   const p=x.mid&&MC?.byId.get(String(x.mid)),units=Math.max(1,Number(packs)||1);
   if(p){const product=prod(p);x.n=product.size*units;x.u=product.d==='ud'?'ud':product.fmt==='l'?'ml':'g'}
@@ -296,7 +300,7 @@ function markPantryFinished(id,name,product){
   if(product&&(!MC?.byId.has(product.id)||(x?.mid&&String(x.mid)!==product.id)))throw Error('La referencia ha cambiado. Vuelve a elegir el producto.');
   if(product&&x&&!x.mid&&(S.pantry||[]).some(other=>other.id!==x.id&&String(other.mid||'')===product.id))throw Error('Ya hay otro registro de este producto en casa. Elige ese registro.');
   const existing=p?(S.items.find(i=>i.listId===lid&&String(i.mid||'')===p.id)||S.items.find(i=>i.listId===lid&&!i.mid&&[label,x?.name,name].filter(Boolean).some(n=>norm(i.name)===norm(n)||finishedPantryTerms(i.name).join(' ')===finishedPantryTerms(n).join(' ')))):pantryShoppingItem(x||{name:label},lid);
-  if(x){x.full=pantryFull(x);x.n=0;x.at=today();if(p){x.mid=p.id;x.section=p.cat||'Otros'}}
+  if(x){x.full=pantryFull(x);x.n=0;x.exp='';x.at=today();if(p){x.mid=p.id;x.section=p.cat||'Otros'}}
   if(p&&existing&&!existing.mid){Object.assign(existing,{mid:p.id,name:p.name,section:ckSection(p,p.name),store:'Mercadona'});setUnits(existing,existing.units||1)}
   if(!existing){
     if(p)cartSet(p,1,lid);

@@ -1,0 +1,53 @@
+// Con una nube de mentira (sin Firebase): la copia diaria solo se da por hecha si la nube responde y avisa si lleva días fallando;
+// el reparto se hace una vez al día con los datos ya sincronizados, se puede deshacer y no se repite; caducidades y tareas casi iguales.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+(async()=>{
+ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{
+  const pathname=new URL(req.url,'http://test').pathname,file=path.resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
+  if(!file.startsWith(root+path.sep))return res.writeHead(403).end();
+  fs.readFile(file,(error,data)=>{if(error)return res.writeHead(404).end();res.setHeader('Content-Type',({'.html':'text/html','.js':'application/javascript','.json':'application/json'})[path.extname(file)]||'application/octet-stream');res.end(data)});
+ });await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let browser;
+ try{
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.route('https://**/*',r=>r.abort());
+  // La nube de mentira: un documento con la casa y una colección de copias que puede fallar
+  await p.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:`(()=>{const C=x=>JSON.parse(JSON.stringify(x)),iso=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+   const tasks=Array.from({length:16},(_,i)=>({id:'t'+i,title:'Limpiar rincón '+i,date:iso(-3-i),who:'ambos',repeat:'monthly',notes:'',done:false}));
+   tasks.push({id:'cita',title:'Llamar al seguro',date:iso(0),who:'yo',repeat:'none',notes:'',done:false},{id:'b1',title:'Limpiar baño',date:iso(9),who:'ambos',repeat:'none',done:false,lastDone:iso(-9)},{id:'b2',title:'Limpiar el baño',date:iso(10),who:'ambos',repeat:'none',done:false,lastDone:iso(-2)});
+   const F=window.fake={doc:JSON.parse(sessionStorage.fake||'null')||{v:1,rev:1,people:[{id:'yo',name:'Mari'},{id:'juanma',name:'Juanma'}],lists:[{id:'super',name:'Mercadona'}],tasks,cook:{}},copies:{},fail:sessionStorage.fail==='1'};
+   const snap=d=>({exists:!!d,metadata:{},data:()=>C(d)}),keep=()=>sessionStorage.fake=JSON.stringify(F.doc);
+   const db={doc:()=>({get:async()=>snap(F.doc),onSnapshot:()=>()=>{}}),transact:async(_,f)=>{F.doc=C(f(C(F.doc)));keep();return C(F.doc)},
+    collection:n=>({doc:id=>({get:async()=>snap(null),set:async d=>{if(F.fail)throw Error('sin red');F.copies[id]=C(d)},delete:async()=>{delete F.copies[id]}}),get:async()=>({docs:Object.entries(F.copies).map(([id,d])=>({id,data:()=>d}))})})};
+   window.claude={use:async k=>k==='db'?db:k==='user'?{can:async()=>true,id:async()=>'u1'}:null}})()`}));
+  const url=`http://127.0.0.1:${server.address().port}/casa/`,open=async()=>{await p.goto(url,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>syncState==='ok'&&lastSyncAt)};
+  await p.addInitScript(()=>{if(!sessionStorage.started){sessionStorage.started='1';sessionStorage.fail='1'}});
+  await open();await p.evaluate(()=>dailyBackup(clone(S)));
+  // La nube falla: no se da por hecha, hay copia en el móvil y todavía no se molesta
+  assert.equal(await p.evaluate(()=>localStorage.getItem(BKOK)),null);assert.equal(await p.evaluate(()=>localBackups().length),1);assert.equal(await p.locator('.bk-warn').count(),0,'el primer día no se avisa');
+  // Lleva 3 días fallando: aviso en Hoy (solo en Hoy)
+  await p.evaluate(()=>{localStorage.setItem(BKFAIL,addDays(today(),-3));render()});assert.match(await p.locator('.bk-warn').innerText(),/3 días sin hacerse/);
+  await p.evaluate(()=>{ui.view='ringo';render()});assert.equal(await p.locator('.bk-warn').count(),0);await p.evaluate(()=>{ui.view='hoy';render()});
+  // «Hacerla ahora» con la nube bien: copia hecha y aviso fuera
+  await p.evaluate(()=>{fake.fail=false;sessionStorage.fail='0'});await p.locator('.bk-warn [data-act=backupNow]').click();await p.waitForFunction(()=>localStorage.getItem(BKOK)===today());
+  await p.waitForFunction(()=>!document.querySelector('.bk-warn'));assert.deepEqual(await p.evaluate(()=>Object.keys(fake.copies)),['d-'+await p.evaluate(()=>today())]);
+  // Reparto: una vez, con los datos sincronizados
+  await p.waitForFunction(()=>S.cook.repartoDay===today()&&S.tasks.filter(t=>/rincón/.test(t.title)).every(t=>t.date>=today()),null,{timeout:30000});
+  const st=await p.evaluate(()=>{const n={};S.tasks.forEach(t=>n[t.date]=(n[t.date]||0)+1);const r=repartoToday();return{max:Math.max(...Object.values(n)),people:r.people.map(x=>x.tasks.length),both:r.both.length,cita:find(S.tasks,'cita').date===today(),done:S.tasks.some(t=>t.done),mine:r.people[0].tasks.some(x=>x.id==='cita')}});
+  assert(st.max<=6,'día con '+st.max);assert(st.people.every(n=>n<=3)&&st.people.reduce((a,b)=>a+b)>1,JSON.stringify(st));assert.equal(st.both,0);assert(st.cita&&st.mine&&!st.done);
+  // Deshacer devuelve las fechas y no se vuelve a repartir hoy
+  await p.locator('.toast-undo').click();assert(await p.evaluate(()=>S.tasks.some(t=>t.date<today())));await p.waitForFunction(()=>syncState==='ok'&&!dirty());
+  assert.equal(await p.evaluate(()=>repartoAuto()),false);
+  // Al día siguiente (marca de otro día) sí, y se puede apagar
+  await p.evaluate(()=>{S.cook.repartoDay='2000-01-01';S.cook.repartoOff=true;save()});await p.waitForFunction(()=>syncState==='ok'&&!dirty());assert.equal(await p.evaluate(()=>repartoAuto()),false,'apagado');
+  await p.evaluate(()=>{S.cook.repartoOff=false;save()});await p.waitForFunction(()=>syncState==='ok'&&!dirty());assert.equal(await p.evaluate(()=>repartoAuto()),true);
+  await p.waitForFunction(()=>syncState==='ok'&&!dirty());assert(await p.evaluate(()=>fake.doc.tasks.filter(t=>/rincón/.test(t.title)).every(t=>t.date>=today())),'también en la nube');
+  // Casi iguales: preguntar y juntar sin perder la última vez
+  await p.evaluate(()=>TASKS_ACT.similarTasks());assert.match(await p.locator('.overlay').innerText(),/Limpiar el baño/);await p.locator('[data-same=a]').click();
+  assert.deepEqual(await p.evaluate(()=>[S.tasks.filter(t=>/baño/.test(t.title)).map(t=>t.id),find(S.tasks,'b1').lastDone===addDays(today(),-2),repartoSimilar().length]),[['b1'],true,0]);
+  // Caducidades: solo lo que hay en casa y caduca pronto; al acabarse se olvida la fecha
+  const exp=await p.evaluate(()=>{const e=n=>addDays(today(),n);S.pantry=[{id:'y',name:'Yogures',n:4,u:'ud',exp:e(1)},{id:'l',name:'Leche',n:1,u:'ud',exp:e(20)},{id:'q',name:'Queso',n:0,u:'ud',exp:e(0)},{id:'v',name:'Pan',n:1,u:'ud',exp:e(-30)},{id:'s',name:'Sin fecha',n:1,u:'ud'}];const a=pantryExpiring().map(x=>x.name+': '+expLabel(x)),n=avisosCtx().expiring(today());markPantryFinished('y','Yogures');return{a,n,left:pantryExpiring().length,exp:find(S.pantry,'y').exp}});
+  assert.deepEqual(exp,{a:['Yogures: Caduca mañana'],n:['Yogures'],left:0,exp:''});
+  assert.deepEqual(errors,[]);console.log('PASS: copia en la nube con aviso, reparto diario con deshacer, turnos, tareas casi iguales y caducidades. Sin Firebase.');
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
+})().catch(e=>{console.error(e);process.exitCode=1});

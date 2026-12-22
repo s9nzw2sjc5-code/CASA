@@ -950,6 +950,7 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 <script src="document-files.js"></script>
 <script src="document-photo.js"></script>
 <script src="cleaning-pace.js"></script>
+<script src="reparto.js"></script>
 <script src="cleaning-links.js"></script>
 <script src="home-model.js"></script>
 <script src="cocina.js"></script>
@@ -963,6 +964,7 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 <script src="mama.js"></script>
 <script src="avisos.js"></script>
 <script src="tasks-ui.js"></script>
+<script src="reparto-ui.js"></script>
 <script>
 /* ---------- utilidades ---------- */
 const $=s=>document.querySelector(s);
@@ -1121,12 +1123,13 @@ function applyRemote(snap){
   const r=stripOld(Object.assign(fresh(),clone(snap.data())));
   // Un aviso atrasado (versión anterior a la que ya tenemos) no debe pisar lo más reciente
   if(base&&(r.rev||0)<(base.rev||0))return;
-  if(base&&(r.rev||0)===(base.rev||0)&&J(core(r))===J(core(base))){if(syncState!=='ro'&&!fromCache)syncState=dirty()?'pending':'ok';updSync();return}
+  if(base&&(r.rev||0)===(base.rev||0)&&J(core(r))===J(core(base))){if(syncState!=='ro'&&!fromCache)syncState=dirty()?'pending':'ok';updSync();backupRetry();return}
   if(!canWrite||!dirty())S=r;
   else{S=merge(base,S,r);S.rev=r.rev||0;clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,300)}
   base=clone(r);saveBase();persistLocal();lastSaved=clone(S);
   if(canWrite&&migratePeople())save();else render();
   if(syncState!=='ro')syncState=fromCache?'local':dirty()?'pending':'ok';updSync();
+  backupRetry();
 }
 async function initCloud(){
   if(!window.claude||!window.claude.use){prefsReady=true;render();return}
@@ -1262,7 +1265,7 @@ const LA_PC=['#FF6B3D','#2B9BFF'];
 const laPersonColor=(id,i)=>{const k=(S.people||[]).findIndex(p=>p.id===id);return LA_PC[(k>=0?k:i||0)%2]};
 const LA_ZC={banos:'#8A5CFF',cocina:'#FF6B3D',salon:'#1FAF7A',dormitorios:'#E0A800',colada:'#2B9BFF',ventanas:'#3FB8C9',exterior:'#5DAA2F',estancias:'#9A7B5B',ringo:'#F08A24',casa:'#E64A8A',otras:'#6B7489'};
 function laEventIcon(e){const n=taskNorm(e.title+' '+(e.place||''));return /dentist/.test(n)?'🦷':/medic|doctor|centro de salud|hospital|analisis|quiron/.test(n)?'🩺':/cumple/.test(n)?'🎂':/veterin|ringo/.test(n)?'🐶':/pelu/.test(n)?'💇':/cena|comida|restaurante/.test(n)?'🍽️':/viaje|vuelo|tren|aeropuerto/.test(n)?'✈️':/reunion|trabajo/.test(n)?'💼':'📅'}
-function laWho(t){const id=t.who||'yo';if(id==='ambos'){const a=S.people.slice(0,2);return`<span class="la-who both" title="Los dos" style="--pc:${LA_PC[0]};--pc2:${LA_PC[1]}">${a.map(x=>esc((x.name||'?').charAt(0).toUpperCase())).join('·')}</span>`}const p=person(id);return p?`<span class="la-who" style="--pc:${laPersonColor(id)}" title="${esc(p.name)}">${esc((p.name||'?').charAt(0).toUpperCase())}</span>`:''}
+function laWho(t){const id=(typeof taskOwner==='function'&&taskOwner(t,t.date>today()?t.date:today()))||t.who||'yo';if(id==='ambos'){const a=S.people.slice(0,2);return`<span class="la-who both" title="Los dos" style="--pc:${LA_PC[0]};--pc2:${LA_PC[1]}">${a.map(x=>esc((x.name||'?').charAt(0).toUpperCase())).join('·')}</span>`}const p=person(id);return p?`<span class="la-who" style="--pc:${laPersonColor(id)}" title="${esc(p.name)}">${esc((p.name||'?').charAt(0).toUpperCase())}</span>`:''}
 function laIcon(x,z){if(z.id!=='otras'&&z.id!=='casa')return z.icon;const n=taskNorm(x.title);const k=[[/basura|reciclaje|contenedor/,'🗑️'],[/llamar|telefono/,'📞'],[/pagar|factura|banco|recibo|ibi|seguro/,'💶'],[/regalo|cumple/,'🎁'],[/coche|itv|taller|gasolina/,'🚗'],[/medic|dentist|farmacia|cita/,'🩺'],[/compra|comprar|mercadona|super/,'🛒'],[/correos|paquete|pedido|devolver/,'📦'],[/plantas|regar/,'🪴'],[/aspirar/,'🧹'],[/fregar|barrer/,'🧽'],[/polvo/,'🪶'],[/email|correo|papeles|documento/,'📄']].find(([r])=>r.test(n));return k?k[1]:z.icon}
 function laTile(x,t){
   const z=taskZone(x),done=x.done||x.lastDone===t,min=CasaHousePlan.minutesFor(x),canToggle=done?canUndoDone(x):true;
@@ -1682,7 +1685,10 @@ const LBK=LS+'-copias';
 const counts=d=>`${(d.tasks||[]).length} tareas · ${(d.events||[]).length} eventos · ${(d.items||[]).length} productos · ${(d.reminders||[]).length} recordatorios · ${(d.pet||[]).length+(d.petLog||[]).length} de Ringo${(d.appliances||[]).length?' · '+d.appliances.length+' electrodomésticos':''}${(d.documents||[]).length?' · '+d.documents.length+' documentos':''}${(d.routines||[]).length?' · '+d.routines.length+' rutinas':''}${(d.contacts||[]).length?' · '+d.contacts.length+' teléfonos':''}`;
 function localBackups(){try{return JSON.parse(localStorage.getItem(LBK)||'[]')}catch(e){return[]}}
 function saveLocalBackup(id,data,label){
-  try{let a=localBackups().filter(b=>b.id!==id);a.unshift({id,at:Date.now(),label,data});a=a.slice(0,10);localStorage.setItem(LBK,JSON.stringify(a))}catch(e){}
+  try{let a=localBackups().filter(b=>b.id!==id);a.unshift({id,at:Date.now(),label,data});a=a.slice(0,10);
+    // Si no caben todas en el móvil, se quedan las más recientes (antes no se guardaba ninguna nueva y no se avisaba)
+    for(;a.length;a.pop())try{localStorage.setItem(LBK,JSON.stringify(a));return true}catch(e){}}catch(e){}
+  return false;
 }
 async function cloudBackup(id,data,label){
   if(!dbRef||!canWrite)return false;
@@ -1692,12 +1698,35 @@ async function pruneBackups(){
   try{const q=await dbRef.collection('copias').get();const docs=q.docs.map(d=>({id:d.id,at:(d.data()||{}).at||0})).sort((a,b)=>b.at-a.at);
     for(const d of docs.slice(40))await dbRef.collection('copias').doc(d.id).delete();}catch(e){}
 }
-function dailyBackup(data){
-  const id='d-'+today();
-  try{if(localStorage.getItem(LS+'-bkday')===today())return;localStorage.setItem(LS+'-bkday',today())}catch(e){}
-  saveLocalBackup(id,data,'Copia diaria');
-  cloudBackup(id,data,'Copia diaria').then(ok=>{if(ok)pruneBackups()});
+// Copia diaria en la nube. Solo se da por hecha cuando la nube la confirma; si falla, se reintenta (como mucho cada 10 minutos)
+// y se apunta desde qué día falla, para avisar en Hoy.
+const BKDAY=LS+'-bkday',BKFAIL=LS+'-bkfail',BKOK=LS+'-bkok';
+let bkBusy=false,bkTry=0;
+async function dailyBackup(data){
+  if(!dbRef||!canWrite)return false;
+  const day=today(),id='d-'+day;
+  try{if(localStorage.getItem(BKOK)===day)return true}catch(e){}
+  if(bkBusy||Date.now()-bkTry<600e3)return false;
+  bkBusy=true;bkTry=Date.now();
+  try{
+    try{if(localStorage.getItem(BKDAY)!==day&&saveLocalBackup(id,data,'Copia diaria'))localStorage.setItem(BKDAY,day)}catch(e){}
+    const ok=await Promise.race([cloudBackup(id,data,'Copia diaria'),new Promise(r=>setTimeout(()=>r(false),30000))]);
+    try{if(ok){localStorage.setItem(BKOK,day);localStorage.removeItem(BKFAIL)}else if(!localStorage.getItem(BKFAIL))localStorage.setItem(BKFAIL,day)}catch(e){}
+    if(ok)pruneBackups();
+    return ok;
+  }finally{bkBusy=false}
 }
+// Al abrir Casa: si la última copia falló, se vuelve a intentar aunque no se cambie nada
+function backupRetry(){try{if(syncState==='ok'&&localStorage.getItem(BKFAIL))dailyBackup(clone(S))}catch(e){}}
+// Días que lleva fallando la copia en la nube desde este móvil (0 = todo bien)
+function backupLateDays(){try{const f=localStorage.getItem(BKFAIL);return f?Math.max(0,diff(f,today())):0}catch(e){return 0}}
+const BACKUP_WARN_DAYS=2;
+// Aviso arriba de Hoy, solo si de verdad lleva días sin hacerse
+function backupWarn(){
+  const n=backupLateDays();if(ui.view!=='hoy'||n<BACKUP_WARN_DAYS||$('#app .bk-warn'))return;
+  $('#app').insertAdjacentHTML('afterbegin',`<div class="ck-warn bk-warn" role="status">⚠️ La copia de seguridad en la nube lleva ${n} días sin hacerse. Tus datos siguen aquí. <button type="button" class="link" data-act="backupNow">Hacerla ahora</button></div>`);
+}
+async function backupNow(){bkTry=0;toast('Haciendo la copia…');const ok=await dailyBackup(clone(S));toast(ok?'✅ Copia hecha':'No se ha podido hacer. Comprueba la conexión y vuelve a probar.',null,4000);render()}
 function readBackupData(data){
   const invalid=()=>{throw Error('La copia contiene datos incompatibles. Elige otra copia de seguridad.')};
   if(!data||typeof data!=='object'||Array.isArray(data)||!Array.isArray(data.tasks)||!Array.isArray(data.items))invalid();
@@ -1735,7 +1764,7 @@ async function backupsSheet(){
     if(r){const b=list[+r.dataset.rest];if(!b)return;
       if(r.dataset.ok!=='1'){r.dataset.ok='1';r.textContent='¿Seguro? Pulsa otra vez';r.classList.remove('sec');setTimeout(()=>{if(r.isConnected){r.dataset.ok='';r.textContent='Restaurar';r.classList.add('sec')}},5000);return}
       ov.remove();restoreFrom(b.data,new Date(b.at).toLocaleDateString('es-ES'));return}
-    if(e.target.id==='bkNow'){const id='m-'+Date.now();saveLocalBackup(id,S,'Copia manual');const ok=await cloudBackup(id,S,'Copia manual');toast(ok?'Copia guardada en la nube y en este móvil':'Copia guardada en este móvil');draw()}
+    if(e.target.id==='bkNow'){const id='m-'+Date.now();saveLocalBackup(id,S,'Copia manual');const ok=await cloudBackup(id,S,'Copia manual');toast(ok?'Copia guardada en la nube y en este móvil':'⚠️ Guardada solo en este móvil: la nube no ha respondido');draw()}
     if(e.target.id==='bkDown'){
       const dl=window.claude&&claude.use?await claude.use('downloads'):null;
       if(!dl){toast('La descarga no está disponible en esta vista');return}
@@ -1807,6 +1836,7 @@ function render(){
   if(typeof CasaAvisos!=='undefined'&&typeof avisosCtx==='function'){CasaAvisos.relay(avisosCtx);CasaAvisos.heal(avisosCtx);CasaAvisos.schedule(avisosCtx)}
   document.body.dataset.view=ui.view;document.body.dataset.shopping=ui.view==='compras'&&(!ui.ckTab||ui.ckTab==='lista')?'list':'';
   replaceAppContent((syncState==='ro'?`<div class="empty" style="border-color:var(--danger);color:var(--danger);margin-bottom:14px;text-align:left">No tienes permiso para guardar cambios: lo que añadas no llegará a la otra persona. Pide que te inviten como Editora o Colaboradora y vuelve a abrir la app.</div>`:'')+v().replace(/<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>(<div class="hero-stats">[\s\S]*?<\/div>)?/,'<header class="hero"><h1>$1</h1><p class="sub">$2</p>$3</header>')+`<p class="sync"><span id="sync">${syncText()}</span><br><button class="link" style="font-size:.8rem;margin-top:6px" data-act="backups">Copias de seguridad</button><br><span>Versión ${APP_VERSION}</span> · <button class="link" data-act="refreshApp">Actualizar Casa</button>${window.casaLogout?'<br><button class="link" style="font-size:.8rem;margin-top:6px" data-act="logout">Cerrar sesión</button>':''}</p>`);
+  backupWarn();
   Object.entries(keepVals).forEach(([k,v])=>{const el=$('#'+k);if(el)el.value=v});
   if(keepVals.qItem)drawQSug();
   $('#app').scrollTop=keepScroll;
@@ -1940,7 +1970,7 @@ function taskSheet(t,date,extra){
     let remind=taskRemindRead(ov);if(remind===false)return false;if(remind==='keep')remind=t.remind||null;
     const prevRemind=t.remind?{...t.remind}:null;
     const o={title,date:d,time:d?val(ov,'f_h'):'',who:n?'ambos':(t.who||'ambos'),repeat:rep,notes:val(ov,'f_n'),urgent,important:ov.querySelector('#f_imp').checked,tzZone:val(ov,'f_zone'),remind,alerts:alertsRead(ov),...cus};
-    let saved;if(n){saved={id:uid(),done:false,...(t.applianceId?{applianceId:t.applianceId,maintenance:true}:{}),...(o.repeat==='none'&&!o.tzZone&&!t.tzZone&&!t.plan?{own:true}:{}),...o};S.tasks.push(saved)}else{saved=find(S.tasks,t.id);if(saved)Object.assign(saved,o)}
+    let saved;if(n){saved={id:uid(),done:false,...(t.applianceId?{applianceId:t.applianceId,maintenance:true}:{}),...(o.repeat==='none'&&!o.tzZone&&!t.tzZone&&!t.plan?{own:true}:{}),...o};S.tasks.push(saved)}else{saved=find(S.tasks,t.id);if(saved){if(o.date&&o.date!==saved.date)saved.manualDate=o.date;Object.assign(saved,o)}}
     if(saved)taskRemindSync(saved,prevRemind);
     const zn=o.tzZone&&o.tzZone!==prevZone?TASK_ZONES.find(z=>z.id===o.tzZone):null;
     save();toast(zn?`${n?'Tarea creada':'Tarea guardada'} · vinculada a ${zn.name}`:n?'Tarea creada':'Tarea guardada');
@@ -2189,8 +2219,8 @@ function taskDoneHtml(t){const log=taskDoneLog(t);if(!log.length)return '';retur
 const canUndoDone=t=>!!t&&(t.done||!!(t.undoPrev&&t.undoPrev.day===today()&&t.lastDone===today()));
 // Si ya hay una tarea pendiente con ese mismo nombre, no se crea otra: se ofrece la que existe
 function quickDup(el,v){const k=CasaCleaningPace.dupKey({title:v}),x=k&&S.tasks.find(t=>t&&!t.done&&CasaCleaningPace.dupKey(t)===k);if(!x)return false;toast(`Ya tienes «${x.title}». Elígela con Hoy o Mañana, o márcala como hecha.`);if(typeof tzSuggestFor==='function')tzSuggestFor(el);return true}
-function quickNoDate(){const el=$('#qNoDate');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:'',who:'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save();toast('Añadida a «Sin fecha»')}
-function quickTask(){const el=$('#qTask');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:today(),who:'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save()}
+function quickNoDate(){const el=$('#qNoDate');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:'',who:ui.me||'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save();toast('Añadida a «Sin fecha»')}
+function quickTask(){const el=$('#qTask');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:today(),who:ui.me||'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save()}
 const ACT={
   skipCleaningDay:()=>skipCleaningDay(),
   taskFilters:()=>taskFilters(),
@@ -2265,6 +2295,7 @@ const ACT={
   toToday:d=>{const t=find(S.tasks,d.id);if(!t)return;if(typeof tasksToDay==='function')tasksToDay([t.id],today());else t.date=today();save();toastUndo('Pasada a hoy')},
   allToToday:()=>{const t0=today();let n=0;S.tasks.forEach(t=>{if(!t.done&&t.date&&t.date<t0){t.date=t0;n++}});if(!n)return;save();toastUndo(n+' tareas pasadas a hoy')},
   backups:()=>backupsSheet(),
+  backupNow:()=>backupNow(),
   saveNote:d=>saveNote(d.v),
   sendMsg:()=>sendMsg(),
   delMsg:()=>{if(!S.board.cur)return;delete S.board.cur;save();toastUndo('Mensaje borrado')},

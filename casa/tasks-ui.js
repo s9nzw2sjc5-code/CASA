@@ -398,7 +398,9 @@ const avisosCtx=()=>({today:today(),addDays,me:ui.me||'',houseKey:(S.cook&&S.coo
  // Avisos elegidos a mano (varios por cosa): próximas fechas de cada evento, recordatorio, tarea o cuidado
  alerts:avisosAlerts(),
  soft:softClean,picks:taskMine().filter(x=>!x.done&&softClean(x)&&x.date===today()).map(x=>x.id),picksTomorrow:taskMine().filter(x=>!x.done&&softClean(x)&&x.date===addDays(today(),1)).map(x=>x.id),suggest:day=>CasaCleaningPace.suggest(flexMine().filter(t=>!t.done),day,nextOcc,{picked:day===today()?dayPicks():[],ahead:0}).filter(s=>s.late>=0),
- nudges:day=>CasaMama.nudges({...mamaInput(day,9),tasks:(S.tasks||[]).filter(t=>t&&!t.done&&(!CasaCleaningPace.cleaning(t)||CasaCleaningPace.basic(t)))}),minutes:prioMinutes});
+ nudges:day=>CasaMama.nudges({...mamaInput(day,9),tasks:(S.tasks||[]).filter(t=>t&&!t.done&&(!CasaCleaningPace.cleaning(t)||CasaCleaningPace.basic(t)))}),minutes:prioMinutes,
+ // Caducidades en el resumen: solo dos veces por producto (3 días antes y la víspera)
+ expiring:day=>pantryExpiring(day).filter(x=>[1,3].includes(diff(day,x.exp))).map(x=>x.name),owner:t=>typeof taskOwner==='function'?taskOwner(t,t.date>today()?t.date:today()):(t.who&&t.who!=='ambos'?t.who:'')});
 function avisosAlerts(){
  const t=today(),days=Array.from({length:46},(_,i)=>addDays(t,i)),out=[];
  const add=(kind,x,title,dates,time)=>{if(!Array.isArray(x.alerts)||!x.alerts.length)return;for(const d of dates)out.push({kind,id:x.id,title,date:d,time:time||'',alerts:x.alerts})};
