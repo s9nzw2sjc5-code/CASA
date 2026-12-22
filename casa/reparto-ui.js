@@ -22,7 +22,7 @@ function repartoApply(rows=repartoRows()){
 const repartoToday=()=>repartoRows(true).filter(r=>r.from===today());
 function repartoTodayNote(){
  const n=repartoToday().length;
- return n?`<button type="button" class="late-note" data-act="repartoHoy"><span aria-hidden="true">🍃</span><span><b>Son muchas para un día</b><small>Pasar ${n===1?'1 tarea de limpieza':n+' tareas de limpieza'} a otros días</small></span><span aria-hidden="true">›</span></button>`:'';
+ return n?`<button type="button" class="late-note" style="margin-top:12px" data-act="repartoHoy"><span aria-hidden="true">🍃</span><span><b>Son muchas para un día</b><small>Pasar ${n===1?'1 tarea de limpieza':n+' tareas de limpieza'} a otros días</small></span><span aria-hidden="true">›</span></button>`:'';
 }
 function repartoHoy(){const all=repartoRows(true),rows=all.filter(r=>r.from===today());if(!rows.length)return;repartoApply(all);save();toastUndo(rows.length===1?`«${rows[0].title}» pasa al ${relDate(rows[0].to).toLowerCase()}`:`${rows.length} tareas repartidas en otros días`,7000)}
 // Una vez al día y solo con los datos al día (nunca con datos viejos de este móvil ni mientras se escribe)
