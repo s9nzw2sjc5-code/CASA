@@ -1,6 +1,6 @@
 /* Escáner de códigos de barras: ver la información nutricional o meter el producto en la lista.
    El código se lee en el móvil (casa/vendor/zxing; Safari no trae lector propio activado) y la imagen no sale de él.
-   A Open Food Facts solo se le envía el número del código. Sus datos son abiertos (ODbL), los ponen
+   A Open Food Facts solo se le envía el número del código (nutricion.js, además, busca por nombre). Sus datos son abiertos (ODbL), los ponen
    voluntarios y hay que citarlos: la ficha lleva siempre el enlace.
    S.cook['ean:<código>'] recuerda lo que elegisteis para un código: {mid} de Mercadona o {name} escrito a mano. */
 const SCAN_FORMATS={formats:['EAN13','EAN8','UPCA'],tryHarder:true,maxNumberOfSymbols:1};
@@ -57,9 +57,10 @@ function scanNutrition(p,code){
   ${text?`<details><summary>Ingredientes</summary><p>${esc(text)}</p></details>`:''}
   <p class="hint">Datos de <a href="https://world.openfoodfacts.org/product/${esc(code)}" target="_blank" rel="noopener noreferrer">Open Food Facts</a> (licencia ODbL), puestos por voluntarios: pueden faltar o tener errores. Si hay una alergia, mira siempre el envase.</p></section>`;
 }
-function scannerSheet(startCode=''){
+// onCode: solo se quiere el código (para ligarlo a un producto); se cierra y se entrega
+function scannerSheet(onCode=null){
  let stream=null,loop=0,code='',product=null,chosen='',last='';
- const ov=sheet(startCode?'Información nutricional':'Escanear producto',`<div data-scan-camera ${startCode?'hidden':''}><div class="scan-view"><video playsinline muted autoplay aria-label="Cámara"></video><span aria-hidden="true"></span></div>
+ const ov=sheet('Escanear producto',`<div data-scan-camera><div class="scan-view"><video playsinline muted autoplay aria-label="Cámara"></video><span aria-hidden="true"></span></div>
   <div class="ck-actions"><button type="button" class="btn sec" data-scan-torch hidden aria-pressed="false">🔦 Luz</button><label class="btn sec scan-file">🖼️ Usar una foto<input type="file" accept="image/*" data-scan-file></label></div>
   <form class="quick" data-scan-form><input class="field" data-scan-code inputmode="numeric" autocomplete="off" maxlength="20" placeholder="O escribe el número" aria-label="Número del código de barras"><button class="btn">Buscar</button></form></div>
   <p class="hint" role="status" aria-live="polite" data-scan-status></p><div data-scan-result></div>`,{autoFocus:false});
@@ -93,19 +94,23 @@ function scannerSheet(startCode=''){
    await new Promise(r=>setTimeout(r,120));
   }
  }
+ // Lo que ya elegisteis para este código o, si es una marca de Mercadona, el producto que dice el propio código
+ const scanOwn=()=>S.cook?.['ean:'+code]||(nutriOwnMid(code)?{mid:nutriOwnMid(code)}:{});
  const target=()=>S.lists.find(l=>l.id===result.querySelector('[data-scan-list]')?.value)||curList();
  function draw(){
-  const own=S.cook?.['ean:'+code]||{},p=product,mine=chosen||own.mid,m=mine&&MC?.byId.get(String(mine)),name=own.name||scanName(p),img=m?m[9]:scanImage(p);
+  const own=scanOwn(),p=product,mine=chosen||own.mid,m=mine&&MC?.byId.get(String(mine)),name=own.name||scanName(p),img=m?m[9]:scanImage(p);
   const ideas=!m&&name&&MC&&(p?SCAN_OWN.test(norm(p.brands)):!!own.name)?searchProducts(scanText(p?.product_name_es)||scanText(p?.product_name)||own.name,3):[];
-  const list=result.querySelector('[data-scan-list]')?.value||curList().id;
+  const list=result.querySelector('[data-scan-list]')?.value||curList().id,bought=m?[]:lidlBought();
   result.innerHTML=`<div class="scan-product">${img?`<img src="${esc(imgUrl(img,192))}" alt="">`:'<span aria-hidden="true">🛒</span>'}<div><b>${esc(m?m[1]:name||'Producto sin nombre')}</b><small>${esc([m?eur(m[3])+' en Mercadona':'',scanText(p?.quantity)].filter(Boolean).join(' · '))}</small></div></div>
    ${name||m?'':`<label for="scanName">Nombre del producto</label><input class="field" id="scanName" maxlength="90" autocomplete="off" placeholder="Ej.: Galletas María">`}
-   ${startCode?'':`<label for="scanList">Lista</label><select class="field" id="scanList" data-scan-list>${opt(shownLists().map(l=>[l.id,listName(l)]),list)}</select><div class="ck-actions"><button type="button" class="btn" data-scan-add>🛒 Añadir a la lista</button><button type="button" class="btn sec" data-scan-again>Escanear otro</button></div>`}
-   ${!startCode&&ideas.length?`<details class="scan-ideas" open><summary>¿Es uno de estos de Mercadona?</summary><p class="hint">Si lo eliges, entra con su precio y Casa lo recuerda.</p>${ideas.map(x=>`<button type="button" class="scan-idea" data-scan-mid="${esc(x.id)}">${x.img?`<img src="${esc(imgUrl(x.img,96))}" alt="">`:''}<span>${esc(x.name)}<small>${esc(prodSize(x))} · ${eur(x.price)}</small></span></button>`).join('')}</details>`:''}
+   <label for="scanList">Lista</label><select class="field" id="scanList" data-scan-list>${opt(shownLists().map(l=>[l.id,listName(l)]),list)}</select><div class="ck-actions"><button type="button" class="btn" data-scan-add>🛒 Añadir a la lista</button><button type="button" class="btn sec" data-scan-again>Escanear otro</button></div>
+   ${ideas.length?`<details class="scan-ideas" open><summary>¿Es uno de estos de Mercadona?</summary><p class="hint">Si lo eliges, entra con su precio y Casa lo recuerda.</p>${ideas.map(x=>`<button type="button" class="scan-idea" data-scan-mid="${esc(x.id)}">${x.img?`<img src="${esc(imgUrl(x.img,96))}" alt="">`:''}<span>${esc(x.name)}<small>${esc(prodSize(x))} · ${eur(x.price)}</small></span></button>`).join('')}</details>`:''}
+   ${p&&bought.length?`<label for="scanBought">¿Ya lo compráis? Guarda esta ficha en él</label><select class="field" id="scanBought" data-scan-bought><option value="">Elige el producto…</option>${bought.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select>`:''}
    ${p?scanNutrition(p,code):''}`;
  }
  async function show(found){
-  stop();const run=loop;code=found;product=null;chosen='';camera.hidden=true;result.replaceChildren();say('Buscando el producto…');
+  stop();if(onCode){ov.remove();onCode(found);return}
+  const run=loop;code=found;product=null;chosen='';camera.hidden=true;result.replaceChildren();say('Buscando el producto…');
   if(!MC)await loadMC().catch(()=>{});
   let note='';
   try{product=await scanProduct(code);if(!product)note=scanInStore(code)?'Es una etiqueta de peso de la tienda: no tiene ficha. Puedes añadirlo escribiendo su nombre.':'Open Food Facts no tiene este producto. Escribe su nombre y Casa lo recordará.'}
@@ -117,13 +122,14 @@ function scannerSheet(startCode=''){
   const pick=e.target.closest('[data-scan-mid]');if(pick){chosen=pick.dataset.scanMid;S.cook=S.cook||{};S.cook['ean:'+code]={mid:chosen};save();draw();return}
   const torch=e.target.closest('[data-scan-torch]');if(torch&&stream){const on=torch.getAttribute('aria-pressed')!=='true';try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:on}]});torch.setAttribute('aria-pressed',String(on))}catch(e){torch.hidden=true}return}
   if(!e.target.closest('[data-scan-add]'))return;
-  const own=S.cook?.['ean:'+code]||{},m=own.mid&&MC?.byId.get(String(own.mid)),typed=result.querySelector('#scanName')?.value.trim(),name=m?m[1]:own.name||scanName(product)||typed,list=target();
+  const own=scanOwn(),m=own.mid&&MC?.byId.get(String(own.mid)),typed=result.querySelector('#scanName')?.value.trim(),name=m?m[1]:own.name||scanName(product)||typed,list=target();
   if(!name){say('Escribe el nombre del producto.');result.querySelector('#scanName')?.focus();return}
   if(typed&&!scanInStore(code)){S.cook=S.cook||{};S.cook['ean:'+code]={name}}
   const img=scanImage(product),keep=product?{ean:code}:{};
   const added=addToList(m?{mid:String(own.mid),name,...keep}:{name,...(img?{img}:{}),...(list.id==='lidl'?{store:'Lidl'}:{}),...keep},list.id);
-  if(added){const i=S.items.find(i=>i.listId===list.id&&!i.done&&(m?i.mid===String(own.mid):norm(i.name)===norm(name)));if(i&&m&&product){i.ean=code;save()}toast('«'+name+'» añadido a '+listName(list));say('Añadido a «'+listName(list)+'».');draw()}
+  if(added){const i=S.items.find(i=>i.listId===list.id&&!i.done&&(m?i.mid===String(own.mid):norm(i.name)===norm(name)));if(i&&m&&product){i.ean=code;save()}if(product)nutriSave(m?{mid:String(own.mid)}:{name},code,product);toast('«'+name+'» añadido a '+listName(list));say('Añadido a «'+listName(list)+'».');draw()}
  });
+ ov.addEventListener('change',e=>{if(!e.target.matches('[data-scan-bought]')||!e.target.value||!product)return;nutriSave({name:e.target.value},code,product);say('Guardado: ya sale en «'+e.target.value+'».')});
  $1('[data-scan-form]').addEventListener('submit',e=>{e.preventDefault();const value=$1('[data-scan-code]').value.replace(/\D/g,'');if(!scanValid(value)){say('Ese número no es un código de barras completo. Revisa las cifras.');return}show(value)});
  $1('[data-scan-file]').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;stop();const run=loop;say('Leyendo la foto…');
@@ -131,6 +137,6 @@ function scannerSheet(startCode=''){
    const found=await scanRead(x.getImageData(0,0,c.width,c.height));if(run!==loop||!ov.isConnected)return;if(found)show(found);else say('No se ve ningún código en la foto. Hazla más cerca y sin reflejos.')}
   catch(error){if(run===loop)say(error.message||'No se ha podido leer la foto.')}
  });
- if(startCode)show(startCode);else start();
+ start();
  return ov;
 }
