@@ -13,10 +13,10 @@ test('lo atrasado se reparte: nada atrasado, ningún día con más de 3 (4 en fi
 });
 test('no mueve citas, pagos, urgentes, Ringo, básicas, colada con su día ni lo puesto a mano', () => {
   const tasks = [T('p', 'Pagar el seguro', add(T0, -3)), T('u', 'Limpiar terraza', add(T0, -3), { urgent: true }), T('r', 'Fuente de Ringo: limpiar', add(T0, -2)), T('b', 'Recoger la cocina', add(T0, -1), { repeat: 'daily' }), T('h', 'Limpiar el patio', add(T0, -1), { time: '10:00' }),
-    T('s', 'Cambiar las sábanas', T0, { repeat: 'weekly' }), T('m', 'Limpiar el horno', T0, { manualDate: T0 }),
+    T('s', 'Cambiar las sábanas', T0, { repeat: 'weekly' }), T('m', 'Limpiar el horno', T0, { manualDate: T0, manualFirm: true }), T('k', 'Limpiar el garaje', T0, { manualDate: T0, manualOn: T0 }),
     ...Array.from({ length: 8 }, (_, i) => T('x' + i, 'Limpiar zona ' + i, T0, { repeat: 'weekly' }))];
   const ids = plan(tasks).map((r) => r.id);
-  for (const id of ['p', 'u', 'r', 'b', 'h', 's', 'm']) assert.ok(!ids.includes(id), id + ' no se mueve');
+  for (const id of ['p', 'u', 'r', 'b', 'h', 's', 'm', 'k']) assert.ok(!ids.includes(id), id + ' no se mueve');
   assert.ok(ids.length > 0); assert.ok(ids.every((id) => id.startsWith('x')));
 });
 test('si vuelve a tocar en pocos días, se salta la vez perdida', () => {
@@ -45,8 +45,24 @@ test('si llueve, lo de fuera pasa al primer día seco; lo de dentro y lo puesto 
   const rows = plan([T('e', 'Entrada: barrer', T0, { plan: 'casa', repeat: 'weekly' }), T('b', 'Limpiar baño', T0, { repeat: 'weekly' }), T('m', 'Limpiar terraza', T0, { manualDate: T0 }), T('l', 'Barrer la terraza', add(T0, -9), { repeat: 'monthly' })], { rain });
   assert.deepEqual(rows.map((r) => [r.id, r.to, !!r.rain]), [['e', add(T0, 2), true], ['l', add(T0, 2), false]]);
 });
-test('lo largo va al fin de semana; lo básico y lo de 5 minutos no llenan el día', () => {
+test('lo largo va al fin de semana; lo básico va aparte y lo de 5 minutos sí cuenta', () => {
   const mins = (t) => (t.id === 'h' ? 40 : t.id.startsWith('m') ? 5 : 10);
   const tasks = [...['a', 'b', 'c'].map((id) => T(id, 'Limpiar ' + id, T0, { repeat: 'weekly' })), T('h', 'Limpiar el horno', T0, { repeat: 'monthly' }), T('m1', 'Limpiar espejo', T0, { repeat: 'weekly' }), T('d', 'Recoger la cocina', T0, { repeat: 'daily' })];
-  assert.deepEqual(plan(tasks, { minutes: mins }).map((r) => [r.id, r.to]), [['h', add(T0, 4)]]);
+  assert.deepEqual(plan(tasks, { minutes: mins }).map((r) => [r.id, r.to]), [['h', add(T0, 4)], ['a', add(T0, 1)]]);
+});
+test('un día con 15 (muchas pasadas «a hoy» otro día) se queda en el tope, aunque el resto de la semana esté llena', () => {
+  const busy = Array.from({ length: 30 }, (_, i) => T('s' + i, 'Limpiar sala ' + i, add(T0, i % 7), { repeat: 'weekly' }));
+  const pile = Array.from({ length: 15 }, (_, i) => T('p' + i, 'Limpiar rincón ' + i, T0, { repeat: i % 2 ? 'weekly' : 'monthly', manualDate: T0 }));
+  for (const tasks of [pile, [...pile, ...busy]]) { const n = perDay(after(tasks, plan(tasks))); assert.ok(Object.entries(n).every(([d, k]) => k <= R.capFor(d).count), JSON.stringify(n)); }
+});
+test('lo puesto hoy con «Hoy» se queda, salvo que se pida repartir (force)', () => {
+  const tasks = Array.from({ length: 6 }, (_, i) => T('p' + i, 'Limpiar rincón ' + i, T0, { repeat: 'weekly', manualDate: T0, manualOn: T0 }));
+  assert.deepEqual(plan(tasks), []); assert.equal(plan(tasks, { force: true }).length, 3);
+});
+test('no se aplaza siempre la misma: haciendo solo 3 al día, todas acaban tocando', () => {
+  let tasks = Array.from({ length: 26 }, (_, i) => T('w' + i, 'Limpiar sitio ' + i, add(T0, i % 7), { repeat: 'weekly' })); const done = new Set();
+  for (let i = 0; i < 28; i++) { const today = add(T0, i), rows = plan(tasks, { today });
+    tasks = tasks.map((t) => { const r = rows.find((r) => r.id === t.id); return r ? { ...t, date: r.to, calmSince: R.waiting(t) ? t.calmSince : r.from } : t; });
+    for (const t of tasks.filter((t) => t.date === today).slice(0, 3)) { done.add(t.id); t.lastDone = today; t.date = add(today, 7); } }
+  assert.equal(done.size, 26);
 });
