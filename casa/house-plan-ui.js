@@ -41,6 +41,16 @@ function houseWxFold(){
  return`<details class="wx-fold la-fold"${ui.wxOpen===true?' open':''}><summary><b>🌦️ El tiempo</b><span class="la-fold-s">${sum}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary>${houseWxCard()}</details>`;
 }
 // La previsión y, debajo, lo que conviene hacer según el tiempo (todo en Hoy)
+// Consejos según el tiempo: apartado propio, separado del tiempo y plegado siempre al abrir la app.
+let houseTipsOpen=false;
+function houseWxRecs(){
+ try{const pl=houseWxPlace(),c=pl&&houseWxFor(pl);if(!c)return[];return CasaHousePlan.recommendations(S,c.days,today(),{relDate,laundry:S.cook?.houseLaundry})}catch(e){return[]}
+}
+function houseTipsFold(){
+ const recs=houseWxRecs();if(!recs.length)return'';
+ return`<details class="tips-fold la-fold"${houseTipsOpen?' open':''}><summary><b>💡 Consejos</b><span class="la-fold-s">${recs.length===1?'1 consejo':recs.length+' consejos'} para estos días</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><section class="wx-tips"><ul class="wx-recs">${recs.map(r=>`<li><span aria-hidden="true">${r.icon}</span><div><p>${esc(r.text)}</p>${r.actions.map(a=>`<button class="btn sec" data-act="wxMove" data-id="${esc(a.id)}" data-date="${esc(a.date)}">${esc(a.label)}</button>`).join('')}</div></li>`).join('')}</ul></section></details>`;
+}
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.tips-fold'))houseTipsOpen=e.target.open},true);
 function houseWxCard(){
  const place=houseWxPlace();
  if(!place)return`<section class="wx"><div class="wx-h"><b>🌦️ Tiempo y recomendaciones</b></div><p class="hint">Indica dónde está la casa para ver la previsión y qué conviene hacer cada día: no tender si va a llover, preparar la calefacción cuando llega el frío…</p><button class="btn sec" data-act="wxPlace">Añadir ubicación</button></section>`;
@@ -50,8 +60,6 @@ function houseWxCard(){
  if(!days.length)h+=`<p class="hint">${houseWxBusy()?'Cargando la previsión…':esc(houseWx.error||'Todavía no hay previsión.')}</p>${houseWxBusy()?'':'<button class="btn sec" data-act="wxRetry">Reintentar</button>'}`;
  else{
   h+=`<div class="wx-days">${days.map(d=>{const[ic,label]=CasaHousePlan.sky(d.code);return`<div class="wx-day${CasaHousePlan.isWet(d)?' wet':''}"><small>${d.date===t?'Hoy':esc(parse(d.date).toLocaleDateString('es-ES',{weekday:'short'}))}</small><span role="img" aria-label="${esc(label)}">${ic}</span><b>${temp(d.max)}</b><small>${temp(d.min)} · ${d.rain??0}%</small></div>`}).join('')}</div>`;
-  const recs=CasaHousePlan.recommendations(S,c.days,t,{relDate,laundry:S.cook?.houseLaundry});
-  if(recs.length)h+=`<ul class="wx-recs">${recs.map(r=>`<li><span aria-hidden="true">${r.icon}</span><div><p>${esc(r.text)}</p>${r.actions.map(a=>`<button class="btn sec" data-act="wxMove" data-id="${esc(a.id)}" data-date="${esc(a.date)}">${esc(a.label)}</button>`).join('')}</div></li>`).join('')}</ul>`;
   if(houseWx.error)h+=`<p class="hint">${esc(houseWx.error)}</p>`;
  }
  return h+`<p class="wx-src">Previsión de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="${esc(houseWxLink(place))}" target="_blank" rel="noopener">Ver en eltiempo.es</a></p></section>`;

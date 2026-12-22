@@ -152,7 +152,8 @@ const fixture = {
     await p.evaluate(() => { ui.view = "compras"; ui.ckTab = "productos"; ui.prodCat = "nov"; ui.novCat = null; render(); });
     const novChip = p.locator(".ck-subs .chip").last();
     if (await p.locator(".ck-subs .chip").count() > 3) {
-      await novChip.scrollIntoViewIfNeeded();
+      // De una vez, porque la fila se puede volver a pintar mientras Playwright espera a que esté quieta
+      await p.waitForFunction(() => { const row = document.querySelector(".ck-subs"); [...row.querySelectorAll(".chip")].at(-1).scrollIntoView({ inline: "end", block: "nearest" }); return row.scrollLeft > 0; });
       const left = await p.evaluate(() => document.querySelector(".ck-subs").scrollLeft);
       await novChip.click();
       assert.ok(left > 0);
