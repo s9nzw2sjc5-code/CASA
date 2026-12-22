@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
  });await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let browser;
  try{
-  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[];await p.addInitScript(()=>{window.CASA_FOLDS_OPEN=true});p.on('pageerror',e=>errors.push(e.message));
   await p.route('https://**/*',r=>r.abort());
   // La nube de mentira: un documento con la casa y una colección de copias que puede fallar
   await p.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:`(()=>{const C=x=>JSON.parse(JSON.stringify(x)),iso=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};

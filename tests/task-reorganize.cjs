@@ -46,7 +46,7 @@ const { chromium } = require("playwright"),
       locale: "es-ES",
       timezoneId: "Europe/Madrid",
       serviceWorkers: "block",
-    });
+    });await p.addInitScript(()=>{window.CASA_FOLDS_OPEN=true});
     p.on("pageerror", (e) => errors.push(e.message));
     await p.route("https://**/*", (r) => r.abort());
     await p.goto("http://127.0.0.1:" + server.address().port + "/casa/", {
@@ -79,7 +79,7 @@ const { chromium } = require("playwright"),
     const sections = () =>
         p.evaluate(() =>
           // Solo las secciones de tareas (no el calendario de temporada ni la tarjeta del tiempo)
-          [...document.querySelectorAll("#app h2")].filter((h) => !h.closest(".season, .wx")).map((h) => ({
+          [...document.querySelectorAll("#app h2")].filter((h) => !h.closest(".season, .wx, .tz-tools")).map((h) => ({
             h: h.textContent.trim(),
             t: [...(h.nextElementSibling?.querySelectorAll(".row-title") || [])].map((x) => x.textContent.trim()),
           })),

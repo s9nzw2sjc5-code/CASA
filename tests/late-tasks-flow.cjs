@@ -26,7 +26,7 @@ const { chromium } = require("playwright"),
   const errors = [];
   try {
     browser = await chromium.launch({ args: ["--no-sandbox"] });
-    const p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "es-ES", timezoneId: "Europe/Madrid", serviceWorkers: "block" });
+    const p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "es-ES", timezoneId: "Europe/Madrid", serviceWorkers: "block" });await p.addInitScript(()=>{window.CASA_FOLDS_OPEN=true});
     p.on("pageerror", (e) => errors.push(e.message));
     await p.route("https://**/*", (r) => r.abort());
     await p.goto("http://127.0.0.1:" + server.address().port + "/casa/", { waitUntil: "domcontentloaded" });

@@ -11,7 +11,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
  try{
   browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
   async function device(who){
-   const p=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Europe/Madrid',serviceWorkers:'block'});pages.push(p);p.on('pageerror',e=>errors.push(e.message));await p.exposeFunction('backendRead',key=>snapshot(key));await p.exposeFunction('backendCommit',operation=>{
+   const p=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Europe/Madrid',serviceWorkers:'block'});await p.addInitScript(()=>{window.CASA_FOLDS_OPEN=true});pages.push(p);p.on('pageerror',e=>errors.push(e.message));await p.exposeFunction('backendRead',key=>snapshot(key));await p.exposeFunction('backendCommit',operation=>{
     if(operation.reads.some(r=>(versions.get(r.path)||0)!==r.version))return false;
     for(const w of operation.writes){const old=records.get(w.path),next=w.kind==='update'?{...old,...w.data}:w.data;records.set(w.path,structuredClone(next));versions.set(w.path,(versions.get(w.path)||0)+1);if(w.path.startsWith('hogar/estado/documentos/'))fileWrites++}
     if(operation.writes.some(w=>w.path==='hogar/estado'))setTimeout(()=>broadcast(p),0);return true;
