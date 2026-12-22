@@ -112,8 +112,7 @@ test('cuando entra el frío pregunta por la calefacción y los radiadores', () =
   assert.match(pending.text, /mínima de 4 °C mañana.*¿has puesto ya la calefacción\?/);
   assert.deepEqual(pending.actions, [{ id: 'r', date: TODAY, label: 'Hacer hoy' }]);
   const done = P.recommendations({ tasks: [{ ...t, date: '2027-10-15', lastDone: plus(TODAY, -3) }] }, days, TODAY, { relDate }).find(r => r.icon === '🔥');
-  assert.match(done.text, /radiadores purgados ✓/);
-  assert.deepEqual(done.actions, []);
+  assert.equal(done, undefined, 'ya purgados: no se repite cada día de frío');
   const noTask = P.recommendations({ tasks: [] }, days, TODAY, { relDate }).find(r => r.icon === '🔥');
   assert.match(noTask.text, /purga los radiadores/);
   assert.equal(P.recommendations({ tasks: [t] }, [day(TODAY, { min: 12, max: 22 })], TODAY, { relDate }).some(r => r.icon === '🔥'), false);

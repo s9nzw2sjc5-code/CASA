@@ -71,8 +71,11 @@ const P = require("../casa/house-plan.js");
     assert.match(card, /Villa de Prueba/);
     assert.match(card, /Ver en eltiempo\.es/);
     assert.equal(await p.locator(".wx a", { hasText: "eltiempo.es" }).getAttribute("href"), "https://www.eltiempo.es/villa-de-prueba.html");
-    // Los consejos según el tiempo, debajo de la previsión y en el mismo sitio
-    assert.match(await p.locator("#app details.wx-fold .wx-recs").innerText(), /no tiendas fuera/);
+    // Los consejos según el tiempo, en su propio apartado, separado del tiempo y plegado
+    assert.equal(await p.locator("#app details.wx-fold .wx-recs").count(), 0, "el tiempo ya no lleva los consejos");
+    assert.equal(await p.locator("#app .la-folds > details.tips-fold").getAttribute("open"), null, "consejos plegados");
+    await p.locator("#app details.tips-fold > summary").click();
+    assert.match(await p.locator("#app details.tips-fold .wx-recs").innerText(), /no tiendas fuera/);
     assert.equal(await p.evaluate(() => ui.wxOpen), true, "se recuerda desplegado");
 
     // 2) La tarea de tender pasa al próximo día seco y se puede deshacer
@@ -142,7 +145,7 @@ const P = require("../casa/house-plan.js");
     assert.equal(await heat.count(), 1);
     await heat.locator("[data-act=wxMove]").click();
     assert.equal(await p.evaluate(() => S.tasks.find((t) => t.planKey === "radiadores-purgar").date), await p.evaluate(() => today()));
-    assert.match(await p.locator(".wx").innerText(), /Día de interior: puedes adelantar|Rincón de hoy/);
+    assert.match(await p.locator("#app").innerText(), /Día de interior: puedes adelantar|Rincón de hoy/);
 
     // En el Calendario (vista de mes) las tareas de temporada aparecen en su día
     await p.locator('#tabs [data-v="semana"]').click();

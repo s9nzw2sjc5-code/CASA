@@ -97,9 +97,9 @@ const { chromium } = require("playwright"),
     assert.deepEqual(await p.evaluate(() => S.cook.houseLaundry), { twoWashers: true, dryer: true, coveredLine: true, indoorLine: true, names: ["Lavadora de arriba", "Lavadora de abajo"] });
     for (const key of ["bano-principal", "patio", "cocina-semanal", "escaleras"]) assert.equal(await p.evaluate((k) => S.tasks.filter((t) => t.planKey === k).length, key), 1, key);
     assert.equal(await p.evaluate(() => S.tasks.filter((t) => /fuente/i.test(t.title)).length), 1, "la fuente no se duplica");
-    await p.evaluate(() => { ui.view = "hoy"; ui.wxOpen = true; render(); }); // los consejos según el tiempo, con la previsión en Hoy
+    await p.evaluate(() => { ui.view = "hoy"; ui.wxOpen = true; houseTipsOpen = true; render(); }); // los consejos según el tiempo, con la previsión en Hoy
     await p.waitForFunction(() => document.querySelector("#app .wx-recs li"));
-    assert.match(await p.locator(".wx").innerText(), /nada de tender al descubierto[\s\S]*tendedero cubierto sirve si no sopla viento/);
+    assert.match(await p.locator(".tips-fold .wx-recs").innerText(), /nada de tender al descubierto[\s\S]*tendedero cubierto sirve si no sopla viento/);
     assert.match(await p.locator(".wx-recs li").first().innerText(), /❗[\s\S]*Urgente: «Limpiar la fuente de Ringo»/);
 
     // 3) Urgente: marcada, primero, sin «Mañana →» y sin poder posponerse por ninguna vía
