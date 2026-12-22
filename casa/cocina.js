@@ -1828,6 +1828,7 @@ const CK_ACT={
   ckHomeTab:()=>{S.cook=S.cook||{};S.cook.homeTab=!homeTabOn();save();toast(S.cook.homeTab?'«En casa» visible en Compras':'«En casa» oculta en Compras')},
   ckPendingReceipt:d=>ticketFlow({pendingId:d.id}),
   ckReceiptDraft:d=>resumeReceiptDraft(d.id),
+  ckReceiptDraftDrop:d=>discardReceiptDraft(d.id),
   ckSpend:()=>spendSheet(),
   toggleItem:d=>{const i=find(S.items,d.id);if(!i)return;
     if(!i.done&&!ui.me){whoAmI(()=>CK_ACT.toggleItem(d));return}

@@ -41,6 +41,14 @@ const root=path.resolve(__dirname,'..');
   assert.deepEqual(await p.evaluate(()=>testState.pantry.filter(x=>x.id==='arroz').map(x=>[x.n,x.u])),[[500,'g']],'el arroz de la despensa no cambia');
   assert.equal(await p.evaluate(()=>receiptDrafts().length),0);
   await p.evaluate(()=>document.querySelectorAll('.overlay').forEach(o=>o.remove()));
+  // Tickets por terminar: el que sobra se quita (y se puede deshacer) sin tocar las compras
+  await p.evaluate(async([text])=>{for(const [date,hash] of [['','a'],['2026-11-05','b'],['2026-11-04','b']])await receiptKeepDraft({...receiptFromText(text,{}),date,imageHash:hash});ui.view='compras';ui.ckTab='lista';render()},[text]);
+  const drafts=p.locator('[data-act=ckReceiptDraft]');assert.equal(await drafts.count(),3);
+  await p.locator('div:has(> [data-act=ckReceiptDraft]:has-text("sin fecha")) > [data-act=ckReceiptDraftDrop]').click();assert.equal(await drafts.count(),2);
+  if(process.env.SHOT)await p.locator('section:has([data-act=ckReceiptDraft])').screenshot({path:process.env.SHOT});
+  await p.locator('.toast-undo').click();assert.equal(await drafts.count(),3);assert.equal(await p.evaluate(()=>testState.buys.length),1);
+  // Al guardar una lectura desaparecen las otras de la misma foto, no las de otra
+  assert.deepEqual(await p.evaluate(async()=>{const real=commitTicket;commitTicket=async()=>({id:'x'});const d=receiptDrafts().find(d=>d.ticket.date==='2026-11-05');await saveReceiptPurchase(d.ticket,null,{},()=>{},d.key);commitTicket=real;const left=receiptDrafts().map(d=>d.ticket.imageHash);receiptDrafts().forEach(d=>receiptDropDraft(d.key));return left}),['a']);
   // «En casa» visible: se sigue preguntando, y el aviso dice qué artículo es
   await open(true);await p.locator('.overlay [data-s=ok]').click();
   await p.waitForFunction(()=>/ARROZ/i.test(document.querySelector('[data-receipt-save-status]')?.textContent||document.querySelector('#tkIssues')?.textContent||''));
