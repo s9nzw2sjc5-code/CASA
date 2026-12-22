@@ -52,7 +52,7 @@ const { chromium } = require("playwright"),
       locale: "es-ES",
       timezoneId: "Europe/Madrid",
       serviceWorkers: "block",
-    });
+    });await p.addInitScript(()=>{window.CASA_FOLDS_OPEN=true});
     p.on("pageerror", (e) => errors.push(e.message));
     await p.addInitScript(() =>
       localStorage.setItem("casa-ai-key", "sk-ant-audit-legacy-placeholder"),
@@ -700,7 +700,7 @@ const { chromium } = require("playwright"),
         viewport: { width: 390, height: 844 },
         serviceWorkers: "allow",
       }),
-      offline = await context.newPage();
+      offline = await context.newPage();await offline.addInitScript(()=>{window.CASA_FOLDS_OPEN=true});
     offline.on("pageerror", (e) => errors.push(e.message));
     await offline.goto("http://127.0.0.1:" + server.address().port + "/casa/", {
       waitUntil: "domcontentloaded",
