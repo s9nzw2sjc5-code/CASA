@@ -34,7 +34,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   // Reparto: una vez, con los datos sincronizados
   await p.waitForFunction(()=>S.cook.repartoDay===today()&&S.tasks.filter(t=>/rincón/.test(t.title)).every(t=>t.date>=today()),null,{timeout:30000});
   const st=await p.evaluate(()=>{const n={};S.tasks.forEach(t=>n[t.date]=(n[t.date]||0)+1);return{max:Math.max(...Object.values(n)),assigned:S.tasks.filter(t=>t.assigned||t.turn).length,cita:find(S.tasks,'cita').date===today(),done:S.tasks.some(t=>t.done)}});
-  assert(st.max<=6,'día con '+st.max);assert.equal(st.assigned,0,'no asigna a nadie');assert(st.cita&&!st.done);
+  assert(st.max<=5,'día con '+st.max);assert.equal(st.assigned,0,'no asigna a nadie');assert(st.cita&&!st.done);
   // Deshacer devuelve las fechas y no se vuelve a repartir hoy
   await p.locator('.toast-undo').click();assert(await p.evaluate(()=>S.tasks.some(t=>t.date<today())));await p.waitForFunction(()=>syncState==='ok'&&!dirty());
   assert.equal(await p.evaluate(()=>repartoAuto()),false);
@@ -42,6 +42,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   await p.evaluate(()=>{S.cook.repartoDay='2000-01-01';S.cook.repartoOff=true;save()});await p.waitForFunction(()=>syncState==='ok'&&!dirty());assert.equal(await p.evaluate(()=>repartoAuto()),false,'apagado');
   await p.evaluate(()=>{S.cook.repartoOff=false;save()});await p.waitForFunction(()=>syncState==='ok'&&!dirty());assert.equal(await p.evaluate(()=>repartoAuto()),true);
   await p.waitForFunction(()=>syncState==='ok'&&!dirty());assert(await p.evaluate(()=>fake.doc.tasks.filter(t=>/rincón/.test(t.title)).every(t=>t.date>=today())),'también en la nube');
+  // Con lluvia prevista, la entrada pasa a un día seco y se explica
+  const wx=await p.evaluate(()=>{const e=n=>addDays(today(),n),keep=S.tasks,place={lat:37,lon:-3};S.cook.homeWeather=place;localStorage.setItem(HOUSE_WX_CACHE,JSON.stringify({...place,at:Date.now(),days:Array.from({length:7},(_,i)=>({date:e(i),code:i<2?63:0,rain:i<2?90:0,mm:i<2?6:0,max:15,min:5,wind:5}))}));
+   S.tasks=[{id:'ent',title:'Entrada: barrer y quitar el polvo del recibidor',plan:'casa',planKey:'entrada',date:today(),repeat:'weekly',done:false,notes:''},{id:'ban',title:'Limpiar baño',date:today(),repeat:'weekly',done:false,notes:''}];const rows=repartoApply(),out=[find(S.tasks,'ent').date===e(2),find(S.tasks,'ban').date===today(),rows[0].rain];S.tasks=keep;delete S.cook.homeWeather;return out});
+  assert.deepEqual(wx,[true,true,true]);
   // Casi iguales: preguntar y juntar sin perder la última vez
   await p.evaluate(()=>TASKS_ACT.similarTasks());assert.match(await p.locator('.overlay').innerText(),/Limpiar el baño/);await p.locator('[data-same=a]').click();
   assert.deepEqual(await p.evaluate(()=>[S.tasks.filter(t=>/baño/.test(t.title)).map(t=>t.id),find(S.tasks,'b1').lastDone===addDays(today(),-2),repartoSimilar().length]),[['b1'],true,0]);

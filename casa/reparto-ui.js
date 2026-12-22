@@ -1,9 +1,19 @@
 /* Reparto en la app: una vez al día, al abrir Casa ya sincronizada, coloca la limpieza en días con hueco (reparto.js).
    Solo cambia fechas: nunca asigna tareas a nadie (eso se hace a mano, en «Para», dentro de la ficha). */
 const repartoOn=()=>!(S.cook&&S.cook.repartoOff);
-// Coloca la limpieza. Devuelve lo que ha movido (sin guardar: lo hace quien llama)
-function repartoApply(){
- const t=today(),rows=CasaReparto.plan({tasks:S.tasks,today:t,people:(S.people||[]).slice(0,2),next:nextOcc,minutes:prioMinutes,flexible:softClean,start:S.cook?.lightDay===t?addDays(t,1):t}).filter(r=>r.to!==r.from);
+// ¿Es una tarea de fuera (terraza, patio, entrada…) y ese día dan lluvia? Sin previsión, no se sabe: no
+const rainOn=(x,day)=>{if(!CasaHousePlan.isOutdoor(x))return false;const c=houseWxFor(houseWxPlace()),d=c&&c.days.find(d=>d.date===day);return !!(d&&CasaHousePlan.isWet(d))};
+// Antes de repartir se espera un momento a tener la previsión de hoy (si no llega, se reparte sin ella)
+const REPARTO_V=2,repartoOpened=Date.now();
+let repartoNone='';
+function repartoWaitWeather(){
+ const place=houseWxPlace();if(!place)return false;
+ const c=houseWxFor(place);if(c&&c.days.some(d=>d.date===today())&&Date.now()-c.at<6*3600e3)return false;
+ houseWxRefresh(false);return Date.now()-repartoOpened<60e3;
+}
+// Qué se movería hoy (no cambia nada) · repartoApply lo aplica y devuelve lo movido (sin guardar: lo hace quien llama)
+const repartoRows=()=>{const t=today();return CasaReparto.plan({tasks:S.tasks,today:t,rain:rainOn,next:nextOcc,minutes:prioMinutes,flexible:softClean,start:S.cook?.lightDay===t?addDays(t,1):t}).filter(r=>r.to!==r.from)};
+function repartoApply(rows=repartoRows()){
  for(const r of rows){const x=find(S.tasks,r.id);if(x)x.date=r.to}
  if(rows.length){const ids=new Set(rows.map(r=>r.id));(S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).some(id=>ids.has(id)))r.date=CasaCleaningLinks.effectiveDate(S,r)})}
  return rows;
@@ -11,12 +21,16 @@ function repartoApply(){
 // Una vez al día y solo con los datos al día (nunca con datos viejos de este móvil ni mientras se escribe)
 function repartoAuto(){
  const t=today(),a=document.activeElement;
- if(!repartoOn()||(S.cook&&S.cook.repartoDay===t)||!canWrite||syncState!=='ok'||!lastSyncAt||dirty())return false;
+ if(!repartoOn()||(S.cook&&S.cook.repartoDay===t&&S.cook.repartoV===REPARTO_V)||!canWrite||syncState!=='ok'||!lastSyncAt||dirty())return false;
  if(document.querySelector('.overlay')||a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;
+ if(repartoWaitWeather())return false;
+ // Si no hay nada que mover, no se guarda nada (ni se molesta a quien esté haciendo otra cosa)
+ if(repartoNone===t)return false;
+ const rows=repartoRows();if(!rows.length){repartoNone=t;return false}
  // La marca del día se guarda aparte: «Deshacer» devuelve las fechas, pero no hace que se vuelva a repartir
- S.cook={...(S.cook||{}),repartoDay:t};save();
- const rows=repartoApply();save();
- if(rows.length)toastUndo(rows.length===1?`«${rows[0].title}» pasa al ${relDate(rows[0].to).toLowerCase()} para no cargar el día`:`He repartido ${rows.length} tareas de limpieza para no cargar ningún día`,7000);
+ S.cook={...(S.cook||{}),repartoDay:t,repartoV:REPARTO_V};save();
+ repartoApply(rows);save();
+ if(rows.length)toastUndo(rows.length===1?`«${rows[0].title}» pasa al ${relDate(rows[0].to).toLowerCase()} ${rows[0].rain?'porque dan lluvia':'para no cargar el día'}`:`He movido ${rows.length} tareas de limpieza para no juntar muchas el mismo día${rows.some(r=>r.rain)?' ni limpiar fuera con lluvia':''}`,7000);
  return true;
 }
 {const run=()=>{try{repartoAuto()}catch(e){console.error(e)}};setInterval(run,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(run,2500)});setTimeout(run,4000)}

@@ -1449,7 +1449,7 @@ function awayTasks(days){
   let plan=[];
   if(inWindow.some(isSoft)){
     const view=mine.map(x=>shifted.has(x.id)?{...x,date:shifted.get(x.id)}:x.date&&!tzDate(x.date)?{...x,date:''}:x);
-    try{plan=CasaCleaningPace.plan(view,last,nextOcc,prioMinutes,{start:back}).plan}
+    try{plan=CasaCleaningPace.plan(view,last,nextOcc,prioMinutes,{start:back,avoid:rainOn}).plan}
     catch(e){plan=inWindow.filter(isSoft).map(x=>({id:x.id,to:addDays(x.date<t?t:x.date,days)}))}
   }
   for(const p of plan){if(!shifted.has(p.id)){shifted.set(p.id,p.to);soft.add(p.id)}}

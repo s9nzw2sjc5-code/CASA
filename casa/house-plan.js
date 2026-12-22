@@ -361,8 +361,9 @@
  function sky(c){if(c===0)return['☀️','Despejado'];if(c===1||c===2)return['🌤️','Poco nuboso'];if(c===3)return['☁️','Nublado'];if(c===45||c===48)return['🌫️','Niebla'];if(c>=51&&c<=57)return['🌦️','Llovizna'];if(c>=61&&c<=67||c>=80&&c<=82)return['🌧️','Lluvia'];if(c>=71&&c<=77||c===85||c===86)return['🌨️','Nieve'];if(c>=95)return['⛈️','Tormenta'];return['🌡️','Previsión']}
  // Siempre de fuera: tender, terraza, patio… · De fuera salvo que el nombre hable de algo de dentro: entrada, porche, acera…
  const OUTDOOR=/\b(tender|terraza|patio|por fuera|exterior|toldos?|canaletas?|jardin|balcon|fachada|regar|riego|puerta de la calle|escalones de fuera)\b/;
+ // (la entrada se ensucia con la lluvia aunque sea por dentro: no se quiere barrerla ese día)
  const OUTDOOR_MAYBE=/\b(entrada|porche|acera)\b/;
- const INDOOR=/\b(bano|banos|aseo|cuarto de bano|inodoro|ducha|lavabo|recibidor|cocina|dormitorio|habitacion|salon|sotano|armario|dentro)\b/;
+ const INDOOR=/\b(bano|banos|aseo|cuarto de bano|inodoro|ducha|lavabo|cocina|dormitorio|habitacion|salon|sotano|armario|dentro)\b/;
  const isOutdoor=t=>{const n=norm(t.title);return OUTDOOR.test(n)||OUTDOOR_MAYBE.test(n)&&!INDOOR.test(n)};
  const isWash=t=>['lavadora-1','lavadora-2','lavadora-sabanas','lavadora-toallas'].includes(baseKey(t.planKey))||/\blavadoras?\b/.test(norm(t.title))&&/\bponer\b/.test(norm(t.title));
  const deg=v=>Math.round(v)+' °C';

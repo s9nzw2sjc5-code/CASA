@@ -350,7 +350,7 @@ function tzZoneSelectHtml(t){
 // Minutos por día: entre semana poco, el fin de semana más (como el plan de limpieza)
 const PRIO_CAP=()=>25;
 const prioMinutes=x=>CasaHousePlan.minutesFor(x)||(x&&x.mamaKey&&(CasaMama.ROUTINES.find(r=>r.key===x.mamaKey)||{}).min)||15;
-function priorityPlan(){return CasaCleaningPace.plan(flexMine(),today(),nextOcc,prioMinutes,{start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:[...taskMine().filter(CasaCleaningPace.basic).map(t=>t.id),...taskMine().filter(t=>t.date===today()).map(t=>t.id)]})}
+function priorityPlan(){return CasaCleaningPace.plan(flexMine(),today(),nextOcc,prioMinutes,{avoid:rainOn,start:S.cook?.lightDay===today()?addDays(today(),1):today(),keep:[...taskMine().filter(CasaCleaningPace.basic).map(t=>t.id),...taskMine().filter(t=>t.date===today()).map(t=>t.id)]})}
 function taskPrioritySheet(){
  let result;try{result=priorityPlan()}catch(e){toast(e.message);return}const {plan,load}=result,t=today();
  if(!plan.length){toast('No hay tareas acumuladas que reorganizar');return}
@@ -684,7 +684,7 @@ function skipCleaningDay(){
  const due=taskMine().filter(t=>!t.done&&CasaCleaningPace.cleaning(t)&&t.date&&t.date<=today());
  const ov=sheet('Hoy, un día ligero',`<p class="hint">Marca solo lo que quieres mantener hoy. Lo demás se reparte desde mañana contando el trabajo ya programado, sin marcarlo como hecho. Las citas, tareas urgentes y avisos importantes no se cambian.</p><div class="home-checklist">${due.map(t=>`<label><input type="checkbox" data-light-keep="${esc(t.id)}" ${CasaCleaningPace.basic(t)||t.manualDate===today()&&t.date===today()?'checked':''}><span>${esc(t.title)}</span></label>`).join('')}</div><p class="hint">Objetivo: unos 25 minutos extra entre semana y 60 el fin de semana, además de lo básico. Las que se repiten y vuelven a tocar en pocos días pasan directamente a su próxima vez.</p>`,{saveLabel:'Saltar hoy y repartir',autoFocus:false,onSave:()=>{
   const listed=new Set(due.map(t=>t.id)),keep=[...ov.querySelectorAll('[data-light-keep]:checked')].map(el=>el.dataset.lightKeep).concat(taskMine().filter(x=>!x.done&&x.date===today()&&!listed.has(x.id)).map(x=>x.id));
-  let result;try{result=CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{keep})}catch(e){toast(e.message);return false}
+  let result;try{result=CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{keep,avoid:rainOn})}catch(e){toast(e.message);return false}
   for(const p of result.plan){const task=find(S.tasks,p.id);task.date=p.to;task.skippedCount=(Number(task.skippedCount)||0)+1;task.lastSkipped=today()}
   tasksToDay(keep.filter(id=>{const x=find(S.tasks,id);return x&&softClean(x)&&x.date<today()}),today());S.cook={...S.cook,lightDay:today(),lightKeep:[]};
   (S.routines||[]).filter(r=>r.linkedTasks&&!r.archived).forEach(r=>r.date=CasaCleaningLinks.effectiveDate(S,r));
