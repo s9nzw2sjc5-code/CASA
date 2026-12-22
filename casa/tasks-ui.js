@@ -153,7 +153,7 @@ function daySuggestions(){
 function suggestFold(){
  let sug=[];try{sug=daySuggestions()}catch(e){console.error(e)}
  const shown=ui.tzSugAll?sug:sug.slice(0,6);
- return`<section class="spare">${sug.length?`<details class="la-fold sug-fold"${ui.sugOpen?' open':''}><summary><b>🧹 ¿Te sobra un rato?</b><span class="la-fold-n">${sug.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="hint">Lo que más falta hace, primero. Elige lo que te apetezca: lo demás espera en su sitio.</p>${tzList(shown.map(tzSugRow))}${sug.length>shown.length?`<button class="btn sec tz-more" data-act="tzSugAll">Ver todas (${sug.length})</button>`:''}</details>`:''}<button class="btn sec" data-act="skipCleaningDay">🌙 Hoy no puedo</button></section>`;
+ return`<section class="spare">${sug.length?`<details class="la-fold sug-fold"${ui.sugOpen?' open':''}><summary><b>🧹 ¿Te sobra un rato?</b><span class="la-fold-n">${sug.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="hint">Lo que más falta hace, primero. Elige lo que te apetezca: lo demás espera en su sitio.</p>${tzList(shown.map(tzSugRow))}${sug.length>shown.length?`<button class="btn sec tz-more" data-act="tzSugAll">Ver todas (${sug.length})</button>`:''}</details>`:''}</section>`;
 }
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.sug-fold'))ui.sugOpen=e.target.open},true);
 // Estado de cada zona en esta semana (de lunes a domingo; lo atrasado cuenta como pendiente)
@@ -176,6 +176,7 @@ function vTasksZones(){
   const hint=p?s.pending.slice().sort(byDateTime).slice(0,2).map(x=>x.title).join(', '):status;
   return`<button class="tz-zone la-zone" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[s.zone.id])||'#6B7489'}" data-act="taskZone" data-v="${s.zone.id}" aria-label="${esc(s.zone.name)}: ${status}"><span class="la-em" aria-hidden="true">${s.zone.icon}</span>${p?`<span class="la-n ${s.pending.some(x=>x.date&&x.date<t)?'hot':''}">${p}</span>`:'<span class="la-n ok">✓</span>'}<b>${esc(s.zone.name)}</b><small>${esc(hint)}</small>${p||d?progressBar(d,p+d,s.zone.name):''}</button>`}).join('')}</div>`;
  const soon=taskMine().filter(x=>!x.done&&x.date>t&&x.date<=addDays(end,7)).sort(byDateTime).slice(0,4);
+ h+=similarNote();
  if(soon.length)h+=foldSec('t-soon','📆','Próximos días',`<div class="tz-soon la-chips">${soon.map(x=>{const z=taskZone(x);return`<button class="tz-soon-row la-chip" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[z.id])||'#6B7489'}" data-act="editTask" data-id="${esc(x.id)}"><span aria-hidden="true">${typeof laIcon==='function'?laIcon(x,z):z.icon}</span><b>${esc(x.title)}</b><span class="la-chip-d">${esc(tzDay(x.date).toLowerCase())}</span></button>`}).join('')}</div>`,{n:soon.length,pv:soon[0].title,color:'var(--c-evento)',def:false});
  return h+organizeButton();
 }
