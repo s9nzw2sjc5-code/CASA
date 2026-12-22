@@ -25,7 +25,7 @@ cada función, no la versión actual.
 - Avisos del móvil: un solo resumen al día y cada cosa avisa una vez. «Lo de mañana», «Elegir» y «Lo elegido» están apagados de serie.
 - La copia diaria solo se da por hecha si la nube la confirma. Si lleva 2 días fallando, se avisa en Hoy.
 
-## Pruebas con Safari y arreglos (versión 212)
+## Pruebas con Safari y arreglos (versión 213)
 
 - Hoy ya no se desliza de lado en pantallas estrechas o con letra ancha: títulos de los apartados y baldosas se ajustan al hueco.
 - Las fotos de los tiques se guardan en el móvil como bytes (`ReceiptArchive`), porque Safari no siempre admite guardar archivos. Las ya guardadas se siguen leyendo.
