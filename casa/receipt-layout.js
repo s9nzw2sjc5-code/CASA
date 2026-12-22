@@ -2,6 +2,26 @@
 (function(root){
   'use strict';
   const median=values=>{const a=values.slice().sort((a,b)=>a-b);return a.length?a[Math.floor(a.length/2)]:0};
+  // El papel de Lidl es fino y se transparenta lo impreso detrás: entre el nombre y el importe
+  // aparecen letras al revés, que el lector da con poca confianza. Solo se limpia en sus tiques.
+  function lidlClean(rows){
+    const money=/\d[.,]\d{2}\s*[A-E]?$/,texts=rows.map(r=>r.words.map(w=>w.text).join(' '));
+    if(!texts.some(t=>/\blidl\s+supermercados\b/i.test(t))||!texts.some(t=>/^total\b.*\d[.,]\d{2}/i.test(t)))return rows;
+    const from=texts.findIndex(t=>/^eur$/i.test(t.trim())),to=texts.findIndex((t,i)=>i>from&&/^total\b/i.test(t));
+    if(from<0||to<0)return rows;
+    const items=rows.slice(from+1,to+1),named=items.filter(r=>r.words.length>1&&money.test(r.words.at(-1).text)&&!/^desc/i.test(r.words[0].text)),upper=named.filter(r=>!/[a-záéíóúñ]/.test(r.words[0].text)).length>=named.length*.7;
+    const left=median(named.map(r=>r.words[0].x));
+    for(const r of items){
+      // Letras sueltas en mitad del papel, sin importe: no son un artículo
+      if(!r.words.some(w=>/\d/.test(w.text))&&r.words[0].x>left+.07){r.words=[];continue}
+      const last=r.words.at(-1),glued=last.confidence<.75&&r.words.length>1&&last.text.match(/\D.*(\d[.,]\d{2}\s*[A-E]?)$/);
+      if(glued)r.words[r.words.length-1]={...last,text:glued[1]};
+      r.words=r.words.filter(w=>w.confidence>=.75||money.test(w.text)||w===r.words[0]&&r.words.length>1);
+      const name=r.words[0];
+      if(name&&upper&&!/^(?:desc|dto|\d)/i.test(name.text)&&!money.test(name.text)){const cut=name.text.match(/^([^a-záéíóúñ]*?[A-ZÁÉÍÓÚÑ]{3}[^a-záéíóúñ]*?)\s*\S?(?:[a-záéíóúñ][^a-záéíóúñ]*){3,}$/);if(cut)r.words[0]={...name,text:cut[1].trim()}}
+    }
+    return rows.filter(r=>r.words.length);
+  }
   function compose(words){
     const boxes=words.filter(w=>w.text.trim()).map(w=>{
       const left=(w.box[0][0]+w.box[3][0])/2,right=(w.box[1][0]+w.box[2][0])/2,top=(w.box[0][1]+w.box[1][1])/2,bottom=(w.box[2][1]+w.box[3][1])/2;
@@ -25,6 +45,7 @@
       row.y=(row.y*row.words.length+word.y)/(row.words.length+1);row.h=Math.min(row.h,word.h);row.words.push(word);
     }
     rows.sort((a,b)=>a.y-b.y);rows.forEach(r=>r.words.sort((a,b)=>a.x-b.x));
+    rows.splice(0,rows.length,...lidlClean(rows));
     const anchors=rows.filter(r=>/^\d{1,2}(?:$|\s+[A-Za-zÁÉÍÓÚÑáéíóúñ])/.test(r.words[0].text)&&r.words.some(w=>/[A-Za-z]/.test(w.text))&&/\d[.,]\d{2}/.test(r.words.at(-1).text)).map(r=>r.words[0]);
     const mx=anchors.reduce((n,w)=>n+w.x,0)/Math.max(anchors.length,1),my=anchors.reduce((n,w)=>n+w.y,0)/Math.max(anchors.length,1);
     const variance=anchors.reduce((n,w)=>n+(w.y-my)**2,0),slope=variance>1e-5?Math.max(-.3,Math.min(.3,anchors.reduce((n,w)=>n+(w.x-mx)*(w.y-my),0)/variance)):0;

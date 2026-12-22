@@ -51,3 +51,14 @@ test('a curved receipt uses table-header and total baselines instead of extendin
  for(let i=0;i<5;i++){const y=.25+i*.1,slope=-.04*(1-(y-.12)/(.9-.12));words.push(angled('1 PRODUCTO '+String.fromCharCode(65+i),.3,y+slope*(.3-.5),.3,-.07),angled((i+1)+',00',.8,y+slope*(.8-.5),.08,0))}
  words.push(angled('TOTAL',.5,.9,.1,0),angled('15,00',.8,.9,.08,0));const result=compose(words);for(let i=0;i<5;i++)assert(result.text.includes('1 PRODUCTO '+String.fromCharCode(65+i)+' '+(i+1)+',00'));
 });
+test('removes the print showing through a Lidl ticket, and only there',()=>{
+ const rows=shop=>[box(shop,.35,.05),box('EUR',.65,.1,.03),
+  box('CROQUETAS',.3,.15,.12),box('3,29B',.62,.15,.06),
+  box('TOMATE PERA',.3,.2,.15),box('160q29',.46,.2,.1,.02,.58),box('1,95A',.62,.2,.06),
+  box('TARTA DE QUESOToto6Tolsv',.3,.25,.28,.02,.73),box('3,49 B',.62,.25,.06),
+  box('ARROZ',.3,.3,.08),box('iet29urobn61,88 A',.4,.3,.28,.02,.61),
+  box('jnqitgts',.44,.35,.1,.01,.8),box('Desc.',.35,.4,.05),box('-0,54',.61,.4,.05),
+  box('LECHE',.3,.45,.08),box('TOTAL',.3,.6,.05),box('29tnse',.4,.6,.1,.02,.6),box('10,07',.61,.6,.05)];
+ assert.equal(compose(rows('LIDL SUPERMERCADOS S.A.U.')).text,'LIDL SUPERMERCADOS S.A.U.\nEUR\nCROQUETAS 3,29B\nTOMATE PERA 1,95A\nTARTA DE QUESO 3,49 B\nARROZ 1,88 A\nDesc. -0,54\nLECHE\nTOTAL 10,07');
+ assert.match(compose(rows('OTRA TIENDA')).text,/160q29[\s\S]*jnqitgts/);
+});

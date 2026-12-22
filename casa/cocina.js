@@ -1423,8 +1423,10 @@ function parseTicket(txt){
   const L=String(txt||'').split('\n').map(l=>l.replace(/[€|]/g,' ').replace(/(\d)\s*([.,])\s*(\d{2})(?!\d)/g,'$1$2$3').replace(/\s+/g,' ').trim()).filter(Boolean);
   const all=norm(L.join(' ')),mentions=label=>all.split(/[^a-z0-9]+/).includes(norm(label).split(/[ /]/)[0]);
   const st=ck().stores.find(mentions)||(mentions('coviran')?'Covirán':mentions('eroski')?'Eroski':mentions('alcampo')?'Alcampo':'');
-  const dm=all.match(/(\d{2})[\/\-.](\d{2})[\/\-.](\d{2,4})/);
+  const dm=all.match(/(\d{2})[\/\-.](\d{2})[\/\-.](20\d{2}(?!:)|\d{2})/);
   let date='';if(dm){const y=dm[3].length===2?'20'+dm[3]:dm[3],d=`${y}-${dm[2]}-${dm[1]}`;if(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d)&&d<=today())date=d}
+  // Lidl: la letra del IVA puede leerse pegada al importe («0,94B») o como un 8 («1,398»)
+  if(st==='Lidl')L.forEach((l,i)=>L[i]=l.replace(/(\d[.,]\d{2})([A-E])$/,'$1 $2').replace(/(\s\d+[.,]\d{2})8$/,'$1 B'));
   const tm=L.map(l=>l.match(/^total\b[^0-9]{0,12}(\d+[.,]\d{2})/i)).find(Boolean),total=tm?tNum(tm[1]):0;
   const lines=[];let pend=null,inItems=false,ended=false;
   const flush=()=>{if(pend){if(inItems)lines.push({...pend,price:NaN,unit:NaN,reviewRequired:true});pend=null}};
@@ -1432,7 +1434,7 @@ function parseTicket(txt){
     const n=norm(l);
     if(/^total\b/.test(n)){flush();ended=true;continue}
     if(ended)continue;
-    if(/^descripci/.test(n)){pend=null;inItems=true;continue}
+    if(/^descripci/.test(n)||(st==='Lidl'&&!inItems&&n==='eur')){pend=null;inItems=true;continue}
     const w=n.match(/(\d+[.,]\d{1,3})\s*kg\s*[x×]?\s*(\d+[.,]\d{2})\s*(?:\/\s*kg|eur\/kg|e\/kg)?\s+(\d+[.,]\d{2})(?:\s+[a-e])?$/);
     if(w&&pend){lines.push({...pend,units:1,kg:tNum(w[1]),unit:tNum(w[2]),unitObserved:true,price:tNum(w[3]),quantityObserved:true,sourceText:pend.sourceText+'\n'+l});pend=null;inItems=true;continue}
     const x=n.match(/^(\d+)\s*[x×*]\s*(\d+[.,]\d{2})(?:\s+(\d+[.,]\d{2}))?/);
@@ -1442,6 +1444,10 @@ function parseTicket(txt){
     if(times&&+times[3]>0){flush();lines.push({name:times[1],units:+times[3],unit:tNum(times[2]),unitObserved:true,price:tNum(times[4]),quantityObserved:true,sourceText:l});inItems=true;continue}
     const below=n.match(/^(\d+[.,]\d{1,3})\s*kg\s*[x×*]?\s*(\d+[.,]\d{2})\s*(?:(?:eur|e)?\s*\/\s*kg)?$/),last=lines.at(-1);
     if(below&&last&&!pend&&last.price>0&&!last.kg&&last.units===1){const kg=tNum(below[1]),unit=tNum(below[2]);last.sourceText+='\n'+l;if(Math.abs(Math.round(kg*unit*100)-Math.round(last.price*100))<=1)Object.assign(last,{kg,unit,unitObserved:true,quantityObserved:true});else last.reviewRequired=true;continue}
+    // Lidl: «Desc. -0,54» y «PROMO LIDL PLUS -0,52» van debajo de su artículo y siempre restan,
+    // aunque en la foto no se lea el signo menos
+    const off=st==='Lidl'&&inItems&&l.match(/^(desc(?:uento|\.|,)?|dto\.?|prom\w{1,6}\s+l[il1]\w{2}\s*plus)(?=[^a-záéíóúñ]).*?(\d+[.,]\d{2})\s*-?(?:\s+[A-E])?$/i);
+    if(off){flush();const price=-tNum(off[2]),of=lines.findLast(x=>!(x.price<=0));lines.push({name:(/plus/i.test(off[1])?'Descuento Lidl Plus ':'Descuento ')+(of?of.name:''),units:1,unit:price,unitObserved:false,price,quantityObserved:true,sourceText:l});continue}
     // Lidl: descuentos y cupones, también los que empiezan por «Lidl Plus»
     const promo=st==='Lidl'&&inItems&&l.match(/^(.*[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}.*?)\s+(?:-\s*(\d+[.,]\d{2})|(\d+[.,]\d{2})\s*-)(?:\s+[A-E])?$/);
     if(promo){flush();const off=-tNum(promo[2]||promo[3]);lines.push({name:/descuento|cup[oó]n/i.test(promo[1])?promo[1].trim():'Descuento '+promo[1].trim(),units:1,unit:off,unitObserved:false,price:off,quantityObserved:true,sourceText:l});continue}
@@ -1465,6 +1471,8 @@ function parseTicket(txt){
     if(u>=1&&u<=30&&!(line.unitObserved&&Number.isFinite(line.unit)&&Number.isFinite(line.price)&&Math.abs(Math.round(line.unit*u*100)-Math.round(line.price*100))>1)){line.name=lead[2].trim();line.units=u;line.quantityObserved=true;if(!line.unitObserved&&Number.isFinite(line.price)){line.unit=line.price/u;const up=line.name.match(/^(.*\S)\s+(\d+[.,]\d{2})$/);if(up&&Math.abs(Math.round(tNum(up[2])*u*100)-Math.round(line.price*100))<=1){line.name=up[1];line.unit=tNum(up[2]);line.unitObserved=true}}}line.nice=line.name.toLowerCase().replace(/^./,c=>c.toUpperCase())}
   // Lidl solo imprime la cantidad si es más de una; si en el nombre queda un precio o una «x», no se ha leído bien y se pregunta
   if(st==='Lidl')for(const line of lines)if(Number.isFinite(line.price)&&!line.quantityObserved&&!/\d[.,]\d{2}(?!\d)|\s[x×]\s/i.test(line.name))line.quantityObserved=true;
+  // Un solo importe ilegible: es lo que falta hasta el total. Queda marcado para confirmarlo
+  if(st==='Lidl'&&total){const blank=lines.filter(l=>!Number.isFinite(l.price)),rest=Math.round((total-lines.reduce((n,l)=>n+(Number.isFinite(l.price)?l.price:0),0))*100)/100;if(blank.length===1&&rest>0){const l=blank[0];l.price=rest;l.unit=rest/l.units;l.reviewRequired=true;l.quantityObserved=true}}
   return {store:st,date,total,storeObserved:!!st,dateObserved:!!date,totalObserved:!!tm,lines:lines.filter(a=>a.name.length>1)};
 }
 // Producto de Mercadona de una línea del tique: el que cuesta exactamente lo mismo

@@ -54,6 +54,9 @@ const seen={items:[{c:'2',n:'Pan de molde integral',g:'super',s:'Panadería y pa
   // A la lista Lidl, con su foto; en el historial también
   await card('Queso').locator('[data-act=lidlAgain]').click();assert.deepEqual(await p.evaluate(()=>S.items.map(i=>[i.name,i.listId,i.price])),[['Queso raro','lidl',2]]);
   if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-mios.png'});
+  // El descuento va debajo de su artículo y se ve en su tarjeta, no como un producto más
+  const off=await p.evaluate(()=>{const buys=S.buys;S.buys=[{id:'d',date:'2026-12-03',store:'Lidl',total:3.94,items:[{name:'Mayonesa',units:1,price:3.49},{name:'Descuento Mayonesa',units:1,price:-.54},{name:'Pan',units:1,price:.99}]}];const list=lidlBought(),out=[list.map(x=>[x.name,x.price,x.off]),list.map(lidlMineCard).join('').match(/Con 0,54 € de descuento/g).length];S.buys=buys;return out});
+  assert.deepEqual(off,[[['Mayonesa',3.49,.54],['Pan',.99,0]],1]);
   await p.evaluate(()=>{ui.ckTab='lista';ui.list='lidl';render()});assert(await p.locator('.shop-product-list img.ck-ith').evaluate(i=>i.src.startsWith('blob:')));
   await p.evaluate(()=>buyDetail(S.buys.find(b=>b.id.startsWith('receipt-'))));assert.equal(await p.locator('.history-product-row img').count(),3);await p.locator('[data-k=photos]').click();assert.equal(await p.locator('[data-photo-row]').count(),4);await p.locator('.overlay [data-s=cancel]').click();
   // Buscar encuentra lo comprado y lo de otras semanas
