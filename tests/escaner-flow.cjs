@@ -31,7 +31,7 @@ const products={[cookie]:{product_name:'Galletas <b>prueba</b>',brands:'Marca Un
   const code=async c=>{await p.locator('[data-scan-code]').fill(c);await p.locator('[data-scan-form] button').click()};
   if(!camera)await code(cookie);
   const facts=p.locator('.scan-facts');await facts.waitFor({timeout:15000});if(camera)assert(await p.evaluate(()=>stopped>0&&document.querySelector('[data-scan-camera]').hidden));
-  const text=await facts.innerText();assert.match(text,/Ultraprocesado \(NOVA 4 de 4\)[\s\S]*Aditivos: 2 · E322, E500II[\s\S]*Alérgenos: gluten, leche\. Trazas: frutos de cáscara[\s\S]*Energía\s+480 kcal[\s\S]*azúcares\s+31,25 g\s+🔴 alto[\s\S]*Sal\s+0 g\s+🟢 bajo[\s\S]*Open Food Facts/);
+  const text=await facts.innerText();assert.match(text,/Ultraprocesado \(NOVA 4 de 4\)[\s\S]*Aditivos: 2 · E322, E500ii[\s\S]*Alérgenos: gluten, leche\. Trazas: frutos de cáscara[\s\S]*Energía\s+480 kcal[\s\S]*azúcares\s+31,25 g\s+🔴 alto[\s\S]*Sal\s+0 g\s+🟢 bajo[\s\S]*Open Food Facts/);
   assert.doesNotMatch(text,/^Grasas/m,'un dato vacío no se enseña como 0');assert.equal(await p.locator('.scan-ns .on').innerText(),'D');assert.equal(await p.locator('.scan-sheet .sheet b b,.scan-facts img').count(),0,'el texto de fuera no es HTML');
   assert.deepEqual(asked,[[cookie,'']],'solo sale el número del código');
   if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-ficha.png'});

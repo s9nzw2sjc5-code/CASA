@@ -45,7 +45,7 @@ const SCAN_ROWS=[['energy-kcal','Energía','kcal'],['fat','Grasas','g','fat'],['
 const SCAN_LEVEL={low:['bajo','🟢'],moderate:['medio','🟡'],high:['alto','🔴']};
 function scanNutrition(p,code){
  const grade=/^[a-e]$/.test(p.nutriscore_grade||'')?p.nutriscore_grade:'',nova=SCAN_NOVA[p.nova_group],n=p.nutriments||{},levels=p.nutrient_levels||{},text=scanText(p.ingredients_text_es)||scanText(p.ingredients_text);
- const adds=scanTags(p.additives_tags).map(x=>x.toUpperCase()),all=scanAllergens(p.allergens_tags),traces=scanAllergens(p.traces_tags),unit=/^(ml|cl|l)$/i.test(p.product_quantity_unit||'')?'ml':'g';
+ const adds=scanTags(p.additives_tags).map(x=>x.replace(/^e/,'E')),all=scanAllergens(p.allergens_tags),traces=scanAllergens(p.traces_tags),unit=/^(ml|cl|l)$/i.test(p.product_quantity_unit||'')?'ml':'g';
  const rows=SCAN_ROWS.map(([k,label,u,level])=>{const raw=n[k+'_100g'],v=Number(raw);if(raw===undefined||raw===null||raw===''||!Number.isFinite(v))return'';const l=SCAN_LEVEL[levels[level]];
   return`<tr><th scope="row">${label}</th><td>${(u==='kcal'?Math.round(v):Math.round(v*100)/100).toLocaleString('es-ES')} ${u}</td><td>${l?`${l[1]} ${l[0]}`:''}</td></tr>`}).join('');
  return`<section class="scan-facts" aria-label="Información nutricional">
