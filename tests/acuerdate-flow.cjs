@@ -56,6 +56,7 @@ const { chromium } = require("playwright"),
     assert.ok(await p.locator("details.acuerdate").evaluate((d) => d.open));
     await p.locator("details.acuerdate summary").click();
     assert.equal(await p.locator("details.acuerdate").evaluate((d) => d.open), false);
+    await p.waitForFunction(() => foldOpen("soon", null) === false); // el navegador avisa del cierre un instante después
     await p.evaluate(() => render());
     assert.equal(await p.locator("details.acuerdate").evaluate((d) => d.open), false);
     await p.locator("details.acuerdate summary").click();

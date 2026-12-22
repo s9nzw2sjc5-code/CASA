@@ -26,6 +26,12 @@ cada función, no la versión actual.
 - Avisos del móvil: un solo resumen al día y cada cosa avisa una vez. «Lo de mañana», «Elegir» y «Lo elegido» están apagados de serie.
 - La copia diaria solo se da por hecha si la nube la confirma. Si lleva 2 días fallando, se avisa en Hoy.
 
+## Pruebas con Safari y arreglos (versión 213)
+
+- Hoy ya no se desliza de lado en pantallas estrechas o con letra ancha: títulos de los apartados y baldosas se ajustan al hueco.
+- Las fotos de los tiques se guardan en el móvil como bytes (`ReceiptArchive`), porque Safari no siempre admite guardar archivos. Las ya guardadas se siguen leyendo.
+- Al revisar un tique, el botón de guardar responde al primer toque después de corregir un importe.
+
 ## Pruebas
 
 `node tests/run-all.cjs` corre todas las pruebas de `tests/` (unitarias, recorridos con
@@ -33,6 +39,10 @@ Chromium y lectores de precios) y dice cuáles fallan. GitHub las corre solas en
 (`.github/workflows/tests.yml`). Las herramientas que necesitan fotos o referencias de fuera
 del repositorio (`product-photo-case`, `product-photo-quality`, `receipt-ocr-quality`) se
 usan a mano, como explica cada una.
+
+GitHub pasa además los mismos recorridos con WebKit, el motor de Safari (trabajo `safari`), y guarda
+capturas de las pantallas en tamaños de iPhone. En local: `CASA_MOTOR=webkit node tests/run-all.cjs`,
+con el WebKit de Playwright instalado. Se parece mucho a Safari, pero no sustituye a un iPhone real.
 
 La app es **privada**: al abrirla pide email y contraseña y no enseña nada
 hasta entrar. Solo funcionan las cuentas que pongas en las reglas (tú y Juanma).
