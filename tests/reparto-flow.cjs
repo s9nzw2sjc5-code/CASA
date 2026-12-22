@@ -51,6 +51,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   assert.match(await p.locator('[data-act=repartoHoy]').innerText(),/Son muchas para un día/);await p.locator('[data-act=repartoHoy]').click();
   assert(await p.evaluate(()=>S.tasks.length===13&&S.tasks.filter(t=>t.date===today()).length<=CasaReparto.capFor(today()).count));assert.equal(await p.locator('[data-act=repartoHoy]').count(),0);
   await p.locator('.toast-undo').click();assert.equal(await p.evaluate(()=>S.tasks.filter(t=>t.date===today()).length),13);await p.evaluate(()=>{S.tasks=keepT;save()});
+  // 9 recados (no los mueve sola): se elige cuáles se quedan · repetidas: se queda una
+  const rec=await p.evaluate(()=>{const T=(id,title,o={})=>({id,title,date:today(),repeat:'none',done:false,notes:'',...o});window.keepT=clone(S.tasks);S.tasks=Array.from({length:9},(_,i)=>T('q'+i,'Recado '+i));ui.view='hoy';save();return CasaReparto.capFor(today()).count});
+  await p.locator('[data-act=repartoHoy]').click();await p.locator('.overlay [data-s=ok]').click();assert.equal(await p.evaluate(()=>S.tasks.filter(t=>t.date===today()).length),rec);
+  assert.deepEqual(await p.evaluate(()=>{const T=(id,o={})=>({id,title:'Sábanas y toallas: Poner la lavadora',date:addDays(today(),1),repeat:'weekly',done:false,notes:'',...o});S.tasks=[T('s1'),T('s2',{lastDone:addDays(today(),-6)})];S.routines=[{id:'ru',title:'Colada',linkedTasks:true,taskIds:['s1','s2'],sourceBaseline:{},archived:false}];const n=repartoJoinRepeated(true),out=[n,S.tasks.length,S.tasks[0].lastDone===addDays(today(),-6),S.routines[0].taskIds];S.tasks=keepT;S.routines=[];save();return out}),[1,1,true,['s1']]);
+  // La luna de «Hoy no puedo», arriba y sin texto
+  assert.equal((await p.locator('.la-head [data-act=skipCleaningDay]').innerText()).trim(),'🌙');assert.equal(await p.locator('#app [data-act=skipCleaningDay]').count(),1);
   // Casi iguales: preguntar y juntar sin perder la última vez
   await p.evaluate(()=>TASKS_ACT.similarTasks());assert.match(await p.locator('.overlay').innerText(),/Limpiar el baño/);await p.locator('[data-same=a]').click();
   assert.deepEqual(await p.evaluate(()=>[S.tasks.filter(t=>/baño/.test(t.title)).map(t=>t.id),find(S.tasks,'b1').lastDone===addDays(today(),-2),repartoSimilar().length]),[['b1'],true,0]);
