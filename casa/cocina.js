@@ -387,7 +387,7 @@ const cartList=()=>(S.lists.find(l=>l.id==='super')||S.lists[0]).id;
 const listRank=l=>l.id==='super'?0:l.id==='lidl'?1:2;
 const orderedLists=()=>S.lists.map((l,i)=>[l,i]).sort((a,b)=>listRank(a[0])-listRank(b[0])||a[1]-b[1]).map(x=>x[0]);
 // Listas que se enseñan: la de Lidl solo si están activadas las cosas de Lidl en ⚙️ Ajustes (no se borra; keep = la lista actual de un producto)
-const shownLists=keep=>orderedLists().filter(l=>l.id!=='lidl'||(S.cook&&S.cook.lidlTab)||l.id===keep);
+const shownLists=keep=>orderedLists().filter(l=>l.id!=='lidl'||lidlTabOn()||l.id===keep);
 const listName=l=>l.id==='super'&&/^s[úu]per$/i.test(l.name||'')?'Mercadona':l.name;
 const cartItems=()=>S.items.filter(i=>i.listId===cartList()&&!i.done);
 const cartOf=mid=>cartItems().find(i=>i.mid===mid);
@@ -451,15 +451,15 @@ function vCocina(){
   if(tab==='lidl'&&!lidlTabOn()||tab==='despensa'&&!homeTabOn())tab='productos';
   // Se abre desde el engranaje de Hoy: no es una pestaña más
   if(tab==='ajustes')return`<button class="tz-back" data-act="tab" data-v="hoy"><span aria-hidden="true">←</span> Hoy</button><h1>Supermercados y precios</h1><p class="sub">Dónde compráis y de dónde salen los precios</p>`+vCkAjustes();
-  const sub={lidl:'Ofertas de Lidl',productos:homeTabOn()?'Elige qué va a la cesta y qué tienes en casa':'Elige qué va a la cesta',despensa:'Tus productos de un vistazo'}[tab];
+  const sub={lidl:'Lo que compráis en Lidl y sus ofertas',productos:homeTabOn()?'Elige qué va a la cesta y qué tienes en casa':'Elige qué va a la cesta',despensa:'Tus productos de un vistazo'}[tab];
   let h=`<h1>${tab==='despensa'?'En casa':'Compras'}</h1><p class="sub">${sub||''}</p>`;
   h+=ckSubTabs();
   h+=({lidl:vCkLidl,productos:vCkProductos,despensa:vCkDespensa}[tab]||vCkProductos)();
   return h+(tab==='despensa'&&ui.panSel?panSelBar():cartBar());
 }
 // Pestañas dentro de Compras
-// La pestaña de ofertas de Lidl está oculta salvo que se active en ⚙️ Ajustes › Supermercados y precios (el código y la lista Lidl se conservan)
-const lidlTabOn=()=>!!(S.cook&&S.cook.lidlTab);
+// La pestaña de Lidl se ve salvo que se oculte en ⚙️ Ajustes › Supermercados y precios (el código y la lista Lidl se conservan)
+const lidlTabOn=()=>S.cook?.lidlTab!==false;
 // «En casa» también está oculta de serie (no estaba al día). Sus datos se conservan y los avisos de caducidad siguen usándolos
 const homeTabOn=()=>!!(S.cook&&S.cook.homeTab);
 function ckSubTabs(){
@@ -747,7 +747,7 @@ function vCkAjustes(){
   const c=ck();
   let h=`<h2>Precios de Mercadona</h2><div class="empty" style="text-align:left">${MC?`${MC.p.length.toLocaleString('es-ES')} productos con los precios de la tienda online de Mercadona para el CP <b>${esc(MC.cp||'18210')}</b> (almacén ${esc(MC.wh)}), del <b>${mcDate()}</b>. Se actualizan solos cada mañana.${mcFresh()?'':' <b>⚠️ Están desactualizados.</b>'}<br><br>Precios con «≈» = estimación. Lo gastado de verdad solo sale de lo que apuntáis o de los tiques.`:'Cargando precios…'}</div>
   <h2>Dónde compro</h2><p class="hint" style="margin-top:-4px">Al terminar la compra eliges dónde habéis comprado y lo que habéis pagado: se guardará en el historial de compras.</p><div class="ck-wrap">${c.stores.map((x,i)=>`<button class="chip ${x==='Mercadona'?'on':''}" data-act="ckStoreDel" data-v="${i}">${esc(x)}${x==='Mercadona'?'':' ✕'}</button>`).join('')}<button class="chip add" data-act="ckStoreNew">+ Supermercado</button></div>
-  <h2>Ofertas de Lidl</h2><label class="row ck-lidl-toggle"><div class="row-main">Mostrar Lidl en Compras<br><small class="hint">La pestaña de ofertas 🟡 Lidl y la lista Lidl. Ocultas no se borra nada.</small></div><input type="checkbox" data-act="ckLidlTab" ${lidlTabOn()?'checked':''} aria-label="Mostrar la pestaña de ofertas de Lidl"></label>
+  <h2>Lidl</h2><label class="row ck-lidl-toggle"><div class="row-main">Mostrar Lidl en Compras<br><small class="hint">La pestaña 🟡 Lidl (lo que compráis y las ofertas) y la lista Lidl. Ocultas no se borra nada.</small></div><input type="checkbox" data-act="ckLidlTab" ${lidlTabOn()?'checked':''} aria-label="Mostrar la pestaña de ofertas de Lidl"></label>
   <h2>En casa</h2><label class="row ck-lidl-toggle"><div class="row-main">Mostrar «En casa» en Compras<br><small class="hint">Lo que tenéis en la despensa, la nevera y el congelador. Oculta no se borra nada.</small></div><input type="checkbox" data-act="ckHomeTab" ${homeTabOn()?'checked':''} aria-label="Mostrar la pestaña En casa"></label>
   ${Object.values(S.prices||{}).filter(e=>e.use!==false).length?`<h2>Precios de otros súper</h2>`+ul(Object.values(S.prices).filter(e=>e.use!==false).sort((a,b)=>a.name.localeCompare(b.name,'es')).map(e=>`<li class="row"><div class="row-main" data-act="ckPrice" data-v="${esc(e.name)}"><div class="row-title">${esc(e.name)}</div><div class="row-meta"><span>🏪 ${esc(e.store)}</span><span>${parse(e.at).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</span></div></div><span class="row-side">${eur(e.price)}${e.qtxt?' / '+esc(e.qtxt):e.n?' / '+(e.d==='ud'?e.n+' ud':fmtAmt(e.n,'g')):''}</span></li>`)):''}
 `;
@@ -1035,7 +1035,7 @@ function panSheet(x){
 
 /* ---------- Compras: lista con fotos, cantidades y tachado ---------- */
 // Las fotos de Mercadona se piden a su tamaño; las de Lidl son direcciones completas
-const imgUrl=(img,s)=>!img?'':/^https:\/\//.test(img)?img:`https://prod-mercadona.imgix.net/images/${img}?fit=contain&h=${s}&w=${s}`;
+const imgUrl=(img,s)=>!img?'':img.startsWith('propia:')?itemPhotoSrc(img.slice(7)):/^https:\/\//.test(img)?img:`https://prod-mercadona.imgix.net/images/${img}?fit=contain&h=${s}&w=${s}`;
 const itemImg=i=>{const p=i.mid&&MC&&MC.byId.get(String(i.mid));return p?p[9]:i.mid?habitInfo(i.mid).img:(i.img||'')};
 const monthKey=d=>(d||today()).slice(0,7);
 const spentIn=m=>CasaInsights.spending(S,m,{today:today()}).totalCents/100;
@@ -1064,7 +1064,10 @@ function moneyCard(){
 // Foto de un artículo de la lista o del tique: la suya o, si se escribió a mano, la de un producto de Mercadona con ese nombre (orientativa)
 let itemPhotoMemo={mc:null,by:new Map()};
 function itemPhoto(i){
+  const mine=!i.mid&&itemPhotoSaved(i.name);if(mine)return mine;
   const own=itemImg(i);if(own)return{path:own,label:i.name};
+  // En lo de Lidl no se enseña la foto de un producto de Mercadona
+  if(norm(i.store)==='lidl'||i.listId==='lidl')return lidlPhoto(i.name,i.unit);
   if(!MC)return null;
   if(itemPhotoMemo.mc!==MC)itemPhotoMemo={mc:MC,by:new Map()};
   const key=norm(i.name)+'|'+((S.prodMap||{})[norm(i.name)]||''),by=itemPhotoMemo.by;
@@ -1306,13 +1309,14 @@ function buyDetail(b){
   const ov=sheet((b.store||'Compra')+' · '+parse(b.date).toLocaleDateString('es-ES',{day:'numeric',month:'long'}),`
     <div class="ck-total"><span>Pagado</span><b>${b.total?eur(b.total):'sin importe'}</b><small>${b.manual?'Gasto añadido a mano':b.ticket?'Registrado con tique':'Registrado al terminar la compra'}${b.by?' · '+esc(b.by):''}${b.note?' · '+esc(b.note):''}</small></div>
     ${its.length?`<h4>Productos de la compra</h4><p class="hint" style="margin-top:0">Toca un producto para añadirlo a la cesta o guardarlo en Habituales. Usa las casillas para repetir varios en «${esc(listName(L))}».</p>
-      <div class="ck-box">${its.map((x,k)=>{const p=x.mid&&MC&&MC.byId.get(x.mid),dup=inList(x),canRepeat=repeatableBuyItem(x);return`<div class="ing-row history-product-row">${canRepeat?`<input type="checkbox" data-r="${k}" aria-label="Repetir ${esc(x.name)}" ${dup?'disabled':'checked'}>`:''}<${canRepeat?'button type="button"':'div'} class="history-product-pick" ${canRepeat?`data-history-product="${k}" aria-label="Ver opciones de ${esc(x.name)}"`:''}>${p?`<img class="ck-th" src="${imgUrl(p[9],72)}" alt="">`:''}<span>${esc(x.name)}${x.units>1?' <small>× '+x.units+'</small>':''}<br><small>${x.price!==undefined?eur(x.price)+' pagado · ':''}<span data-history-meta="${k}">${dup?'Ya está en la cesta':canRepeat?(p?eur(p[3])+' hoy':''):'Ajuste del ticket'}</span></small></span>${canRepeat?'<b aria-hidden="true">›</b>':''}</${canRepeat?'button':'div'}></div>`}).join('')}</div>`:'<p class="hint">Esta compra no tiene productos apuntados.</p>'}
-    ${b.receiptPending?'<button type="button" class="btn" data-k="receipt">📷 Comprobar con el ticket</button>':''}${b.ticket?`<details><summary>Ver foto del ticket</summary><p class="hint">Guardada en el dispositivo donde se subió.</p><div data-receipt-photo>Cargando foto…</div></details>${b.voided?'<p>Compra anulada: no cuenta como gasto.</p>':''}`:''}<div class="ck-actions" style="margin-top:12px">${!b.voided?'<button type="button" class="btn sec" data-k="edit">✏️ Editar gasto</button>':''}${b.ticket&&b.undoJournal&&!b.voided?'<button type="button" class="btn sec" data-k="undo">Deshacer importación</button>':''}${its.length?`<button type="button" class="btn" data-k="again">🔁 Añadir a la lista</button>`:''}</div>`,{});
+      <div class="ck-box">${its.map((x,k)=>{const p=x.mid&&MC&&MC.byId.get(x.mid),dup=inList(x),canRepeat=repeatableBuyItem(x),ph=!p&&canRepeat&&(itemPhotoSaved(x.name)||norm(b.store)==='lidl'&&itemPhoto({name:x.name,store:'Lidl'}));return`<div class="ing-row history-product-row">${canRepeat?`<input type="checkbox" data-r="${k}" aria-label="Repetir ${esc(x.name)}" ${dup?'disabled':'checked'}>`:''}<${canRepeat?'button type="button"':'div'} class="history-product-pick" ${canRepeat?`data-history-product="${k}" aria-label="Ver opciones de ${esc(x.name)}"`:''}>${p||ph?`<img class="ck-th" src="${esc(imgUrl(p?p[9]:ph.path,72))}" alt="">`:''}<span>${esc(x.name)}${x.units>1?' <small>× '+x.units+'</small>':''}<br><small>${x.price!==undefined?eur(x.price)+' pagado · ':''}<span data-history-meta="${k}">${dup?'Ya está en la cesta':canRepeat?(p?eur(p[3])+' hoy':''):'Ajuste del ticket'}</span></small></span>${canRepeat?'<b aria-hidden="true">›</b>':''}</${canRepeat?'button':'div'}></div>`}).join('')}</div>`:'<p class="hint">Esta compra no tiene productos apuntados.</p>'}
+    ${b.receiptPending?'<button type="button" class="btn" data-k="receipt">📷 Comprobar con el ticket</button>':''}${b.ticket?`<details><summary>Ver foto del ticket</summary><p class="hint">Guardada en el dispositivo donde se subió.</p><div data-receipt-photo>Cargando foto…</div></details>${b.voided?'<p>Compra anulada: no cuenta como gasto.</p>':''}`:''}<div class="ck-actions" style="margin-top:12px">${itemPhotoLines(its).length?'<button type="button" class="btn sec" data-k="photos">📷 Fotos de los artículos</button>':''}${!b.voided?'<button type="button" class="btn sec" data-k="edit">✏️ Editar gasto</button>':''}${b.ticket&&b.undoJournal&&!b.voided?'<button type="button" class="btn sec" data-k="undo">Deshacer importación</button>':''}${its.length?`<button type="button" class="btn" data-k="again">🔁 Añadir a la lista</button>`:''}</div>`,{});
   if(b.ticket)receiptHistoryPhoto(b,ov);
   const refresh=()=>{its.forEach((x,index)=>{const cb=ov.querySelector(`[data-r="${index}"]`),meta=ov.querySelector(`[data-history-meta="${index}"]`);if(!cb)return;const dup=inList(x),p=x.mid&&MC?.byId.get(x.mid);cb.disabled=dup;if(dup)cb.checked=false;if(meta)meta.textContent=[dup?'Ya está en la cesta':p?eur(p[3])+' hoy':'',isFav(buyFavKey(x),L.id)?'★ Habitual':''].filter(Boolean).join(' · ')})};
   refresh();
   ov.addEventListener('click',e=>{const product=e.target.closest('[data-history-product]');if(product){buyProductSheet(its[+product.dataset.historyProduct],L,refresh);return}const k=e.target.closest('[data-k]');if(!k)return;
     if(k.dataset.k==='receipt'){ov.remove();ticketFlow({pendingId:b.id});return}
+    if(k.dataset.k==='photos'){ov.remove();itemPhotosSheet(itemPhotoLines(its),b.store);return}
     if(k.dataset.k==='undo'){undoReceipt(b,ov);return}
     if(k.dataset.k==='edit'){ov.remove();spendSheet(b);return}
     if(k.dataset.k==='again'){let n=0;ov.querySelectorAll('[data-r]').forEach(cb=>{if(!cb.checked||cb.disabled)return;const x=its[+cb.dataset.r];if(!repeatableBuyItem(x)||inList(x))return;
@@ -1433,6 +1437,14 @@ function parseTicket(txt){
     if(w&&pend){lines.push({...pend,units:1,kg:tNum(w[1]),unit:tNum(w[2]),unitObserved:true,price:tNum(w[3]),quantityObserved:true,sourceText:pend.sourceText+'\n'+l});pend=null;inItems=true;continue}
     const x=n.match(/^(\d+)\s*[x×*]\s*(\d+[.,]\d{2})(?:\s+(\d+[.,]\d{2}))?/);
     if(x&&lines.length&&!pend){const line=lines.at(-1);line.units=+x[1];line.unit=tNum(x[2]);line.unitObserved=true;line.quantityObserved=true;if(x[3])line.price=tNum(x[3]);line.sourceText+='\n'+l;continue}
+    // Lidl: «Leche 0,84 x 6 5,04 B» y, en lo que va al peso, «0,994 kg x 1,99 EUR/kg» debajo del artículo
+    const times=l.match(/^(.*[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}.*?)\s+(\d+[.,]\d{2})\s*[x×X*]\s*(\d{1,2})\s+(\d+[.,]\d{2})(?:\s+[A-E])?$/);
+    if(times&&+times[3]>0){flush();lines.push({name:times[1],units:+times[3],unit:tNum(times[2]),unitObserved:true,price:tNum(times[4]),quantityObserved:true,sourceText:l});inItems=true;continue}
+    const below=n.match(/^(\d+[.,]\d{1,3})\s*kg\s*[x×*]?\s*(\d+[.,]\d{2})\s*(?:(?:eur|e)?\s*\/\s*kg)?$/),last=lines.at(-1);
+    if(below&&last&&!pend&&last.price>0&&!last.kg&&last.units===1){const kg=tNum(below[1]),unit=tNum(below[2]);last.sourceText+='\n'+l;if(Math.abs(Math.round(kg*unit*100)-Math.round(last.price*100))<=1)Object.assign(last,{kg,unit,unitObserved:true,quantityObserved:true});else last.reviewRequired=true;continue}
+    // Lidl: descuentos y cupones, también los que empiezan por «Lidl Plus»
+    const promo=st==='Lidl'&&inItems&&l.match(/^(.*[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}.*?)\s+(?:-\s*(\d+[.,]\d{2})|(\d+[.,]\d{2})\s*-)(?:\s+[A-E])?$/);
+    if(promo){flush();const off=-tNum(promo[2]||promo[3]);lines.push({name:/descuento|cup[oó]n/i.test(promo[1])?promo[1].trim():'Descuento '+promo[1].trim(),units:1,unit:off,unitObserved:false,price:off,quantityObserved:true,sourceText:l});continue}
     const discount=l.match(/^((?:DESCUENTO|CUPON|DTO)[^\d]*?)\s+(-\d+[.,]\d{2})$/i);
     if(discount){flush();lines.push({name:discount[1].trim(),units:1,unit:tNum(discount[2]),unitObserved:false,price:tNum(discount[2]),quantityObserved:true,sourceText:l});inItems=true;continue}
     if(T_SKIP.test(n)||/^\d+[.,]\d+\s*kg\b/.test(n)){if(!inItems)pend=null;continue;}
@@ -1451,6 +1463,8 @@ function parseTicket(txt){
     // cantidad de la línea, no parte del nombre del producto.
     const lead=!line.quantityObserved&&line.name.match(/^(\d{1,2})(?:\s*[.,:;*\-]\s*|\s*[x×]\s+|\s*)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ]{3})(.+)$/),u=lead?+lead[1]:0;
     if(u>=1&&u<=30&&!(line.unitObserved&&Number.isFinite(line.unit)&&Number.isFinite(line.price)&&Math.abs(Math.round(line.unit*u*100)-Math.round(line.price*100))>1)){line.name=lead[2].trim();line.units=u;line.quantityObserved=true;if(!line.unitObserved&&Number.isFinite(line.price)){line.unit=line.price/u;const up=line.name.match(/^(.*\S)\s+(\d+[.,]\d{2})$/);if(up&&Math.abs(Math.round(tNum(up[2])*u*100)-Math.round(line.price*100))<=1){line.name=up[1];line.unit=tNum(up[2]);line.unitObserved=true}}}line.nice=line.name.toLowerCase().replace(/^./,c=>c.toUpperCase())}
+  // Lidl solo imprime la cantidad si es más de una; si en el nombre queda un precio o una «x», no se ha leído bien y se pregunta
+  if(st==='Lidl')for(const line of lines)if(Number.isFinite(line.price)&&!line.quantityObserved&&!/\d[.,]\d{2}(?!\d)|\s[x×]\s/i.test(line.name))line.quantityObserved=true;
   return {store:st,date,total,storeObserved:!!st,dateObserved:!!date,totalObserved:!!tm,lines:lines.filter(a=>a.name.length>1)};
 }
 // Producto de Mercadona de una línea del tique: el que cuesta exactamente lo mismo
@@ -1567,7 +1581,7 @@ function ticketTranscription(text,meta={}){
       const prepared=receiptQuickPlan(t);
       if(!prepared.ok){ov.remove();ticketReview(t,edited,{file:meta.file,draftKey:meta.draftKey,reasons:prepared.reasons});return}
       receiptSaving(ov,true);receiptSaveStatus(ov,'Guardando compra…');const result=await saveReceiptPurchase(receiptConfirmReading(prepared.ticket),meta.file,{removePurchased:true},message=>receiptSaveStatus(ov,message),meta.draftKey);
-      ov.remove();toast(receiptMessage(result)+(result.photoWarning?' · '+result.photoWarning:''));
+      ov.remove();toast(receiptMessage(result)+(result.photoWarning?' · '+result.photoWarning:''));itemPhotosAfterTicket(prepared.ticket,result);
     }catch(e){
       if(e.code==='receipt_review'){const t=receiptFromText(field.value,meta);ov.remove();ticketReview(t,field.value,{file:meta.file,draftKey:meta.draftKey,reasons:[e.message]});return}
       if(e.code==='receipt_photo_conflict'){const t=receiptFromText(field.value,meta);ov.remove();const review=ticketReview(t,field.value,{file:meta.file,draftKey:meta.draftKey,reasons:[e.message],photoBuy:e.buy});receiptOfferReplace(review,e.buy);return}
@@ -1614,7 +1628,7 @@ function ticketReview(t,text,opts={}){
   const candidates=(opts.candidates||S.buys||[]).filter(b=>b.date===t.date&&CasaReceipts.cents(b.total)===CasaReceipts.cents(t.total)&&(!t.store||!b.store||norm(b.store)===norm(t.store)));
   const photoBuy=opts.photoBuy||(t.imageHash?(S.buys||[]).find(b=>b.imageHash===t.imageHash&&b.ticket&&!b.voided&&!(b.date===t.date&&CasaReceipts.cents(b.total)===CasaReceipts.cents(t.total)&&norm(b.store)===norm(t.store))):null);
   const rows=t.lines.map((a,i)=>{
-    const {plan,credits,prior,matches,selected,unknown}=receiptLineDefaults(a,t,pending),chooseShopping=matches.length>1&&!Array.isArray(a.plan?.shoppingIds),ph=itemPhoto({name:a.nice||a.name||'',mid:plan.mid}),hasKg=a.reviewForm?.measure?a.reviewForm.measure==='kg':a.kg!==undefined,unitObserved=a.unitObserved===undefined?hasKg:a.unitObserved===true,stockScale=a.reviewForm?.perUnit??plan.amount/((hasKg?a.kg:a.units)||1);
+    const {plan,credits,prior,matches,selected,unknown}=receiptLineDefaults(a,t,pending),chooseShopping=matches.length>1&&!Array.isArray(a.plan?.shoppingIds),ph=itemPhoto({name:a.nice||a.name||'',mid:plan.mid,store:t.store,unit:a.kg?0:a.unit}),hasKg=a.reviewForm?.measure?a.reviewForm.measure==='kg':a.kg!==undefined,unitObserved=a.unitObserved===undefined?hasKg:a.unitObserved===true,stockScale=a.reviewForm?.perUnit??plan.amount/((hasKg?a.kg:a.units)||1);
     return `<details class="ck-tl receipt-product" data-receipt-row="${i}" data-validation-required="${!!(a.reviewRequired||unknown||a.readConfidence<.9)}" data-line-validated="${!!a.lineValidated}" data-read-confirmed="${!!a.lineValidated}" data-edited-fields="${esc(JSON.stringify(a.editedFields||[]))}" data-unit-observed="${unitObserved}" data-unmatched-correction="${!!a.unmatchedCorrection}" data-confirmed-key="${esc(a.confirmedKey||'')}" data-default-measure="${a.reviewForm?.defaultMeasure||(hasKg?'kg':'ud')}" data-default-stock-scale="${a.reviewForm?.defaultStockScale??stockScale}" data-default-stock-unit="${a.reviewForm?.defaultStockUnit||plan.unit}">
       <summary>${ph?`<img class="receipt-row-photo" data-habit-img data-row-photo="${i}" data-name="${esc(a.nice||a.name)}" src="${esc(imgUrl(ph.path,96))}" alt="" title="${esc(ph.label)}" loading="lazy">`:''}<span class="receipt-row-index" ${ph?'hidden':''}>${i+1}</span><span class="receipt-row-copy"><span data-row-name="${i}">${esc(a.nice||a.name||'Artículo sin nombre')}</span><small data-review-label="${i}"></small></span><span class="receipt-row-amount"><span class="receipt-quick-price"><input class="field" data-pr="${i}" id="tkLinePrice${i}" type="text" inputmode="decimal" autocomplete="off" aria-label="Importe de la línea ${i+1}" placeholder="Sin leer" value="${Number.isFinite(a.price)?String(a.price).replace('.',','):''}"><span>€</span></span><strong data-row-price="${i}" hidden></strong><span class="receipt-qty-step"><button type="button" data-qty-step="-1" data-qty-row="${i}" aria-label="Una unidad menos">−</button><small data-row-quantity="${i}"></small><button type="button" data-qty-step="1" data-qty-row="${i}" aria-label="Una unidad más">+</button></span></span><span class="receipt-row-chevron" aria-hidden="true">⌄</span></summary>
       <div class="receipt-product-editor"><p class="receipt-line-issue" id="tkLineIssue${i}" data-line-issue="${i}" hidden></p>
@@ -1715,7 +1729,7 @@ function ticketReview(t,text,opts={}){
     try{const check=sum();if(!check.ok){if(check.issues.length)receiptFocusIssue(ov,check.issues[0]);else{ov.dataset.receiptFilter='all';sum();if(opts.file)receiptShowPhoto(opts.file);else{const price=ov.querySelector('[data-pr]');if(price){price.focus({preventScroll:true});price.scrollIntoView({block:'center'})}else ov.querySelector('#tkBalance').scrollIntoView({block:'start'})}}return}}
     catch(e){receiptSaveStatus(ov,e.message||'No se pueden leer los datos. Tus cambios se conservan.',true);return}
     const button=ov.querySelector('[data-s="ok"]');busy=true;button.disabled=true;
-    try{clearTimeout(draftTimer);persistReview();receiptSaving(ov,true);const receipt=receiptConfirmReading(collect()),choice=val(ov,'f_as');const replaceId=choice.startsWith('__replace:')?choice.slice(10):'';const result=await saveReceiptPurchase(receipt,opts.file,{removePurchased:ov.querySelector('#f_rm').checked,matchId:choice&&choice!=='__new'&&!replaceId?choice:'',confirmNew:choice==='__new',replaceId},message=>receiptSaveStatus(ov,message),opts.draftKey);ov.dataset.receiptComplete='true';clearTimeout(draftTimer);ov.remove();toast(receiptMessage(result)+(result.photoWarning?' · '+result.photoWarning:''))}
+    try{clearTimeout(draftTimer);persistReview();receiptSaving(ov,true);const receipt=receiptConfirmReading(collect()),choice=val(ov,'f_as');const replaceId=choice.startsWith('__replace:')?choice.slice(10):'';const result=await saveReceiptPurchase(receipt,opts.file,{removePurchased:ov.querySelector('#f_rm').checked,matchId:choice&&choice!=='__new'&&!replaceId?choice:'',confirmNew:choice==='__new',replaceId},message=>receiptSaveStatus(ov,message),opts.draftKey);ov.dataset.receiptComplete='true';clearTimeout(draftTimer);ov.remove();toast(receiptMessage(result)+(result.photoWarning?' · '+result.photoWarning:''));itemPhotosAfterTicket(receipt,result)}
     catch(e){receiptSaveStatus(ov,receiptSaveError(e),true);if(e.code==='receipt_photo_conflict')receiptOfferReplace(ov,e.buy)}finally{receiptSaving(ov,false);busy=false;button.disabled=false}
   }
   return ov;

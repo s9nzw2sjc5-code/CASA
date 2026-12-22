@@ -90,9 +90,9 @@ const { chromium } = require("playwright"),
     assert.deepEqual(await segs(".tz-seg button"), ["Por zonas", "Todas"]);
     assert.equal(await p.locator("#app .wx, #app .season").count(), 0);
 
-    // Compras: Lista y Productos (con Novedades), el botón de subir tique y el presupuesto del mes arriba; «En casa» no se ve
+    // Compras: Lista y Productos (con Novedades), Lidl, el botón de subir tique y el presupuesto del mes arriba; «En casa» no se ve
     await go("compras");
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".ck-tabs [data-v]")].map((x) => x.dataset.v)), ["lista", "productos"]);
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".ck-tabs [data-v]")].map((x) => x.dataset.v)), ["lista", "productos", "lidl"]);
     assert.equal(await p.locator(".ck-tabs [data-act=ckTicket]").count(), 1);
     assert.equal(await p.locator("#app #qSec, #app #qQty").count(), 0, "un solo campo para añadir");
     await p.locator("[data-act=ckBudget]").click();

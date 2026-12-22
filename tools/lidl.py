@@ -7,6 +7,8 @@ los descarga (lo ejecuta GitHub Actions cada día) y la app lee el archivo.
   y fin de semana que viene). Cada producto trae los precios
   de cada provincia, también el de Lidl Plus y las fechas.
 - Resto del surtido de tienda: buscador público de la web.
+- casa/lidl-visto.json recuerda lo que la web ha enseñado otros días (con el precio
+  sin oferta y el último día que salió), porque Lidl quita los productos al acabar.
 Solo se guarda comida y limpieza (nada de bazar).
 La provincia se guarda en tools/lidl-region.txt (las tiendas de una provincia
 comparten precios).
@@ -19,12 +21,14 @@ from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(__file__)
 OUT = os.path.join(HERE, '..', 'casa', 'lidl.json')
+SEEN = os.path.join(HERE, '..', 'casa', 'lidl-visto.json')
 REGION_FILE = os.path.join(HERE, 'lidl-region.txt')
 BASE = 'https://www.lidl.es'
 SEARCH = BASE + '/q/api/search?locale=es_ES&assortment=ES&version=v2.0.0&q=*&store=1&fetchsize=60&offset='
 # Sin «Accept: application/json»: con esa cabecera la API responde 401
 HEADERS = {'User-Agent': 'casa-app (uso personal)'}
 MADRID = ZoneInfo('Europe/Madrid')
+SEEN_MAX = 2500  # productos que se recuerdan, los más recientes
 MIN_ITEMS = 40  # menos que esto es un fallo de la web: no se sobrescribe el archivo
 # Páginas de ofertas (por orden de prioridad si un producto sale en varias) y su id conocido
 PAGES = [
@@ -258,6 +262,32 @@ def grid_items(page_html):
             continue
 
 
+def remember(old, items, day):
+    """Añade los productos de hoy a los ya vistos; manda lo último que ha enseñado la web."""
+    seen = {x['c']: x for x in old}
+    for x in items:
+        price, before = x.get('p'), x.get('o')
+        row = {k: x[k] for k in ('c', 'n', 'g', 's', 'k', 'i', 'u') if x.get(k)}
+        regular = before if before and price and before > price else price
+        if regular is None:
+            regular = seen.get(x['c'], {}).get('p')
+        if regular is not None:
+            row['p'] = regular
+        row['a'] = day
+        seen[x['c']] = row
+    return sorted(seen.values(), key=lambda x: (x['a'], x['c']), reverse=True)[:SEEN_MAX]
+
+
+def save_seen(items, day):
+    try:
+        with open(SEEN, encoding='utf-8') as f:
+            old = json.load(f)['items']
+    except FileNotFoundError:
+        old = []
+    with open(SEEN, 'w', encoding='utf-8') as f:
+        json.dump({'items': remember(old, items, day)}, f, ensure_ascii=False, separators=(',', ':'))
+
+
 def main():
     region = (sys.argv[1] if len(sys.argv) > 1 else '').strip()
     if not region and os.path.exists(REGION_FILE):
@@ -295,6 +325,7 @@ def main():
     data = {'at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'region': region, 'items': items}
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
+    save_seen(items, datetime.now(MADRID).date().isoformat())
     with open(REGION_FILE, 'w', encoding='utf-8') as f:
         f.write(region + '\n')
     print('%d productos de Lidl (%d ofertas) con precios de %s' % (len(items), offers, region))

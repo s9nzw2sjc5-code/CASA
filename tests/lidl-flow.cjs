@@ -25,6 +25,7 @@ const fixture = {
         file = path.resolve(root, "." + (u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname));
       if (!file.startsWith(root + path.sep)) return res.writeHead(403).end();
       if (u.pathname === "/casa/config.js") { res.setHeader("Content-Type", "application/javascript"); return res.end("window.claude={use:async()=>null}"); }
+      if (u.pathname === "/casa/lidl-visto.json") { res.setHeader("Content-Type", "application/json"); return res.end('{"items":[]}'); }
       if (u.pathname === "/casa/lidl.json") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify(fixture)); }
       fs.readFile(file, (e, data) => {
         res.setHeader("Content-Type", { ".html": "text/html", ".js": "application/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png" }[path.extname(file)] || "application/octet-stream");
@@ -43,9 +44,10 @@ const fixture = {
     await p.goto("http://127.0.0.1:" + server.address().port + "/casa/", { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof ACT !== "undefined" && ACT.lidlAdd);
     await p.evaluate(() => { S = fresh(); ui.view = "compras"; ui.ckTab = "lista"; save(); });
-    // La pestaña Lidl está oculta por defecto (no se borra): se activa en ⚙️ Ajustes
-    assert.equal(await p.locator('#app [data-act=ckTab][data-v="lidl"]').count(), 0, "oculta por defecto");
-    assert.equal(await p.evaluate(() => { ui.ckTab = "lidl"; render(); return !!document.querySelector(".lidl-card, .lidl-only-offers"); }), false, "ni entrando directamente");
+    // La pestaña Lidl se ve por defecto; se oculta (sin borrar nada) y se vuelve a mostrar en ⚙️ Ajustes
+    assert.equal(await p.locator('#app [data-act=ckTab][data-v="lidl"]').count(), 1, "visible por defecto");
+    await p.evaluate(() => { S.cook.lidlTab = false; ui.ckTab = "lidl"; render(); });
+    assert.equal(await p.locator("#app .lidl-card, #app .lidl-only-offers, #app .lidl-filters").count(), 0, "oculta, ni entrando directamente");
     await p.evaluate(() => { ui.view = "hoy"; render(); });
     await p.locator("[data-act=ajustes]").click();
     await p.locator("[data-set=ckTab]").click();
@@ -137,7 +139,7 @@ const fixture = {
     await p.evaluate(() => { S.lists = S.lists.filter((l) => l.id !== "lidl"); lidlList(); });
     assert.deepEqual(await p.evaluate(() => S.lists.map((l) => l.id).slice(0, 2)), ["super", "lidl"], "Lidl nueva va justo detrás");
     await p.evaluate(() => { ui.ckTab = "lidl"; render(); });
-    assert.match(await p.locator(".lidl-only-offers").innerText(), /Solo salen los productos en oferta del folleto/);
+    assert.match(await p.locator(".lidl-only-offers").innerText(), /Lidl no publica todos sus precios/);
     // Se vuelve a ocultar desde Ajustes; la lista Lidl de la compra sigue ahí
     await p.evaluate(() => { ui.ckTab = "ajustes"; render(); });
     await p.locator("[data-act=ckLidlTab]").click();

@@ -49,3 +49,12 @@ test('a purchase quantity stuck to the product name is read as the quantity',()=
  {const t=c.parseTicket('MERCADONA\n09/11/2026\n2FONT NATURA 5L 0,90 1,80\nTOTAL 1,80');assert.equal(t.lines[0].name,'FONT NATURA 5L');assert.equal(t.lines[0].units,2);assert.equal(t.lines[0].unit,.9);assert.equal(t.lines[0].price,1.8)}
  const t=c.parseTicket('MERCADONA\n09/11/2026\n7UP ZERO 1,10\nTOTAL 1,10');assert.equal(t.lines[0].name,'7UP ZERO');assert.equal(t.lines[0].units,1);
 });
+test('a Lidl ticket: units after the name, weight below the article and Lidl Plus discounts',()=>{
+ const t=parser().parseTicket('LIDL SUPERMERCADOS S.A.U.\nC/ Prueba 1\nNIF A12345678\nEUR\nLeche semidesnatada 0,84 x 6 5,04 B\nPlátano 1,98 A\n0,994 kg x 1,99 EUR/kg\nPan de molde 1,15 A\nLidl Plus cupón -0,50\nPromo yogur 0,20-\nBolsa papel 0,15 C\nTotal 7,62\nTarjeta 7,62\nFecha 05/11/26 18:30');
+ assert.equal(t.store,'Lidl');assert.equal(t.date,'2026-11-05');assert.equal(t.total,7.62);assert(R.validate(t).ok,JSON.stringify(R.validate(t)));
+ assert.deepEqual(Array.from(t.lines,l=>[l.name,l.units,l.kg||0,l.unit,l.price].join('|')),['Leche semidesnatada|6|0|0.84|5.04','Plátano|1|0.994|1.99|1.98','Pan de molde|1|0|1.15|1.15','Lidl Plus cupón|1|0|-0.5|-0.5','Descuento Promo yogur|1|0|-0.2|-0.2','Bolsa papel|1|0|0.15|0.15']);
+ assert(t.lines.every(l=>l.quantityObserved),'Lidl no imprime la cantidad cuando es una');
+ const bad=parser().parseTicket('LIDL\n05/11/2026\nLeche 0,84 x G 5,04 B\nTotal 5,04');assert.equal(bad.lines[0].quantityObserved,false,'cantidad mal leída: se pregunta');
+ assert.equal(parser().parseTicket('MERCADONA\n05/11/2026\nLeche 1,00\nTotal 1,00').lines[0].quantityObserved,false);
+ const odd=parser().parseTicket('LIDL\n05/11/2026\nPlátano 1,98 A\n0,494 kg x 1,99 EUR/kg\nTotal 1,98');assert.equal(odd.lines[0].kg,undefined);assert.equal(odd.lines[0].reviewRequired,true,'un peso que no cuadra se revisa');
+});

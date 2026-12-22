@@ -32,6 +32,12 @@ class LidlTest(unittest.TestCase):
         self.assertEqual((x['c'], x['g'], x['w'], x['b']), ('11150785', 'fruta', 'finde', 'Solo en tienda'))
         self.assertEqual(lidl.item(product(GRANADA, PRICES), 'A Coruña')['p'], 2.50)
 
+    def test_recuerda_lo_visto_con_el_precio_sin_oferta(self):
+        old = [{'c': '1', 'n': 'Pan', 'p': 1, 'a': '2026-12-01'}, {'c': '2', 'n': 'Té', 'p': 2, 'a': '2026-12-01'}]
+        out = lidl.remember(old, [{'c': '1', 'n': 'Pan', 'p': 0.8, 'o': 1.1, 'w': 'semana'}, {'c': '3', 'n': 'Sal', 'p': None}], '2026-12-02')
+        self.assertEqual({x['c']: x.get('p') for x in out}, {'1': 1.1, '2': 2, '3': None})
+        self.assertEqual({x['c']: x['a'] for x in out}, {'1': '2026-12-02', '2': '2026-12-01', '3': '2026-12-02'})
+
     def test_no_se_vende_en_la_provincia(self):
         self.assertIsNone(lidl.item(product({'1': {'regionName': 'A Coruña', 'regionPriceId': '2'}}, PRICES), 'Granada'))
         self.assertIsNone(lidl.item(product({'46': {'regionName': 'Granada'}}, PRICES), 'Granada'))
