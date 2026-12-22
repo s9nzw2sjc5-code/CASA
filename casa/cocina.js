@@ -214,6 +214,12 @@ function pantryFind(name){
   return(S.pantry||[]).find(x=>norm(x.name)===k)||(S.pantry||[]).find(x=>{const pw=words(x.name);return allIn(pw,w)||allIn(w,pw)});
 }
 const pantryLow=x=>!(x.n>0);
+// Caducidades: solo los productos que hay en casa y tienen fecha puesta. De 3 días antes a 14 después (luego se deja de insistir)
+const EXP_DAYS=3;
+const pantryExpiring=(day=today())=>(S.pantry||[]).filter(x=>x&&x.n>0&&CasaHome.validDate(x.exp)&&diff(day,x.exp)<=EXP_DAYS&&diff(day,x.exp)>=-14).sort((a,b)=>a.exp.localeCompare(b.exp));
+const expLabel=(x,day=today())=>{const n=diff(day,x.exp);return n<-1?`Caducó hace ${-n} días`:n===-1?'Caducó ayer':n===0?'Caduca hoy':n===1?'Caduca mañana':`Caduca en ${n} días`};
+// Fila de «Pronto» (Hoy) y de «Caduca pronto» (En casa): se toca para ver la ficha del producto
+const expRow=x=>`<li class="row soon-tip" data-act="ckPan" data-id="${esc(x.id)}"><span class="soon-ic" aria-hidden="true">🥫</span><div class="row-main"><div class="row-title">${esc(x.name)}</div><div class="row-meta"><span>${expLabel(x)}</span></div></div></li>`;
 function setPantryPresent(x,packs=1){
   const p=x.mid&&MC?.byId.get(String(x.mid)),units=Math.max(1,Number(packs)||1);
   if(p){const product=prod(p);x.n=product.size*units;x.u=product.d==='ud'?'ud':product.fmt==='l'?'ml':'g'}
@@ -296,7 +302,7 @@ function markPantryFinished(id,name,product){
   if(product&&(!MC?.byId.has(product.id)||(x?.mid&&String(x.mid)!==product.id)))throw Error('La referencia ha cambiado. Vuelve a elegir el producto.');
   if(product&&x&&!x.mid&&(S.pantry||[]).some(other=>other.id!==x.id&&String(other.mid||'')===product.id))throw Error('Ya hay otro registro de este producto en casa. Elige ese registro.');
   const existing=p?(S.items.find(i=>i.listId===lid&&String(i.mid||'')===p.id)||S.items.find(i=>i.listId===lid&&!i.mid&&[label,x?.name,name].filter(Boolean).some(n=>norm(i.name)===norm(n)||finishedPantryTerms(i.name).join(' ')===finishedPantryTerms(n).join(' ')))):pantryShoppingItem(x||{name:label},lid);
-  if(x){x.full=pantryFull(x);x.n=0;x.at=today();if(p){x.mid=p.id;x.section=p.cat||'Otros'}}
+  if(x){x.full=pantryFull(x);x.n=0;x.exp='';x.at=today();if(p){x.mid=p.id;x.section=p.cat||'Otros'}}
   if(p&&existing&&!existing.mid){Object.assign(existing,{mid:p.id,name:p.name,section:ckSection(p,p.name),store:'Mercadona'});setUnits(existing,existing.units||1)}
   if(!existing){
     if(p)cartSet(p,1,lid);
@@ -594,6 +600,8 @@ function vCkDespensa(){
   ${ui.panSel?`<div class="pan-sel-head"><p class="hint">Toca los productos que ya no tienes en casa.</p><button type="button" class="link" data-act="panSelAll">${a.length&&a.every(x=>ui.panSel.includes(x.id))?'Ninguno':'Todos'}</button></div>`:`<div class="pan-sel-head"><p class="hint">Toca la foto o el nombre para ver los detalles y la última compra.</p>${all.length?'<button type="button" class="link" data-act="panSelStart">☑️ Seleccionar varios</button>':''}</div>`}`;
   if(!all.length)return h+`<div class="empty" style="margin-top:14px">Aún no hay nada. Pulsa <b>🏠+</b> en <b>Productos</b> o sube un tique para añadir lo que tienes en casa.<br><br><button class="btn sec" data-act="ckSeedPan">Empezar con los básicos</button></div>`;
   if(!a.length)return h+`<div class="empty" style="margin-top:14px">Nada por aquí.</div>`;
+  const exp=ui.panSel||f==='low'?[]:a.filter(x=>pantryExpiring().includes(x)).sort((x,y)=>x.exp.localeCompare(y.exp));
+  if(exp.length)h+=`<section class="pan-exp"><h2>⏳ Caduca pronto</h2>${ul(exp.map(expRow))}</section>`;
   const groups=new Map();
   a.forEach(x=>{const cat=pantryCategory(x);if(!groups.has(cat))groups.set(cat,[]);groups.get(cat).push(x)});
   [...groups.keys()].sort((a,b)=>(a==='Otros')-(b==='Otros')||a.localeCompare(b,'es')).forEach(cat=>{
@@ -1183,6 +1191,7 @@ function vCompras(){
   let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs();
   h+=`<div class="chips shop-lists">${shownLists().map(l=>`<button class="chip ${l.id===L.id?'on':''}" data-act="pickList" data-v="${l.id}">${esc(listName(l))}</button>`).join('')}<button class="chip add" data-act="newList">+ Lista</button><button class="chip add" data-act="editList" data-id="${L.id}" aria-label="Editar la lista ${esc(listName(L))}">✏️ Editar</button></div>`;
   h+=`<div class="shop-current"><div><small>Cesta actual · estimación</small><strong>≈ ${eur(total)}</strong>${dn.length?`<small>En el carro: ${eur(dn.reduce((n,i)=>n+(Number(i.price)||0),0))}</small>`:''}</div>${dn.length?`<button class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div>`;
+  if(items.length)h+='<button type="button" class="btn shop-go" data-act="shopMode">🛒 Modo compra</button>';
   // Escribir un producto a mano y añadirlo con foto, arriba: siempre a mano aunque la lista sea larga
   h+=`<div class="ck-add2"><div class="quick" style="margin-top:12px"><input class="field" id="qItem" placeholder="Añadir producto (busca en Mercadona)" enterkeyhint="done" autocomplete="off" style="flex:2"><button class="btn sec ck-photo" data-act="shopPhoto" aria-label="Añadir con una foto" title="Añadir con una foto">📷</button><button class="btn" data-act="quickItem" aria-label="Añadir producto">+</button></div>
     <div id="qSug" class="ck-qsug"></div></div>`;

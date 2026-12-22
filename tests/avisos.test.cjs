@@ -15,15 +15,18 @@ const ctx = {
   pets: [{ id: 'p', name: 'Pipeta', due: D1, time: '' }],
   nudges: () => [{ text: 'Urgente: «Fuente de Ringo».' }], minutes: () => 15,
 };
+const withPrefs = (types, fn) => { const s = { 'casa-avisos-prefs': JSON.stringify({ v: 2, types }) }; globalThis.localStorage = { getItem: (k) => s[k] ?? null, setItem() {}, removeItem() {} }; try { return fn(); } finally { delete globalThis.localStorage; } };
 const local = (iso) => { const d = new Date(iso); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
 test('avisos del día: resumen, urgente, a su hora, citas 30 min antes y lo de mañana', () => {
   const items = A.build(ctx), of = (re) => items.filter((x) => re.test(x.title + ' ' + x.body));
   const morning = items.find((x) => x.tag === 'casa-manana-' + D);
-  assert.ok(morning && local(morning.at) === '9:00' && /Urgente/.test(morning.body), 'resumen a las 9');
+  assert.ok(morning && local(morning.at) === '9:00' && /Barrer entrada/.test(morning.body), 'resumen a las 9');
+  assert.ok(!/Fuente|fontanero/.test(morning.body), 'lo que ya avisa aparte no se repite en el resumen');
   assert.equal(local(items.find((x) => x.tag === 'casa-urgente-' + D).at), '13:00');
   assert.equal(local(of(/Llamar al fontanero/)[0].at), '17:30');
   assert.equal(local(of(/Dentista/)[0].at), '10:30');
-  const night = items.find((x) => x.tag === 'casa-noche-' + D);
+  assert.equal(items.find((x) => x.tag === 'casa-noche-' + D), undefined, 'la noche, apagada de serie');
+  const night = withPrefs({ manana: true }, () => A.build(ctx)).find((x) => x.tag === 'casa-noche-' + D);
   assert.ok(night && local(night.at) === '21:00' && /Poner la lavadora/.test(night.body));
   assert.ok(of(/Pipeta/).length === 1);
   assert.equal(of(/Hecha/).length, 0, 'lo hecho no avisa');
@@ -49,7 +52,8 @@ test('preferencias del móvil: tipos apagados y solo lo mío', () => {
   delete globalThis.localStorage;
 });
 test('limpieza elegida: sin acumular, elige por la mañana y lo que queda por la tarde', () => {
-  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const on = JSON.stringify({ v: 2, types: { elegir: true, elegido: true, manana: true } });
+  globalThis.localStorage = { getItem: (k) => k === 'casa-avisos-prefs' ? on : null, setItem: () => {}, removeItem: () => {} };
   const soft = (t) => /Limpiar/.test(t.title) && !t.urgent;
   const tasks = [
     { id: 'b', title: 'Limpiar baño', date: add(D, -9), repeat: 'weekly' },
@@ -62,21 +66,21 @@ test('limpieza elegida: sin acumular, elige por la mañana y lo que queda por la
   const base = { today: D, addDays: add, tasks, events: [], pets: [], minutes: () => 15, soft, suggest: () => sug };
   // Sin elegir nada
   let items = A.build({ ...base, picks: [] }), tag = (k) => items.find((x) => x.tag === k);
-  assert.equal(tag('casa-manana-' + D).body, '1 tareas · unos 15 min', 'lo atrasado no elegido no suma');
+  assert.equal(tag('casa-manana-' + D).body, 'Llamar al seguro · unos 15 min', 'lo atrasado no elegido no suma');
   assert.match(tag('casa-elegir-' + D).body, /Lo que más falta hace: «Limpiar horno» \(tocaba hace 20 días\)/);
   assert.equal(tag('casa-elegido-' + D), undefined, 'sin elegir no hay recordatorio de tarde');
   assert.equal(tag('casa-noche-' + D).body, 'Pagar la luz', 'mañana toca: solo lo fijo');
   assert.ok(tag('casa-elegir-' + D1), 'mañana también invita a elegir');
   // Eligiendo el baño
   items = A.build({ ...base, picks: ['b'] }); 
-  assert.equal(tag('casa-manana-' + D).body, '2 tareas · unos 30 min');
-  assert.equal(tag('casa-elegir-' + D).title, '🧹 Hoy has elegido');
-  assert.equal(tag('casa-elegir-' + D).body, 'Limpiar baño · unos 15 min');
+  assert.equal(tag('casa-manana-' + D).body, 'Llamar al seguro · Limpiar baño · unos 30 min');
+  assert.equal(tag('casa-elegir-' + D), undefined, 'lo elegido ya va en el resumen: no se avisa dos veces');
   const eve = tag('casa-elegido-' + D);
   assert.ok(eve && local(eve.at) === '21:00' && eve.body === 'Limpiar baño');
   // Ya hecho hoy: no se recuerda
   items = A.build({ ...base, picks: ['b'], tasks: tasks.map((t) => t.id === 'b' ? { ...t, date: add(D, 7), lastDone: D } : t) });
   assert.equal(tag('casa-elegido-' + D), undefined);
+  delete globalThis.localStorage;
 });
 test('Ringo: un solo aviso con antelación (vacuna anual, 2 semanas antes)', () => {
   const pets = [{ id: 'v', name: 'Vacuna de la rabia', due: add(D, 14), time: '', warn: 14 }];
@@ -109,4 +113,27 @@ test('avisos elegidos a mano: varios por cita (1 h, 2 h, el día antes) y sin el
   // Ringo con avisos propios: no se suman los automáticos
   const pets = [{ id: 'p', name: 'Vacuna', due: D2, time: '10:30', appt: true, custom: true }];
   assert.equal(A.build({ ...ctx, pets, alerts: [] }).filter((x) => /Vacuna/.test(x.title)).length, 0);
+});
+test('cada cosa avisa una sola vez al día y por la mañana hay un solo resumen', () => {
+  const alerts = [{ kind: 'hora', id: 'm2', title: '✅ Médico', date: D, time: '12:00', alerts: [60] }];
+  const c = { ...ctx, alerts, pets: [{ id: 'p', name: 'Pastilla', due: D }], events: [...ctx.events, { id: 'g', title: 'Ringo: Peluquería', date: D, time: '10:00', alerts: undefined }],
+    tasks: [...ctx.tasks, { id: 'm2', title: 'Médico', date: D, time: '12:00', alerts: [60] }, { id: 'uh', title: 'Pagar multa', date: D, time: '10:00', urgent: true }],
+    nudges: () => [{ icon: '❗', text: 'Urgente: «Fuente de Ringo».' }, { icon: '🐶', text: 'Ringo: «Pastilla».' }, { icon: '🌧️', text: 'Mañana llueve.' }] };
+  const today = A.build(c).filter((x) => new Date(x.at) < new Date(D1 + 'T00:00:00')), text = (x) => x.title + ' ' + x.body;
+  for (const w of ['Fuente de Ringo', 'Pastilla', 'fontanero', 'Dentista', 'Médico', 'Pagar multa', 'Barrer entrada']) assert.equal(today.filter((x) => text(x).includes(w)).length, 1, w + ' una sola vez');
+  assert.equal(today.filter((x) => /^casa-(manana|elegir|elegido|noche)-/.test(x.tag)).length, 1, 'un solo resumen: ' + today.map((x) => x.tag + ' ' + x.at));
+  assert.ok(today.some((x) => /Mañana llueve/.test(x.body)));
+});
+test('ajustes guardados con la versión anterior: los resúmenes de más se apagan una vez y se pueden volver a encender', () => {
+  const s = { 'casa-avisos-prefs': JSON.stringify({ types: { manana: true, elegir: true, urgente: false } }) };
+  globalThis.localStorage = { getItem: (k) => s[k] ?? null, setItem: (k, v) => { s[k] = v; }, removeItem() {} };
+  assert.equal(A.prefs().types.manana, false); assert.equal(A.prefs().types.urgente, false, 'lo que estaba apagado sigue apagado'); assert.equal(A.prefs().types.ringo, true);
+  A.setPrefs({ types: { manana: true } }); assert.equal(A.prefs().types.manana, true); assert.equal(A.prefs().types.urgente, false);
+  delete globalThis.localStorage;
+});
+test('el turno decide a quién avisa, y las caducidades van en el resumen', () => {
+  const tasks = [{ id: 'a', title: 'Barrer', date: D, who: 'ambos' }, { id: 'b', title: 'Fregar', date: D, who: 'ambos' }];
+  const c = (me) => ({ today: D, addDays: add, me, tasks, events: [], pets: [], owner: (t) => (t.id === 'a' ? 'yo' : 'juanma'), expiring: (d) => (d === D ? ['Yogures'] : []) });
+  const body = (me) => A.build(c(me)).find((x) => x.tag === 'casa-manana-' + D).body;
+  assert.match(body('yo'), /^Barrer · .*Caduca pronto: Yogures/); assert.match(body('juanma'), /^Fregar · /);
 });

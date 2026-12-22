@@ -833,6 +833,18 @@ body[data-view="tareas"] .home-task-modes .chip.on{background:var(--accent);colo
 .task-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0}
 .task-toolbar small{color:var(--muted)}.task-toolbar button{min-height:44px}
 .spare{margin:14px 0 6px;display:grid;gap:8px}.spare>.btn{width:100%;min-height:46px}.sug-fold>.hint{margin:0 0 8px}.sug-fold .tz-more{width:100%;margin:10px 0 12px}.sug-fold .tz-list{margin-bottom:12px}.sug-fold[open] .tz-caret{transform:rotate(180deg)}
+.la-tiles .la-who-h{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:6px 2px 0;font-weight:700;font-size:.95rem;color:var(--ink);background:none;border:0;box-shadow:none;padding:0}.la-who-h span{font-size:.78rem;color:var(--muted);background:var(--surface);border-radius:99px;padding:1px 9px}
+.bk-warn{margin:0 0 12px}.pan-exp{margin-top:12px}.pan-exp .list{margin:0}
+.shop-go{width:100%;min-height:52px;margin:0 0 12px;font-size:1.05rem}
+.shop-mode{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);padding-top:env(safe-area-inset-top,0px)}
+.shop-mode header{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 18px 10px;font-size:1.35rem;border-bottom:1px solid var(--line)}.shop-mode header b{min-width:0;overflow-wrap:anywhere}.shop-mode header span{flex:none;font-size:1.05rem;font-weight:700;color:var(--c-compras)}
+.shop-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 90px}.shop-body h3{margin:16px 6px 8px;font-size:.95rem;color:var(--muted)}.shop-body ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.shop-row{display:flex;align-items:center;gap:16px;width:100%;min-height:72px;padding:12px 16px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);text-align:left;touch-action:manipulation}
+.shop-ck{flex:none;width:36px;height:36px;border-radius:11px;border:3px solid var(--c-compras);display:grid;place-items:center;font-size:1.3rem;font-weight:800;color:var(--tab-ink)}.shop-row.on .shop-ck{background:var(--c-compras)}
+.shop-t{flex:1;min-width:0;font-size:1.3rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.shop-t small{display:block;margin-top:2px;font-size:1rem;font-weight:400;color:var(--muted)}.shop-row.on .shop-t{text-decoration:line-through;color:var(--muted)}
+.shop-empty{text-align:center;font-size:1.3rem;padding:36px 10px}
+.shop-mode footer{flex:none;display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line)}.shop-mode footer .btn{flex:1;min-height:56px;font-size:1.1rem}
+body.shopping-now .toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .soon-tip .soon-ic{font-size:1.4rem;flex:none}.soon-tip .btn{flex:none;min-height:38px;padding:6px 12px;font-size:.82rem;box-shadow:none}
 .hoy-set{flex:none;width:40px;height:40px;margin-left:6px;border-radius:50%;background:var(--surface);border:1px solid var(--line);font-size:1.15rem;display:grid;place-items:center}
 .hoy-date>div:first-child{min-width:0}.hoy-date .la-hi{font-size:clamp(1.2rem,6.2vw,1.6rem)}.hoy-date .la-sub{font-size:.9rem}
@@ -951,9 +963,11 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 <script src="document-files.js"></script>
 <script src="document-photo.js"></script>
 <script src="cleaning-pace.js"></script>
+<script src="reparto.js"></script>
 <script src="cleaning-links.js"></script>
 <script src="home-model.js"></script>
 <script src="cocina.js"></script>
+<script src="compra-rapida.js"></script>
 <script src="cleaning-view.js"></script>
 <script src="home-ui.js"></script>
 <script src="household-ui.js"></script>
@@ -964,6 +978,7 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 <script src="mama.js"></script>
 <script src="avisos.js"></script>
 <script src="tasks-ui.js"></script>
+<script src="reparto-ui.js"></script>
 <script>
 /* ---------- utilidades ---------- */
 const $=s=>document.querySelector(s);
@@ -1125,12 +1140,13 @@ function applyRemote(snap){
   const r=stripOld(Object.assign(fresh(),clone(snap.data())));
   // Un aviso atrasado (versión anterior a la que ya tenemos) no debe pisar lo más reciente
   if(base&&(r.rev||0)<(base.rev||0))return;
-  if(base&&(r.rev||0)===(base.rev||0)&&J(core(r))===J(core(base))){if(syncState!=='ro'&&!fromCache)syncState=dirty()?'pending':'ok';updSync();return}
+  if(base&&(r.rev||0)===(base.rev||0)&&J(core(r))===J(core(base))){if(syncState!=='ro'&&!fromCache)syncState=dirty()?'pending':'ok';updSync();backupRetry();return}
   if(!canWrite||!dirty())S=r;
   else{S=merge(base,S,r);S.rev=r.rev||0;clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,300)}
   base=clone(r);saveBase();persistLocal();lastSaved=clone(S);
   if(canWrite&&migratePeople())save();else render();
   if(syncState!=='ro')syncState=fromCache?'local':dirty()?'pending':'ok';updSync();
+  backupRetry();
 }
 async function initCloud(){
   if(!window.claude||!window.claude.use){prefsReady=true;render();return}
@@ -1264,7 +1280,7 @@ const LA_PC=['#FF6B3D','#2B9BFF'];
 const laPersonColor=(id,i)=>{const k=(S.people||[]).findIndex(p=>p.id===id);return LA_PC[(k>=0?k:i||0)%2]};
 const LA_ZC={banos:'#8A5CFF',cocina:'#FF6B3D',salon:'#1FAF7A',dormitorios:'#E0A800',colada:'#2B9BFF',ventanas:'#3FB8C9',exterior:'#5DAA2F',estancias:'#9A7B5B',ringo:'#F08A24',casa:'#E64A8A',otras:'#6B7489'};
 function laEventIcon(e){const n=taskNorm(e.title+' '+(e.place||''));return /dentist/.test(n)?'🦷':/medic|doctor|centro de salud|hospital|analisis|quiron/.test(n)?'🩺':/cumple/.test(n)?'🎂':/veterin|ringo/.test(n)?'🐶':/pelu/.test(n)?'💇':/cena|comida|restaurante/.test(n)?'🍽️':/viaje|vuelo|tren|aeropuerto/.test(n)?'✈️':/reunion|trabajo/.test(n)?'💼':'📅'}
-function laWho(t){const id=t.who||'yo';if(id==='ambos'){const a=S.people.slice(0,2);return`<span class="la-who both" title="Los dos" style="--pc:${LA_PC[0]};--pc2:${LA_PC[1]}">${a.map(x=>esc((x.name||'?').charAt(0).toUpperCase())).join('·')}</span>`}const p=person(id);return p?`<span class="la-who" style="--pc:${laPersonColor(id)}" title="${esc(p.name)}">${esc((p.name||'?').charAt(0).toUpperCase())}</span>`:''}
+function laWho(t){const id=(typeof taskOwner==='function'&&taskOwner(t,t.date>today()?t.date:today()))||t.who||'yo';if(id==='ambos'){const a=S.people.slice(0,2);return`<span class="la-who both" title="Los dos" style="--pc:${LA_PC[0]};--pc2:${LA_PC[1]}">${a.map(x=>esc((x.name||'?').charAt(0).toUpperCase())).join('·')}</span>`}const p=person(id);return p?`<span class="la-who" style="--pc:${laPersonColor(id)}" title="${esc(p.name)}">${esc((p.name||'?').charAt(0).toUpperCase())}</span>`:''}
 function laIcon(x,z){if(z.id!=='otras'&&z.id!=='casa')return z.icon;const n=taskNorm(x.title);const k=[[/basura|reciclaje|contenedor/,'🗑️'],[/llamar|telefono/,'📞'],[/pagar|factura|banco|recibo|ibi|seguro/,'💶'],[/regalo|cumple/,'🎁'],[/coche|itv|taller|gasolina/,'🚗'],[/medic|dentist|farmacia|cita/,'🩺'],[/compra|comprar|mercadona|super/,'🛒'],[/correos|paquete|pedido|devolver/,'📦'],[/plantas|regar/,'🪴'],[/aspirar/,'🧹'],[/fregar|barrer/,'🧽'],[/polvo/,'🪶'],[/email|correo|papeles|documento/,'📄']].find(([r])=>r.test(n));return k?k[1]:z.icon}
 function laTile(x,t){
   const z=taskZone(x),done=x.done||x.lastDone===t,min=CasaHousePlan.minutesFor(x),canToggle=done?canUndoDone(x):true;
@@ -1273,6 +1289,14 @@ function laTile(x,t){
     <button class="la-ck ${done?'on':''}" ${canToggle?`data-act="${done&&!x.done?'undoDone':'toggleTask'}" data-id="${x.id}"`:'disabled'} aria-label="${done?'Desmarcar':'Completar'} ${esc(x.title)}">${done?'✓':''}</button>
     <div class="la-tile-main" data-act="editTask" data-id="${x.id}"><span class="la-em" aria-hidden="true">${laIcon(x,z)}</span><b>${x.urgent&&!done?'❗ ':''}${esc(x.title)}</b><small>${esc(meta)}</small>${!done&&typeof remindLabel==='function'&&remindLabel(x)?`<small class="tz-remind">${esc(remindLabel(x))}</small>`:''}</div>
     <div class="la-tile-foot">${laWho(x)}${!done&&!x.urgent&&x.date===t?`<button class="tomorrow-ic" data-act="toTomorrow" data-id="${x.id}" aria-label="Pasar ${esc(x.title)} a mañana" title="Pasar a mañana">⏭️ Mañana</button>`:''}</div></li>`;
+}
+// «Para hoy» por persona: primero lo de quien mira, luego lo de los dos y lo de la otra persona; lo hecho, al final
+function laByPerson(rows,t){
+  const isDone=x=>x.done||x.lastDone===t,tiles=l=>l.map(x=>laTile(x,t)).join(''),pend=rows.filter(x=>!isDone(x)),done=rows.filter(isDone);
+  if(typeof repartoOn!=='function'||!repartoOn())return tiles(rows);
+  const people=repartoPeople(),me=people.find(p=>p.id===ui.me),rest=people.filter(p=>p!==me),of=id=>pend.filter(x=>{const o=taskOwner(x,t);return id?o===id:!people.some(p=>p.id===o)});
+  const groups=[...(me?[['Te toca a ti',of(me.id)]]:[]),['Entre los dos',of('')],...rest.map(p=>['Le toca a '+p.name,of(p.id)])].filter(g=>g[1].length);
+  return groups.map(([n,l])=>`<li class="la-who-h">${esc(n)}<span>${l.length}</span></li>${tiles(l)}`).join('')+(done.length?(groups.length?'<li class="la-who-h">Hechas</li>':'')+tiles(done):'');
 }
 function vHoy(){
   const t=today(),d=new Date(),hr=d.getHours(),nowHM=pad(hr)+':'+pad(d.getMinutes());
@@ -1332,7 +1356,7 @@ function vHoy(){
   const lateRows=late.filter(x=>!x.urgent),nowRows=[...(typeof collapseDups==='function'?collapseDups:(l=>l))(now.filter(x=>!x.urgent&&!todayImpTasks.includes(x))),...doneToday.filter(x=>!now.includes(x))];
   // Lo atrasado se ve aquí mismo, con «Pasar a hoy» en cada una (las 5 más antiguas; el resto, en Tareas)
   if(lateRows.length){const lr=lateRows.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||"99:99").localeCompare(String(b.time||"99:99")));h+=sec('⚠️','De días anteriores','var(--danger)',ul(lr.slice(0,5).map(x=>taskRow(x))),`${lr.length>1?`<button class="link" data-act="lateAllToday">Todas a hoy</button>`:''}`)+(lr.length>5?`<button class="late-note" data-act="tab" data-v="tareas" data-tv="todas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lr.length}</b><small>Ver las ${lr.length} en Tareas</small></span><span aria-hidden="true">›</span></button>`:'')}
-  h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?`<ul class="la-tiles">${nowRows.map(x=>laTile(x,t)).join('')}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,'<span class="la-hint">Toca ○ para marcar</span>','la-plain');
+  h+=sec('✅','Para hoy','var(--c-tareas)',nowRows.length?`<ul class="la-tiles">${laByPerson(nowRows,t)}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,'<span class="la-hint">Toca ○ para marcar</span>','la-plain');
   h+=`<div class="quick"><input class="field" id="qTask" placeholder="Añadir tarea para hoy" enterkeyhint="done"><button class="btn" data-act="quickTask">Añadir</button></div>`;
   // Ringo: lo que toca hoy (o va con retraso), a la vista; lo de los próximos días, en «Pronto»
   const petRows=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)&&!(x.next&&dd>t)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
@@ -1340,8 +1364,8 @@ function vHoy(){
   if(petNow.length)h+=sec('🐶','Ringo hoy','var(--c-ringo)',ul(petNow.map(petRow)),'<button class="link" data-act="tab" data-v="ringo">Ver todo</button>');
   if(repRems.length)h+=sec('⏰','Recordatorios','var(--c-recordar)',ul(repRems.map(remRow)));
   // «Pronto»: citas, fechas importantes, Ringo y avisos que no se ven ya más arriba, sin repetir nada
-  const soonRows=[...soon,...petSoon.map(x=>({k:petDue(x)+'99:99',row:petRow(x)}))].sort((a,b)=>a.k.localeCompare(b.k)).map(x=>x.row).concat(soonNudges());
-  if(soonRows.length)h+=`<details class="hsec imp acuerdate" style="--sc:var(--c-recordar)"${ui.acuClosed?'':' open'}><summary class="hsec-h" data-act="acuToggle"><span class="hsec-ic" aria-hidden="true">🔔</span><h2>Pronto</h2><span class="imp-n">${soonRows.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="acu-sub">Lo importante y lo de Ringo de los próximos días</p>${ul(soonRows)}</details>`;
+  const soonRows=[...soon,...petSoon.map(x=>({k:petDue(x)+'99:99',row:petRow(x)}))].sort((a,b)=>a.k.localeCompare(b.k)).map(x=>x.row).concat(pantryExpiring(t).map(expRow),soonNudges());
+  if(soonRows.length)h+=`<details class="hsec imp acuerdate" style="--sc:var(--c-recordar)"${ui.acuClosed?'':' open'}><summary class="hsec-h" data-act="acuToggle"><span class="hsec-ic" aria-hidden="true">🔔</span><h2>Pronto</h2><span class="imp-n">${soonRows.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="acu-sub">Lo importante, lo de Ringo y lo que caduca en los próximos días</p>${ul(soonRows)}</details>`;
   h+=timerCard();
   const nd=S.tasks.filter(x=>!x.done&&!x.date&&(!CasaCleaningPace.cleaning(x)||typeof oneOffTask==='function'&&oneOffTask(x))),pnd=S.pet.filter(x=>!petDue(x)&&!petGroomingCare(x));
   if(nd.length||pnd.length)h+=sec('📌','Sin fecha','var(--c-hoy)',ul([...nd.slice(0,5).map(x=>taskRow(x)),...pnd.map(petRow)]),nd.length>5?`<button class="link" data-act="tab" data-v="tareas" data-tv="todas">Ver las ${nd.length}</button>`:'');
@@ -1432,6 +1456,7 @@ function vTareasAll(inTabs){
   h+=`<div class="task-toolbar"><small>${esc({pend:'Pendientes',done:'Hechas',all:'Todas'}[ui.taskFilter]||'Pendientes')} · ${ui.personFilter==='all'?'Todos':esc(person(ui.personFilter)?.name||'Conjunto')}</small><button class="link" data-act="taskFilters">Filtrar</button></div>`;
   h+=reorgSel!==null?`<button class="link" data-act="reorgStart">Terminar de seleccionar</button>`:`<button class="link" data-act="reorgStart">☑️ Seleccionar varias para moverlas</button>`;
   if(reorgSel!==null)return h+reorgPanel(pend);
+  h+=similarNote();
   h+=`<div class="quick"><input class="field" id="qNoDate" placeholder="Añadir algo sin fecha" enterkeyhint="done"><button class="btn" data-act="quickNoDate">Añadir</button></div>`;
   const groups=[];
   if(ui.taskFilter!=='done')groups.push(...taskSections(pend,t));
@@ -1686,7 +1711,10 @@ const LBK=LS+'-copias';
 const counts=d=>`${(d.tasks||[]).length} tareas · ${(d.events||[]).length} eventos · ${(d.items||[]).length} productos · ${(d.reminders||[]).length} recordatorios · ${(d.pet||[]).length+(d.petLog||[]).length} de Ringo${(d.appliances||[]).length?' · '+d.appliances.length+' electrodomésticos':''}${(d.documents||[]).length?' · '+d.documents.length+' documentos':''}${(d.routines||[]).length?' · '+d.routines.length+' rutinas':''}${(d.contacts||[]).length?' · '+d.contacts.length+' teléfonos':''}`;
 function localBackups(){try{return JSON.parse(localStorage.getItem(LBK)||'[]')}catch(e){return[]}}
 function saveLocalBackup(id,data,label){
-  try{let a=localBackups().filter(b=>b.id!==id);a.unshift({id,at:Date.now(),label,data});a=a.slice(0,10);localStorage.setItem(LBK,JSON.stringify(a))}catch(e){}
+  try{let a=localBackups().filter(b=>b.id!==id);a.unshift({id,at:Date.now(),label,data});a=a.slice(0,10);
+    // Si no caben todas en el móvil, se quedan las más recientes (antes no se guardaba ninguna nueva y no se avisaba)
+    for(;a.length;a.pop())try{localStorage.setItem(LBK,JSON.stringify(a));return true}catch(e){}}catch(e){}
+  return false;
 }
 async function cloudBackup(id,data,label){
   if(!dbRef||!canWrite)return false;
@@ -1696,12 +1724,35 @@ async function pruneBackups(){
   try{const q=await dbRef.collection('copias').get();const docs=q.docs.map(d=>({id:d.id,at:(d.data()||{}).at||0})).sort((a,b)=>b.at-a.at);
     for(const d of docs.slice(40))await dbRef.collection('copias').doc(d.id).delete();}catch(e){}
 }
-function dailyBackup(data){
-  const id='d-'+today();
-  try{if(localStorage.getItem(LS+'-bkday')===today())return;localStorage.setItem(LS+'-bkday',today())}catch(e){}
-  saveLocalBackup(id,data,'Copia diaria');
-  cloudBackup(id,data,'Copia diaria').then(ok=>{if(ok)pruneBackups()});
+// Copia diaria en la nube. Solo se da por hecha cuando la nube la confirma; si falla, se reintenta (como mucho cada 10 minutos)
+// y se apunta desde qué día falla, para avisar en Hoy.
+const BKDAY=LS+'-bkday',BKFAIL=LS+'-bkfail',BKOK=LS+'-bkok';
+let bkBusy=false,bkTry=0;
+async function dailyBackup(data){
+  if(!dbRef||!canWrite)return false;
+  const day=today(),id='d-'+day;
+  try{if(localStorage.getItem(BKOK)===day)return true}catch(e){}
+  if(bkBusy||Date.now()-bkTry<600e3)return false;
+  bkBusy=true;bkTry=Date.now();
+  try{
+    try{if(localStorage.getItem(BKDAY)!==day&&saveLocalBackup(id,data,'Copia diaria'))localStorage.setItem(BKDAY,day)}catch(e){}
+    const ok=await Promise.race([cloudBackup(id,data,'Copia diaria'),new Promise(r=>setTimeout(()=>r(false),30000))]);
+    try{if(ok){localStorage.setItem(BKOK,day);localStorage.removeItem(BKFAIL)}else if(!localStorage.getItem(BKFAIL))localStorage.setItem(BKFAIL,day)}catch(e){}
+    if(ok)pruneBackups();
+    return ok;
+  }finally{bkBusy=false}
 }
+// Al abrir Casa: si la última copia falló, se vuelve a intentar aunque no se cambie nada
+function backupRetry(){try{if(syncState==='ok'&&localStorage.getItem(BKFAIL))dailyBackup(clone(S))}catch(e){}}
+// Días que lleva fallando la copia en la nube desde este móvil (0 = todo bien)
+function backupLateDays(){try{const f=localStorage.getItem(BKFAIL);return f?Math.max(0,diff(f,today())):0}catch(e){return 0}}
+const BACKUP_WARN_DAYS=2;
+// Aviso arriba de Hoy, solo si de verdad lleva días sin hacerse
+function backupWarn(){
+  const n=backupLateDays();if(ui.view!=='hoy'||n<BACKUP_WARN_DAYS||$('#app .bk-warn'))return;
+  $('#app').insertAdjacentHTML('afterbegin',`<div class="ck-warn bk-warn" role="status">⚠️ La copia de seguridad en la nube lleva ${n} días sin hacerse. Tus datos siguen aquí. <button type="button" class="link" data-act="backupNow">Hacerla ahora</button></div>`);
+}
+async function backupNow(){bkTry=0;toast('Haciendo la copia…');const ok=await dailyBackup(clone(S));toast(ok?'✅ Copia hecha':'No se ha podido hacer. Comprueba la conexión y vuelve a probar.',null,4000);render()}
 function readBackupData(data){
   const invalid=()=>{throw Error('La copia contiene datos incompatibles. Elige otra copia de seguridad.')};
   if(!data||typeof data!=='object'||Array.isArray(data)||!Array.isArray(data.tasks)||!Array.isArray(data.items))invalid();
@@ -1739,7 +1790,7 @@ async function backupsSheet(){
     if(r){const b=list[+r.dataset.rest];if(!b)return;
       if(r.dataset.ok!=='1'){r.dataset.ok='1';r.textContent='¿Seguro? Pulsa otra vez';r.classList.remove('sec');setTimeout(()=>{if(r.isConnected){r.dataset.ok='';r.textContent='Restaurar';r.classList.add('sec')}},5000);return}
       ov.remove();restoreFrom(b.data,new Date(b.at).toLocaleDateString('es-ES'));return}
-    if(e.target.id==='bkNow'){const id='m-'+Date.now();saveLocalBackup(id,S,'Copia manual');const ok=await cloudBackup(id,S,'Copia manual');toast(ok?'Copia guardada en la nube y en este móvil':'Copia guardada en este móvil');draw()}
+    if(e.target.id==='bkNow'){const id='m-'+Date.now();saveLocalBackup(id,S,'Copia manual');const ok=await cloudBackup(id,S,'Copia manual');toast(ok?'Copia guardada en la nube y en este móvil':'⚠️ Guardada solo en este móvil: la nube no ha respondido');draw()}
     if(e.target.id==='bkDown'){
       const dl=window.claude&&claude.use?await claude.use('downloads'):null;
       if(!dl){toast('La descarga no está disponible en esta vista');return}
@@ -1811,6 +1862,8 @@ function render(){
   if(typeof CasaAvisos!=='undefined'&&typeof avisosCtx==='function'){CasaAvisos.relay(avisosCtx);CasaAvisos.heal(avisosCtx);CasaAvisos.schedule(avisosCtx)}
   document.body.dataset.view=ui.view;document.body.dataset.shopping=ui.view==='compras'&&(!ui.ckTab||ui.ckTab==='lista')?'list':'';
   replaceAppContent((syncState==='ro'?`<div class="empty" style="border-color:var(--danger);color:var(--danger);margin-bottom:14px;text-align:left">No tienes permiso para guardar cambios: lo que añadas no llegará a la otra persona. Pide que te inviten como Editora o Colaboradora y vuelve a abrir la app.</div>`:'')+v().replace(/<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>(<div class="hero-stats">[\s\S]*?<\/div>)?/,'<header class="hero"><h1>$1</h1><p class="sub">$2</p>$3</header>')+`<p class="sync"><span id="sync">${syncText()}</span></p>`);
+  backupWarn();
+  shopModeDraw();
   Object.entries(keepVals).forEach(([k,v])=>{const el=$('#'+k);if(el)el.value=v});
   if(keepVals.qItem)drawQSug();
   $('#app').scrollTop=keepScroll;
@@ -1944,7 +1997,7 @@ function taskSheet(t,date,extra){
     let remind=taskRemindRead(ov);if(remind===false)return false;if(remind==='keep')remind=t.remind||null;
     const prevRemind=t.remind?{...t.remind}:null;
     const o={title,date:d,time:d?val(ov,'f_h'):'',who:n?'ambos':(t.who||'ambos'),repeat:rep,notes:val(ov,'f_n'),urgent,important:ov.querySelector('#f_imp').checked,tzZone:val(ov,'f_zone'),remind,alerts:alertsRead(ov),...cus};
-    let saved;if(n){saved={id:uid(),done:false,...(t.applianceId?{applianceId:t.applianceId,maintenance:true}:{}),...(o.repeat==='none'&&!o.tzZone&&!t.tzZone&&!t.plan?{own:true}:{}),...o};S.tasks.push(saved)}else{saved=find(S.tasks,t.id);if(saved)Object.assign(saved,o)}
+    let saved;if(n){saved={id:uid(),done:false,...(t.applianceId?{applianceId:t.applianceId,maintenance:true}:{}),...(o.repeat==='none'&&!o.tzZone&&!t.tzZone&&!t.plan?{own:true}:{}),...o};S.tasks.push(saved)}else{saved=find(S.tasks,t.id);if(saved){if(o.date&&o.date!==saved.date)saved.manualDate=o.date;Object.assign(saved,o)}}
     if(saved)taskRemindSync(saved,prevRemind);
     const zn=o.tzZone&&o.tzZone!==prevZone?TASK_ZONES.find(z=>z.id===o.tzZone):null;
     save();toast(zn?`${n?'Tarea creada':'Tarea guardada'} · vinculada a ${zn.name}`:n?'Tarea creada':'Tarea guardada');
@@ -2193,8 +2246,8 @@ function taskDoneHtml(t){const log=taskDoneLog(t);if(!log.length)return '';retur
 const canUndoDone=t=>!!t&&(t.done||!!(t.undoPrev&&t.undoPrev.day===today()&&t.lastDone===today()));
 // Si ya hay una tarea pendiente con ese mismo nombre, no se crea otra: se ofrece la que existe
 function quickDup(el,v){const k=CasaCleaningPace.dupKey({title:v}),x=k&&S.tasks.find(t=>t&&!t.done&&CasaCleaningPace.dupKey(t)===k);if(!x)return false;toast(`Ya tienes «${x.title}». Elígela con Hoy o Mañana, o márcala como hecha.`);if(typeof tzSuggestFor==='function')tzSuggestFor(el);return true}
-function quickNoDate(){const el=$('#qNoDate');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:'',who:'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save();toast('Añadida a «Sin fecha»')}
-function quickTask(){const el=$('#qTask');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:today(),who:'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save()}
+function quickNoDate(){const el=$('#qNoDate');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:'',who:ui.me||'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save();toast('Añadida a «Sin fecha»')}
+function quickTask(){const el=$('#qTask');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:today(),who:ui.me||'yo',repeat:'none',notes:'',done:false,own:true});el.value='';save()}
 const ACT={
   skipCleaningDay:()=>skipCleaningDay(),
   taskFilters:()=>taskFilters(),
@@ -2269,6 +2322,7 @@ const ACT={
   toToday:d=>{const t=find(S.tasks,d.id);if(!t)return;if(typeof tasksToDay==='function')tasksToDay([t.id],today());else t.date=today();save();toastUndo('Pasada a hoy')},
   allToToday:()=>{const t0=today();let n=0;S.tasks.forEach(t=>{if(!t.done&&t.date&&t.date<t0){t.date=t0;n++}});if(!n)return;save();toastUndo(n+' tareas pasadas a hoy')},
   backups:()=>backupsSheet(),
+  backupNow:()=>backupNow(),
   saveNote:d=>saveNote(d.v),
   sendMsg:()=>sendMsg(),
   delMsg:()=>{if(!S.board.cur)return;delete S.board.cur;save();toastUndo('Mensaje borrado')},
