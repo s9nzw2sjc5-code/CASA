@@ -10,7 +10,7 @@ function shopModeHTML(){
  const secs=[...S.sections,...new Set(pend.map(i=>i.section||'Otros').filter(s=>!S.sections.includes(s)))];
  const groups=secs.map(s=>[s,pend.filter(i=>(i.section||'Otros')===s)]).filter(g=>g[1].length);
  const body=!items.length?'<p class="shop-empty">La lista está vacía.</p>':(pend.length?groups.map(([s,l])=>`<h3>${esc(s)}</h3><ul>${l.map(row).join('')}</ul>`).join(''):'<p class="shop-empty">🎉 ¡Lo llevas todo!</p>')+(done.length?`<h3>En el carro · ${done.length}</h3><ul>${done.map(row).join('')}</ul>`:'');
- return`<header><b>${esc(listName(L))}</b><span role="status">${pend.length?`Quedan ${pend.length}`:'Todo cogido'}</span></header><div class="shop-body">${body}</div><footer><button type="button" class="btn sec" data-act="shopModeClose">Salir</button>${done.length?`<button type="button" class="btn" data-act="shopModeEnd">Terminar (${done.length})</button>`:''}</footer>`;
+ return`<header><b>${esc(listName(L))}</b><span role="status">${pend.length?`Quedan ${pend.length}`:'Todo cogido'}</span></header><div class="shop-body">${body}</div><footer><button type="button" class="btn sec" data-act="shopModeClose">Salir</button><button type="button" class="btn sec shop-scan" data-act="scanProduct" aria-label="Escanear código de barras">🔎 Escanear</button>${done.length?`<button type="button" class="btn" data-act="shopModeEnd">Terminar (${done.length})</button>`:''}</footer>`;
 }
 // Se vuelve a pintar con cada cambio (también los de la otra persona), sin mover la lista de sitio
 function shopModeDraw(){

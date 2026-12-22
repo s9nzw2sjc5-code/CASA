@@ -18,7 +18,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
    S.pantry=[{id:'y',name:'Yogures',n:2,u:'ud',exp:addDays(today(),1)},{id:'auto',name:'Sal gorda',n:0,u:'ud',auto:true}];
    S.items=[{id:'mid',name:MC.byId.get('5044')[1],mid:'5044'},{id:'mano',name:'Leche semidesnatada'},{id:'raro',name:'Xyzzy <b>'}].map(i=>({listId:'super',section:'Otros',qty:'',units:1,done:false,...i}));save()});
   // «En casa» no se ve, aunque el móvil la tuviera abierta; en su sitio, subir tique
-  assert.deepEqual(await p.locator('.ck-tabs button').evaluateAll(b=>b.map(x=>x.dataset.v||x.dataset.act)),['lista','productos','ckTicket']);
+  assert.deepEqual(await p.locator('.ck-tabs button').evaluateAll(b=>b.map(x=>x.dataset.v||x.dataset.act)),['lista','productos','lidl','ckTicket']);
   assert.equal(await p.locator('.pantry-card,.ck-home,.ck-home-b').count(),0);
   let chooser=p.waitForEvent('filechooser');await p.locator('.ck-tabs [data-act=ckTicket]').click();await chooser;
   await p.locator('.ck-tabs [data-v=lista]').click();chooser=p.waitForEvent('filechooser');await p.locator('.ck-tabs [data-act=ckTicket]').click();await chooser;

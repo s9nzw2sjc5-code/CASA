@@ -27,6 +27,6 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898733+github-actions[bot]@users.noreply.github.com'
-          git add casa/lidl.json
+          git add casa/lidl.json casa/lidl-visto.json
           # Por si «Precios de Mercadona» ha subido algo mientras tanto
           git diff --cached --quiet || (git commit -m 'Ofertas de Lidl actualizadas' && git pull --rebase && git push)
