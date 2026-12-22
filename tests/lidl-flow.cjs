@@ -126,7 +126,7 @@ const fixture = {
     // Las pestañas de Compras caben en una fila, en todas ellas
     await p.setViewportSize({ width: 390, height: 844 });
     for (const tab of ["lista", "productos", "lidl", "despensa"]) {
-      await p.evaluate((t) => { ui.ckTab = t; render(); }, tab);
+      await p.evaluate((t) => { S.cook.homeTab = true; ui.ckTab = t; render(); }, tab);
       assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll(".ck-tabs .chip")].map((c) => Math.round(c.getBoundingClientRect().top))).size), 1, tab + ": una sola fila");
     }
 

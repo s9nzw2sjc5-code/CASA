@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route('https://**/*',r=>r.abort());await p.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.claude={use:async()=>null}'}));
   await p.goto(`http://127.0.0.1:${server.address().port}/casa/`,{waitUntil:'domcontentloaded'});
-  await p.evaluate(async()=>{await loadMC();ui.view='compras';ui.ckTab='despensa';ui.me='yo';S.pantry=Array.from({length:20},(_,i)=>({id:'p'+i,name:'Producto '+i,n:1,u:'ud',loc:i<15?'Despensa':'Nevera'}));S.items=[];save();render()});
+  await p.evaluate(async()=>{await loadMC();ui.view='compras';ui.ckTab='despensa';S.cook={...S.cook,homeTab:true};ui.me='yo';S.pantry=Array.from({length:20},(_,i)=>({id:'p'+i,name:'Producto '+i,n:1,u:'ud',loc:i<15?'Despensa':'Nevera'}));S.items=[];save();render()});
   // Barra de la cesta: pegada justo encima del menú mientras se desplaza
   const gap=await p.evaluate(()=>{const bar=document.querySelector('.ck-cartbar').getBoundingClientRect(),app=document.querySelector('#app').getBoundingClientRect();return app.bottom-bar.bottom});
   assert(gap>=0&&gap<12,'cesta a '+gap+'px del borde de abajo');

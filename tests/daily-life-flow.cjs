@@ -614,7 +614,7 @@ const { chromium } = require("playwright"),
       "PASS backup creation, JSON export, real file import, restore and automatic restore point",
     );
     // Exercise every visible navigation section and registered action on mobile/desktop.
-    const panels = ["lista", "productos", "despensa"];
+    const panels = ["lista", "productos"];
     for (const width of [320, 390, 1280]) {
       await p.setViewportSize({ width, height: 844 });
       for (const theme of ["light", "dark"]) {

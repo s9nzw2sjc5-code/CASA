@@ -191,6 +191,8 @@ function receiptReviewIssues(ov,t,source){
     const byKg=ov.querySelector(`[data-measure="${index}"]`).value==='kg';ov.querySelector(`[data-row-quantity="${index}"]`).textContent=qty>0?String(qty).replace('.',',')+(byKg?' kg':' ud'):'Sin cantidad';ov.querySelectorAll(`[data-qty-row="${index}"]`).forEach(b=>{b.hidden=byKg;if(b.dataset.qtyStep==='-1')b.disabled=!(qty>1)});
     ov.querySelector(`[data-quantity-label="${index}"]`).textContent=qty>0?'Cantidad':'Cantidad sin leer';
     ov.querySelector(`[data-row-price="${index}"]`).textContent=Number.isFinite(price)?eur(price):'Sin leer';ov.querySelector(`[data-row-name="${index}"]`).textContent=ov.querySelector(`[data-nm="${index}"]`).value||'Artículo '+(index+1);
+    // Si se corrige el nombre, la foto de antes ya no vale
+    const photo=ov.querySelector(`[data-row-photo="${index}"]`);if(photo&&photo.dataset.name!==ov.querySelector(`[data-nm="${index}"]`).value){photo.nextElementSibling.hidden=false;photo.remove()}
     const button=ov.querySelector(`[data-validate-line="${index}"]`);button.disabled=!selected;button.setAttribute('aria-label','Listo: '+ov.querySelector(`[data-nm="${index}"]`).value);ov.querySelector(`[data-line-validation="${index}"]`).textContent=validated?'Cambios revisados':'';
     ov.querySelector(`label[for="tkUnitPrice${index}"]`).textContent=ov.querySelector(`[data-measure="${index}"]`).value==='kg'?'Precio por kg':'Precio por unidad';
     const unit=receiptFieldNumber(ov.querySelector(`[data-unitpr="${index}"]`)),expected=Math.round(qty*unit*100)/100,calculated=ov.querySelector(`[data-use-calculated="${index}"]`);

@@ -259,6 +259,8 @@ function addToPantry(i){
   if(!n){if(!(x.n>0))setPantryPresent(x,i.units||1);else x.at=today();return true}x.n=Math.round((x.n+n)*10)/10;x.full=Math.max(x.full||0,x.n);x.at=today();return true;
 }
 function autoPantry(){
+  // Con «En casa» quitada, lo que hay apuntado no está al día: no añade nada solo a la lista
+  if(!homeTabOn())return 0;
   let c=0;const L=S.lists.find(l=>l.id==='super')||S.lists[0];
   (S.pantry||[]).forEach(x=>{if(x.auto&&pantryLow(x)&&x.snooze!==today()&&!pantryShoppingItem(x,L.id)){S.items.push(pantryItem(x,L.id));c++}});
   if(c)save();return c;
@@ -446,10 +448,10 @@ const CK_CATEMO={'Aceite, especias y salsas':'🫒','Agua y refrescos':'🥤','A
 function vCocina(){
   loadMC();
   let tab=ui.ckTab||'productos';if(tab==='menu'||tab==='lista'||tab==='recetas')tab='productos';
-  if(tab==='lidl'&&!lidlTabOn())tab='productos';
+  if(tab==='lidl'&&!lidlTabOn()||tab==='despensa'&&!homeTabOn())tab='productos';
   // Se abre desde el engranaje de Hoy: no es una pestaña más
   if(tab==='ajustes')return`<button class="tz-back" data-act="tab" data-v="hoy"><span aria-hidden="true">←</span> Hoy</button><h1>Supermercados y precios</h1><p class="sub">Dónde compráis y de dónde salen los precios</p>`+vCkAjustes();
-  const sub={lidl:'Ofertas de Lidl',productos:'Elige qué va a la cesta y qué tienes en casa',despensa:'Tus productos de un vistazo'}[tab];
+  const sub={lidl:'Ofertas de Lidl',productos:homeTabOn()?'Elige qué va a la cesta y qué tienes en casa':'Elige qué va a la cesta',despensa:'Tus productos de un vistazo'}[tab];
   let h=`<h1>${tab==='despensa'?'En casa':'Compras'}</h1><p class="sub">${sub||''}</p>`;
   h+=ckSubTabs();
   h+=({lidl:vCkLidl,productos:vCkProductos,despensa:vCkDespensa}[tab]||vCkProductos)();
@@ -458,9 +460,11 @@ function vCocina(){
 // Pestañas dentro de Compras
 // La pestaña de ofertas de Lidl está oculta salvo que se active en ⚙️ Ajustes › Supermercados y precios (el código y la lista Lidl se conservan)
 const lidlTabOn=()=>!!(S.cook&&S.cook.lidlTab);
+// «En casa» también está oculta de serie (no estaba al día). Sus datos se conservan y los avisos de caducidad siguen usándolos
+const homeTabOn=()=>!!(S.cook&&S.cook.homeTab);
 function ckSubTabs(){
-  const tab=ui.ckTab||'lista',tabs=[['lista','📝 Lista'],['productos','🛍️ Productos'],['lidl','🟡 Lidl'],['despensa','🏠 En casa']].filter(([k])=>k!=='lidl'||lidlTabOn());
-  return`<div class="chips ck-tabs" style="--ck-n:${tabs.length}">${tabs.map(([k,l])=>`<button class="chip ${tab===k?'on':''}" data-act="ckTab" data-v="${k}"><span class="ck-tab-icon" aria-hidden="true">${l.split(' ')[0]}</span><span>${l.split(' ').slice(1).join(' ')}</span></button>`).join('')}</div>`;
+  const tab=ui.ckTab||'lista',tabs=[['lista','📝 Lista'],['productos','🛍️ Productos'],['lidl','🟡 Lidl'],['despensa','🏠 En casa']].filter(([k])=>k==='lidl'?lidlTabOn():k==='despensa'?homeTabOn():true);
+  return`<div class="chips ck-tabs" style="--ck-n:${tabs.length+1}">${tabs.map(([k,l])=>`<button class="chip ${tab===k?'on':''}" data-act="ckTab" data-v="${k}"><span class="ck-tab-icon" aria-hidden="true">${l.split(' ')[0]}</span><span>${l.split(' ').slice(1).join(' ')}</span></button>`).join('')}<button class="chip ck-tk" data-act="ckTicket"><span class="ck-tab-icon" aria-hidden="true">🧾</span><span>Subir tique</span></button></div>`;
 }
 function cartBar(){
   const ci=cartItems(),t=cartTotal();
@@ -473,9 +477,9 @@ function prodCard(p){
     <div class="ck-ci">${fv?`<button class="link" style="width:100%;height:100%" data-act="habitSchedule" data-v="${p.id}" data-lid="${esc(cartList())}" aria-label="Ver habitual ${esc(p.name)}">`:''}${p.img?`<img src="https://prod-mercadona.imgix.net/images/${p.img}?fit=contain&h=480&w=480" alt="" loading="eager">`:''}${fv?'</button>':''}</div>
     <div class="ck-cp">${prev?`<s>${eur(prev)}</s> `:''}<b class="${prev?'red':''}">${eur(p.price)}</b><small>/${p.d==='ud'&&p.size>1?'pack':'ud'}</small></div>
     <div class="ck-cn">${esc(p.name)}</div><small class="ck-cs">${esc(p.pack)} ${prodSize(p)}${p.ref?' · '+eur(p.ref)+'/'+esc(p.refFmt):''}</small>
-    ${x?`<small class="ck-home">🏠 En casa: ${x.n>0?fmtAmt(x.n,x.u):'agotado'}</small>`:''}
+    ${x&&homeTabOn()?`<small class="ck-home">🏠 En casa: ${x.n>0?fmtAmt(x.n,x.u):'agotado'}</small>`:''}
     <div class="ck-ca">${u?`<button class="ck-st" data-act="cartStep" data-id="${p.id}" data-v="-1" aria-label="Quitar uno">${u>1?'−':'🗑'}</button><b class="ck-u">${u}</b><button class="ck-st plus" data-act="cartStep" data-id="${p.id}" data-v="1" aria-label="Añadir otro">+</button>`
-      :`<button class="ck-add" data-act="cartStep" data-id="${p.id}" data-v="1">🛒 Cesta</button>`}<button class="ck-home-b" data-act="homeAdd" data-id="${p.id}" aria-label="Lo tengo en casa" title="Lo tengo en casa">🏠+</button></div></div>`;
+      :`<button class="ck-add" data-act="cartStep" data-id="${p.id}" data-v="1">🛒 Cesta</button>`}${homeTabOn()?`<button class="ck-home-b" data-act="homeAdd" data-id="${p.id}" aria-label="Lo tengo en casa" title="Lo tengo en casa">🏠+</button>`:''}</div></div>`;
 }
 const CK_HIDECAT=/Mascotas|Maquillaje|Bebé/;
 // Novedades: lo que Mercadona marca como nuevo en el almacén de nuestro código postal
@@ -547,7 +551,7 @@ function productSearchHTML(){
       const fv=favKeys(cartList()).filter(k=>MC.byId.has(k)),rec=[...new Set([...cartItems().map(i=>i.mid),...(ck().usual||[]),...(S.pantry||[]).map(x=>x.mid)].filter(id=>id&&MC.byId.has(id)&&!fv.includes(id)))];
       if(fv.length)h+=`<h2>⭐ Tus habituales</h2><div class="ck-grid">${fv.map(id=>prodCard(prod(MC.byId.get(id)))).join('')}</div>`;
       else h+=`<p class="hint ck-help">Marca con <b>☆</b> los productos que compras siempre y los tendrás aquí y en la lista de Compras.</p>`;
-      a=rec.map(id=>prod(MC.byId.get(id)));title=a.length?'Recientes y en casa':'';
+      a=rec.map(id=>prod(MC.byId.get(id)));title=a.length?(homeTabOn()?'Recientes y en casa':'Recientes'):'';
       if(!fv.length&&!a.length)return h+`<div class="empty" style="margin-top:12px">Busca arriba o elige una sección para empezar.</div>`;
     }else if(cat==='higiene'){
       a=MC.p.filter(p=>/Cuidado|Fitoterapia|Maquillaje/.test(MC.cats[p[8]]||'')).map(prod);title='Higiene y cuidado personal';
@@ -561,7 +565,7 @@ function productSearchHTML(){
       a=MC.p.filter(p=>sub!=null?(p[12]||[]).includes(sub):p[8]===ci||(p[12]||[]).some(s2=>MC.subs[s2]&&MC.subs[s2][0]===ci)).map(prod);
     }
   }
-  h+=`<p class="hint ck-help">🛒 a la lista de Compras · 🏠+ ya lo tengo en casa · ☆ habitual</p>`;
+  h+=`<p class="hint ck-help">🛒 a la lista de Compras${homeTabOn()?' · 🏠+ ya lo tengo en casa':''} · ☆ habitual</p>`;
   if(title)h+=`<h2>${esc(title)}</h2>`;
   if(!a.length)return h+`<div class="empty" style="margin-top:12px">Nada por aquí.</div>`;
   const n=ui.prodN||40;
@@ -744,12 +748,13 @@ function vCkAjustes(){
   let h=`<h2>Precios de Mercadona</h2><div class="empty" style="text-align:left">${MC?`${MC.p.length.toLocaleString('es-ES')} productos con los precios de la tienda online de Mercadona para el CP <b>${esc(MC.cp||'18210')}</b> (almacén ${esc(MC.wh)}), del <b>${mcDate()}</b>. Se actualizan solos cada mañana.${mcFresh()?'':' <b>⚠️ Están desactualizados.</b>'}<br><br>Precios con «≈» = estimación. Lo gastado de verdad solo sale de lo que apuntáis o de los tiques.`:'Cargando precios…'}</div>
   <h2>Dónde compro</h2><p class="hint" style="margin-top:-4px">Al terminar la compra eliges dónde habéis comprado y lo que habéis pagado: se guardará en el historial de compras.</p><div class="ck-wrap">${c.stores.map((x,i)=>`<button class="chip ${x==='Mercadona'?'on':''}" data-act="ckStoreDel" data-v="${i}">${esc(x)}${x==='Mercadona'?'':' ✕'}</button>`).join('')}<button class="chip add" data-act="ckStoreNew">+ Supermercado</button></div>
   <h2>Ofertas de Lidl</h2><label class="row ck-lidl-toggle"><div class="row-main">Mostrar Lidl en Compras<br><small class="hint">La pestaña de ofertas 🟡 Lidl y la lista Lidl. Ocultas no se borra nada.</small></div><input type="checkbox" data-act="ckLidlTab" ${lidlTabOn()?'checked':''} aria-label="Mostrar la pestaña de ofertas de Lidl"></label>
+  <h2>En casa</h2><label class="row ck-lidl-toggle"><div class="row-main">Mostrar «En casa» en Compras<br><small class="hint">Lo que tenéis en la despensa, la nevera y el congelador. Oculta no se borra nada.</small></div><input type="checkbox" data-act="ckHomeTab" ${homeTabOn()?'checked':''} aria-label="Mostrar la pestaña En casa"></label>
   ${Object.values(S.prices||{}).filter(e=>e.use!==false).length?`<h2>Precios de otros súper</h2>`+ul(Object.values(S.prices).filter(e=>e.use!==false).sort((a,b)=>a.name.localeCompare(b.name,'es')).map(e=>`<li class="row"><div class="row-main" data-act="ckPrice" data-v="${esc(e.name)}"><div class="row-title">${esc(e.name)}</div><div class="row-meta"><span>🏪 ${esc(e.store)}</span><span>${parse(e.at).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</span></div></div><span class="row-side">${eur(e.price)}${e.qtxt?' / '+esc(e.qtxt):e.n?' / '+(e.d==='ud'?e.n+' ud':fmtAmt(e.n,'g')):''}</span></li>`)):''}
 `;
   return h;
 }
 
-// Presupuesto de compra (en Lista › Gastos)
+// Presupuesto de compra (se abre desde la tarjeta de arriba de la Lista)
 function budgetSheet(){
   const num=v=>{const n=parseFloat(String(v).replace(',','.'));return n>0?Math.round(n*100)/100:0};
   return sheet('🎯 Presupuesto de compra',`<p class="hint">Opcional. Déjalo vacío para ver solo lo gastado.</p><div class="grid2"><div><label for="ckBudgetW">Por semana (€)</label><input class="field" id="ckBudgetW" type="number" inputmode="decimal" min="0" step="5" value="${budgetW()||''}" placeholder="—"></div><div><label for="ckBudgetM">Por mes (€)</label><input class="field" id="ckBudgetM" type="number" inputmode="decimal" min="0" step="10" value="${ck().budgetM||''}" placeholder="—"></div></div>`,{autoFocus:false,onSave:ov=>{const w=num(val(ov,'ckBudgetW')),m=num(val(ov,'ckBudgetM'));S.cook={...(S.cook||{}),budgetW:w,budgetM:m};save();toast('Presupuesto guardado')}});
@@ -1045,22 +1050,33 @@ function weekRow(){
   const w=spentWeek(),b=budgetW(),pct=b?w/b*100:0,st=!b?'':pct>100?'over':pct>=85?'near':'ok';
   return`<button class="ck-week ${st}" data-act="ckBuys"><span class="ck-wk-t"><small>📅 Gastado esta semana</small><b>${eur(w)}</b></span><span class="ck-wk-r">${b?(w<=b?'Quedan '+eur(b-w)+'<br>de '+eur0(b):'Te has pasado<br>'+eur(w-b)):'Sin presupuesto<br>semanal'}</span>${b?`<span class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></span>`:''}${st==='near'?'<small class="ck-mwarn">⚠️ Cerca del presupuesto de la semana</small>':st==='over'?'<small class="ck-mwarn">⛔ Presupuesto de la semana superado</small>':''}</button>`;
 }
+// Arriba de la Lista: lo gastado este mes y el presupuesto
+function monthCard(){
+  const m=monthKey(),spent=spentIn(m),b=+ck().budgetM||0,pct=b?spent/b*100:0,st=!b?'':pct>100?'over':pct>=85?'near':'ok',name=monthName(m).split(' ')[0];
+  return`<section class="mes-card ${st}" data-month-budget aria-label="Presupuesto de ${name}"><button type="button" class="mes-main" data-act="ckBuys"><small>💶 Gastado en ${name}</small><span><b>${eur(spent)}</b>${b?` de ${eur0(b)}`:''}</span></button><button type="button" class="mes-side" data-act="ckBudget">${b?`<b>${spent<=b?'Quedan '+eur(b-spent):'Os pasáis '+eur(spent-b)}</b><small>✏️ Presupuesto</small>`:'<b>🎯 Poner presupuesto</b>'}</button>${b?`<div class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></div>`:''}</section>`;
+}
 function moneyCard(){
-  const c=ck(),m=monthKey(),spent=spentIn(m),b=+c.budgetM||0;
-  const pct=b?spent/b*100:0,st=!b?'':pct>100?'over':pct>=85?'near':'ok';
   return`<div class="ck-money">
-    <button class="ck-mc wide ${st}" data-act="ckBuys"><small>💶 Gastado este mes</small><b>${eur(spent)}</b><span>${b?(spent<=b?'Quedan '+eur(b-spent)+' de '+eur0(b):'Te has pasado '+eur(spent-b)):monthName(m)}</span></button>
-    ${b?`<div class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></div>${st==='near'?'<small class="ck-mwarn">⚠️ Os acercáis al presupuesto del mes</small>':st==='over'?'<small class="ck-mwarn">⛔ Presupuesto del mes superado</small>':''}`:''}
     ${weekRow()}
-    <div class="ck-mbtns"><button class="btn sec" data-act="ckSpend">+ Gasto de compra</button><button class="btn sec" data-act="ckTicket">🧾 Tique</button><button class="btn sec" data-act="ckBuys">📚 Historial de compras</button><button class="btn sec" data-act="ckBudget">🎯 Presupuesto</button></div>
+    <div class="ck-mbtns"><button class="btn sec" data-act="ckSpend">+ Gasto de compra</button><button class="btn sec" data-act="ckBuys">📚 Historial de compras</button></div>
   </div>`;
 }
+// Foto de un artículo de la lista o del tique: la suya o, si se escribió a mano, la de un producto de Mercadona con ese nombre (orientativa)
+let itemPhotoMemo={mc:null,by:new Map()};
+function itemPhoto(i){
+  const own=itemImg(i);if(own)return{path:own,label:i.name};
+  if(!MC)return null;
+  if(itemPhotoMemo.mc!==MC)itemPhotoMemo={mc:MC,by:new Map()};
+  const key=norm(i.name)+'|'+((S.prodMap||{})[norm(i.name)]||''),by=itemPhotoMemo.by;
+  if(!by.has(key))by.set(key,pantryPhoto({name:i.name}));
+  return by.get(key);
+}
 function itemRow(i){
-  const img=itemImg(i),u=i.units||1;
+  const ph=itemPhoto(i),u=i.units||1;
   const meta=[!i.mid&&i.qty?esc(i.qty):'',i.mid&&i.qty?esc(i.qty.replace(/^\d+ × /,'')):'',i.store?'🏪 '+esc(i.store):'',i.by&&!/^(Menú|Despensa)$/.test(i.by)?'pidió '+esc(i.by):'',i.done&&i.doneAt?'✓ '+(i.doneBy?esc(i.doneBy)+' ':'')+hhmm(i.doneAt):''].filter(Boolean);
   return`<li class="row ck-it ${i.done?'is-done':''}">
     <button class="check sq ${i.done?'on':''}" data-act="toggleItem" data-id="${i.id}" aria-label="${i.done?'Desmarcar':'Tachar'} ${esc(i.name)}"></button>
-    ${img?`<img class="ck-ith" src="${imgUrl(img,96)}" alt="" loading="eager">`:`<span class="ck-ith ck-ith0">${i.auto?'🔁':'🛒'}</span>`}
+    ${ph?`<img class="ck-ith" data-habit-img src="${esc(imgUrl(ph.path,96))}" alt="" title="${esc(ph.label)}" loading="eager">`:''}<span class="ck-ith ck-ith0" ${ph?'hidden':''} aria-hidden="true">${i.auto?'🔁':'🛒'}</span>
     <div class="row-main" data-act="editItem" data-id="${i.id}"><div class="row-title">${esc(i.name)}${isFav(i.mid||'n:'+i.name,i.listId)?' <span class="ck-star">★</span>':''}</div>${meta.length?`<div class="row-meta">${meta.map(m=>`<span>${m}</span>`).join('')}</div>`:''}
       <div class="ck-irow">${i.done?`<span class="ck-u2">${u} ud</span>`:`<button class="ck-st sm" data-act="itemStep" data-id="${i.id}" data-v="-1" aria-label="${u>1?'Uno menos':'Quitar'}">${u>1?'−':'🗑'}</button><b class="ck-u2">${u}</b><button class="ck-st sm plus" data-act="itemStep" data-id="${i.id}" data-v="1" aria-label="Uno más">+</button>`}<span class="ck-ipr">${i.price?'≈ '+eur(i.price):''}</span></div></div></li>`;
 }
@@ -1139,7 +1155,7 @@ function shoppingReminderCard(){
   // Sin nada que proponer no ocupa sitio: solo el enlace para ver y ajustar lo que va aprendiendo
   if(!suggestions.length)return stats.products?`<button type="button" class="shopping-learning-link" data-act="ckSuggestLearn">Cada cuánto compráis cada cosa · ver y ajustar</button>`:'';
   return `<details class="card shopping-suggestions" data-shopping-suggestions ${open?'open':''}>${title}<p class="hint">Según tus tickets y las compras guardadas. Comprueba si te queda.</p><div class="shopping-suggestion-list">${suggestions.map(x=>{
-    const info=shoppingSuggestionInfo(x);return `<article class="shopping-suggestion" data-suggestion-card="${esc(x.key)}"><button type="button" class="shopping-suggestion-main" data-act="ckSuggest" data-v="settings" data-key="${esc(x.key)}" data-lid="${esc(cartList())}" aria-label="Ajustar recomendación de ${esc(info.name)}">${shoppingSuggestionPhoto(info)}<span><strong>${esc(info.name)}</strong><small>${x.custom?'Recordatorio cada':'Lo compras aproximadamente cada'} ${x.interval} días · ${x.referenceOnly?'fecha de referencia':'última compra'} hace ${x.elapsed} días</small><em>${x.inInventory?'Figura en casa: comprueba si queda':x.confidence==='initial'?'Primer patrón: aún hay pocas compras':x.count+' compras en días distintos'}</em></span></button><div class="shopping-suggestion-actions"><button type="button" class="btn" data-act="ckSuggest" data-v="add" data-key="${esc(x.key)}" data-lid="${esc(cartList())}">+ Añadir${x.suggestedUnits>1?' '+x.suggestedUnits:''}</button><button type="button" class="btn sec" data-act="ckSuggest" data-v="have" data-key="${esc(x.key)}" data-lid="${esc(cartList())}">Todavía tengo</button><button type="button" class="link" data-act="ckSuggest" data-v="skip" data-key="${esc(x.key)}" data-lid="${esc(cartList())}">Hoy no</button></div></article>`
+    const info=shoppingSuggestionInfo(x);return `<article class="shopping-suggestion" data-suggestion-card="${esc(x.key)}"><button type="button" class="shopping-suggestion-main" data-act="ckSuggest" data-v="settings" data-key="${esc(x.key)}" data-lid="${esc(cartList())}" aria-label="Ajustar recomendación de ${esc(info.name)}">${shoppingSuggestionPhoto(info)}<span><strong>${esc(info.name)}</strong><small>${x.custom?'Recordatorio cada':'Lo compras aproximadamente cada'} ${x.interval} días · ${x.referenceOnly?'fecha de referencia':'última compra'} hace ${x.elapsed} días</small><em>${x.inInventory&&homeTabOn()?'Figura en casa: comprueba si queda':x.confidence==='initial'?'Primer patrón: aún hay pocas compras':x.count+' compras en días distintos'}</em></span></button><div class="shopping-suggestion-actions"><button type="button" class="btn" data-act="ckSuggest" data-v="add" data-key="${esc(x.key)}" data-lid="${esc(cartList())}">+ Añadir${x.suggestedUnits>1?' '+x.suggestedUnits:''}</button><button type="button" class="btn sec" data-act="ckSuggest" data-v="have" data-key="${esc(x.key)}" data-lid="${esc(cartList())}">Todavía tengo</button><button type="button" class="link" data-act="ckSuggest" data-v="skip" data-key="${esc(x.key)}" data-lid="${esc(cartList())}">Hoy no</button></div></article>`
   }).join('')}</div><button type="button" class="shopping-learning-link" data-act="ckSuggestLearn">Aprendiendo de ${stats.purchases} compras · ver y ajustar</button></div></details>`;
 }
 function shoppingSuggestionPreference(x,patch){
@@ -1188,7 +1204,7 @@ function shoppingLearningSheet(){
 function vCompras(){
   loadMC();
   const L=curList(),items=S.items.filter(i=>i.listId===L.id),pend=items.filter(i=>!i.done),dn=items.filter(i=>i.done),total=items.reduce((n,i)=>n+(Number(i.price)||0),0);
-  let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs();
+  let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs()+monthCard();
   h+=`<div class="chips shop-lists">${shownLists().map(l=>`<button class="chip ${l.id===L.id?'on':''}" data-act="pickList" data-v="${l.id}">${esc(listName(l))}</button>`).join('')}<button class="chip add" data-act="newList">+ Lista</button><button class="chip add" data-act="editList" data-id="${L.id}" aria-label="Editar la lista ${esc(listName(L))}">✏️ Editar</button></div>`;
   h+=`<div class="shop-current"><div><small>Cesta actual · estimación</small><strong>≈ ${eur(total)}</strong>${dn.length?`<small>En el carro: ${eur(dn.reduce((n,i)=>n+(Number(i.price)||0),0))}</small>`:''}</div>${dn.length?`<button class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div>`;
   if(items.length)h+='<button type="button" class="btn shop-go" data-act="shopMode">🛒 Modo compra</button>';
@@ -1199,10 +1215,10 @@ function vCompras(){
   const secs=[...S.sections,...new Set(items.map(i=>i.section).filter(s=>s&&!S.sections.includes(s)))],rows=[];
   secs.forEach(sec=>{const group=items.filter(i=>(i.section||'Otros')===sec);if(group.length){rows.push(`<li class="sec-head">${esc(sec)} · ${group.length}</li>`);rows.push(...group.map(itemRow))}});
   h+=rows.length?`<div class="shop-product-list">${ul(rows)}</div>`:'<div class="empty">Lista vacía. Añade productos o elige tus habituales.</div>';
-  if(dn.length)h+='<p class="hint">Al terminar, puedes subir el ticket para comprobar la compra y actualizar lo que hay en casa.</p>';
+  if(dn.length)h+='<p class="hint">Al terminar, puedes subir el ticket para comprobar la compra y apuntar el gasto.</p>';
 
   const expanded=$('#app [data-shop-money]')?.open;
-  h+=`<details class="shop-money" data-shop-money ${expanded?'open':''}><summary>💶 Gastos · ${eur0(spentIn(monthKey()))} este mes</summary>${moneyCard()}</details>`;
+  h+=`<details class="shop-money" data-shop-money ${expanded?'open':''}><summary>📚 Semana e historial de gastos</summary>${moneyCard()}</details>`;
   // Los tiques a medias se ven siempre, aunque Gastos esté plegado
   return h+pendingReceiptsHTML()+shopLaterSection(L);
 }
@@ -1472,7 +1488,7 @@ function ticketLinePlan(a,store,inventory){
   const amount=a.kg?a.kg*1000:p?p.size*a.units:q?q.n*a.units:a.units;
   const unit=a.kg?'g':p?p.d==='ud'?'ud':p.fmt==='l'?'ml':'g':q?q.d==='ud'?'ud':/^(l|ml|cl)$/.test(q.raw)?'ml':'g':'ud';
   const nonFood=/\b(bolsa(s)? plastico|bolsa(s)? papel|descuento|cupon)\b/.test(norm(a.name))||a.price<=0;
-  return {mid:p?p.id:'',amount,unit,packSize:p?p.size:1,packLabel:p?prodSize(p):'1 ud',category:p?p.cat:'',packUnit:p?(p.d==='ud'?'ud':p.fmt==='l'?'ml':'g'):'',loc:p?defLoc(p):'Despensa',weight:existing?unitW(existing.name)||0:0,inventory:nonFood?'':inventory===undefined?existing?existing.id:possible.length>1?'':'new':inventory,confident:nonFood||(!!p&&sameName.length<=1&&(!existing||sameName.length===1)),ambiguous:possible.length>1,label:p?p.name:'Producto sin envase identificado: confirmar cantidad'};
+  return {mid:p?p.id:'',amount,unit,packSize:p?p.size:1,packLabel:p?prodSize(p):'1 ud',category:p?p.cat:'',packUnit:p?(p.d==='ud'?'ud':p.fmt==='l'?'ml':'g'):'',loc:p?defLoc(p):'Despensa',weight:existing?unitW(existing.name)||0:0,inventory:nonFood?'':inventory===undefined?existing?existing.id:possible.length>1?'':'new':inventory,confident:nonFood||(!!p&&sameName.length<=1&&(!existing||sameName.length===1)),ambiguous:possible.length>1&&homeTabOn(),label:p?p.name:'Producto sin envase identificado: confirmar cantidad'};
 }
 function prepareTicket(t){return {...t,lines:t.lines.map(l=>{const alias=S.cook?.receiptAliases?.[CasaReceipts.norm(t.store)+'|'+CasaReceipts.norm(l.originalName||l.name)],name=alias?.name||l.name;return {...l,originalName:l.originalName||l.name,name,nice:alias?name:l.nice||name,plan:ticketLinePlan({...l,name},t.store,l.plan?.inventory)}})}}
 async function receiptRemoteState(){
@@ -1598,9 +1614,9 @@ function ticketReview(t,text,opts={}){
   const candidates=(opts.candidates||S.buys||[]).filter(b=>b.date===t.date&&CasaReceipts.cents(b.total)===CasaReceipts.cents(t.total)&&(!t.store||!b.store||norm(b.store)===norm(t.store)));
   const photoBuy=opts.photoBuy||(t.imageHash?(S.buys||[]).find(b=>b.imageHash===t.imageHash&&b.ticket&&!b.voided&&!(b.date===t.date&&CasaReceipts.cents(b.total)===CasaReceipts.cents(t.total)&&norm(b.store)===norm(t.store))):null);
   const rows=t.lines.map((a,i)=>{
-    const {plan,credits,prior,matches,selected,unknown}=receiptLineDefaults(a,t,pending),chooseShopping=matches.length>1&&!Array.isArray(a.plan?.shoppingIds),hasKg=a.reviewForm?.measure?a.reviewForm.measure==='kg':a.kg!==undefined,unitObserved=a.unitObserved===undefined?hasKg:a.unitObserved===true,stockScale=a.reviewForm?.perUnit??plan.amount/((hasKg?a.kg:a.units)||1);
+    const {plan,credits,prior,matches,selected,unknown}=receiptLineDefaults(a,t,pending),chooseShopping=matches.length>1&&!Array.isArray(a.plan?.shoppingIds),ph=itemPhoto({name:a.nice||a.name||'',mid:plan.mid}),hasKg=a.reviewForm?.measure?a.reviewForm.measure==='kg':a.kg!==undefined,unitObserved=a.unitObserved===undefined?hasKg:a.unitObserved===true,stockScale=a.reviewForm?.perUnit??plan.amount/((hasKg?a.kg:a.units)||1);
     return `<details class="ck-tl receipt-product" data-receipt-row="${i}" data-validation-required="${!!(a.reviewRequired||unknown||a.readConfidence<.9)}" data-line-validated="${!!a.lineValidated}" data-read-confirmed="${!!a.lineValidated}" data-edited-fields="${esc(JSON.stringify(a.editedFields||[]))}" data-unit-observed="${unitObserved}" data-unmatched-correction="${!!a.unmatchedCorrection}" data-confirmed-key="${esc(a.confirmedKey||'')}" data-default-measure="${a.reviewForm?.defaultMeasure||(hasKg?'kg':'ud')}" data-default-stock-scale="${a.reviewForm?.defaultStockScale??stockScale}" data-default-stock-unit="${a.reviewForm?.defaultStockUnit||plan.unit}">
-      <summary><span class="receipt-row-index">${i+1}</span><span class="receipt-row-copy"><span data-row-name="${i}">${esc(a.nice||a.name||'Artículo sin nombre')}</span><small data-review-label="${i}"></small></span><span class="receipt-row-amount"><span class="receipt-quick-price"><input class="field" data-pr="${i}" id="tkLinePrice${i}" type="text" inputmode="decimal" autocomplete="off" aria-label="Importe de la línea ${i+1}" placeholder="Sin leer" value="${Number.isFinite(a.price)?String(a.price).replace('.',','):''}"><span>€</span></span><strong data-row-price="${i}" hidden></strong><span class="receipt-qty-step"><button type="button" data-qty-step="-1" data-qty-row="${i}" aria-label="Una unidad menos">−</button><small data-row-quantity="${i}"></small><button type="button" data-qty-step="1" data-qty-row="${i}" aria-label="Una unidad más">+</button></span></span><span class="receipt-row-chevron" aria-hidden="true">⌄</span></summary>
+      <summary>${ph?`<img class="receipt-row-photo" data-habit-img data-row-photo="${i}" data-name="${esc(a.nice||a.name)}" src="${esc(imgUrl(ph.path,96))}" alt="" title="${esc(ph.label)}" loading="lazy">`:''}<span class="receipt-row-index" ${ph?'hidden':''}>${i+1}</span><span class="receipt-row-copy"><span data-row-name="${i}">${esc(a.nice||a.name||'Artículo sin nombre')}</span><small data-review-label="${i}"></small></span><span class="receipt-row-amount"><span class="receipt-quick-price"><input class="field" data-pr="${i}" id="tkLinePrice${i}" type="text" inputmode="decimal" autocomplete="off" aria-label="Importe de la línea ${i+1}" placeholder="Sin leer" value="${Number.isFinite(a.price)?String(a.price).replace('.',','):''}"><span>€</span></span><strong data-row-price="${i}" hidden></strong><span class="receipt-qty-step"><button type="button" data-qty-step="-1" data-qty-row="${i}" aria-label="Una unidad menos">−</button><small data-row-quantity="${i}"></small><button type="button" data-qty-step="1" data-qty-row="${i}" aria-label="Una unidad más">+</button></span></span><span class="receipt-row-chevron" aria-hidden="true">⌄</span></summary>
       <div class="receipt-product-editor"><p class="receipt-line-issue" id="tkLineIssue${i}" data-line-issue="${i}" hidden></p>
       <label for="tkName${i}">Producto</label><input class="field" id="tkName${i}" data-nm="${i}" value="${esc(a.nice||a.name)}" autocomplete="off">
       <div class="receipt-line-fields"><div><label for="tkQuantity${i}" data-quantity-label="${i}">${unknown?'Cantidad sin leer':'Cantidad'}</label><input class="field" id="tkQuantity${i}" data-units="${i}" type="number" inputmode="decimal" min="0.001" step="any" placeholder="Ej.: 1" value="${hasKg?(unknown?'':a.kg??''):(unknown||!(a.units>0)?1:a.units)}"></div><div><label for="tkMeasure${i}">Medida</label><select class="field" id="tkMeasure${i}" data-measure="${i}">${opt([['ud','unidades'],['kg','kg']],hasKg?'kg':'ud')}</select></div></div>
@@ -1787,6 +1803,7 @@ const CK_ACT={
   ckSuggestLearn:()=>shoppingLearningSheet(),
   ckBuys:()=>buysSheet(),
   ckLidlTab:()=>{S.cook=S.cook||{};S.cook.lidlTab=!lidlTabOn();save();toast(S.cook.lidlTab?'Lidl visible en Compras':'Lidl oculto en Compras')},
+  ckHomeTab:()=>{S.cook=S.cook||{};S.cook.homeTab=!homeTabOn();save();toast(S.cook.homeTab?'«En casa» visible en Compras':'«En casa» oculta en Compras')},
   ckPendingReceipt:d=>ticketFlow({pendingId:d.id}),
   ckReceiptDraft:d=>resumeReceiptDraft(d.id),
   ckSpend:()=>spendSheet(),
