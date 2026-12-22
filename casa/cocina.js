@@ -1543,7 +1543,8 @@ async function commitTicket(t,options={},progress=()=>{}){
   progress('Comprobando que la compra ha quedado guardada…');
   try{verified=await receiptDeadline(docRef.getServer(),10000,'Verificación sin respuesta')}catch(e){throw new Error('La operación se ha enviado, pero falta confirmar el guardado. Reintenta este mismo ticket: su huella evita duplicarlo.')}
   const record=verified.exists&&(verified.data().buys||[]).find(b=>b.id===saved.result.id);
-  if(!record||record.date!==t.date||norm(record.store)!==norm(t.store)||CasaReceipts.cents(record.total)!==CasaReceipts.cents(t.total)||(!saved.result.duplicate&&record.receiptKey!==identity.key))throw new Error('No se ha podido verificar la compra. Reintenta el mismo tique antes de crear otro gasto.');
+  // Si ya estaba guardada, puede que luego se corrigiera su importe o su fecha: basta con que siga ahí
+  if(!record||record.voided||(!saved.result.duplicate&&(record.date!==t.date||norm(record.store)!==norm(t.store)||CasaReceipts.cents(record.total)!==CasaReceipts.cents(t.total)||record.receiptKey!==identity.key)))throw new Error('No se ha podido verificar la compra. Reintenta el mismo tique antes de crear otro gasto.');
   applyRemote(verified);mcCache.clear();
   return {...saved.result,weekly:spentWeek()};
 }

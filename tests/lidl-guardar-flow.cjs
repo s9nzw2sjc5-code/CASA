@@ -18,9 +18,9 @@ const root=path.resolve(__dirname,'..');
   await p.addInitScript(()=>{
    window.testWrites=0;window.testSets=0;window.testServerReads=0;window.testQueue=Promise.resolve();
    const snapshot=p=>({exists:p==='hogar/estado',metadata:{hasPendingWrites:false},data:()=>structuredClone(window.testState)});
-   const ref=p=>({get:async options=>{if(options?.source==='server')testServerReads++;if(!window.testState)window.testState=structuredClone(fresh());return snapshot(p)},onSnapshot:()=>()=>{},set:async()=>{testSets++;throw Error('Full document set is not allowed in this receipt test')}});
+   const ref=p=>({path:p,get firestore(){return fs},get:async options=>{if(options?.source==='server'&&p==='hogar/estado'&&window.testStale)return{...snapshot(p),data:()=>structuredClone(window.testStale)};if(options?.source==='server')testServerReads++;if(!window.testState)window.testState=structuredClone(fresh());return snapshot(p)},onSnapshot:()=>()=>{},set:async()=>{testSets++;throw Error('Full document set is not allowed in this receipt test')}});
    const fs={settings(){},doc:ref,collection:p=>({doc:id=>ref(p+'/'+id)}),runTransaction:async fn=>{
-    const work=testQueue.then(async()=>{let pending=null;const result=await fn({get:async r=>{if(window.testOffline)throw Error('offline');return snapshot('hogar/estado')},update:(r,patch)=>{pending=patch},set:(r,data)=>{testSets++;if(!window.testAllowNormalSet)throw Error('No full document replacement');pending=data}});if(pending){testState={...testState,...structuredClone(pending)};testWrites++}return result});testQueue=work.catch(()=>{});return work;
+    const work=testQueue.then(async()=>{let pending=null;const result=await fn({get:async r=>{if(window.testOffline)throw Error('offline');return snapshot('hogar/estado')},update:(r,patch)=>{pending=patch},set:(r,data)=>{testSets++;if(!window.testAllowNormalSet)throw Error('No full document replacement');pending=data}});if(pending){window.testStale=structuredClone(testState);testState={...testState,...structuredClone(pending)};testWrites++}return result});testQueue=work.catch(()=>{});return work;
    }};
    window.firebase={initializeApp(){},firestore:()=>fs,auth:()=>({onAuthStateChanged:fn=>{setTimeout(()=>fn({uid:'test-only',email:'test@example.invalid'}),0)}})};
   });
@@ -40,6 +40,8 @@ const root=path.resolve(__dirname,'..');
   assert.deepEqual(await p.evaluate(()=>testState.buys.map(b=>[b.total,b.items.map(i=>[i.name,i.price])])),[[7.58,[['Bolsa de compra',.15],['Arroz',1.88],['Mayonesa',3.49],['Descuento mayonesa',-.54],['Tomate',2.6]]]]);
   assert.deepEqual(await p.evaluate(()=>testState.pantry.filter(x=>x.id==='arroz').map(x=>[x.n,x.u])),[[500,'g']],'el arroz de la despensa no cambia');
   assert.equal(await p.evaluate(()=>receiptDrafts().length),0);
+  // Reintentar un tique que ya se guardó (y cuyo importe se corrigió después) no falla ni lo duplica
+  assert.deepEqual(await p.evaluate(async text=>{testState.buys[0].total=7.5;const r=await commitTicket(receiptFromText(text,{}));testState.buys[0].total=7.58;return[r.duplicate,testState.buys.length]},text),[true,1]);
   await p.evaluate(()=>document.querySelectorAll('.overlay').forEach(o=>o.remove()));
   // Tickets por terminar: el que sobra se quita (y se puede deshacer) sin tocar las compras
   await p.evaluate(async([text])=>{for(const [date,hash] of [['','a'],['2026-11-05','b'],['2026-11-04','b']])await receiptKeepDraft({...receiptFromText(text,{}),date,imageHash:hash});ui.view='compras';ui.ckTab='lista';render()},[text]);

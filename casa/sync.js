@@ -99,7 +99,9 @@
   };
   const wrapDoc=ref=>({
     id:ref.id,
-    getServer:()=>ref.get({source:'server'}).catch(e=>{throw mapErr(e)}),
+    // El documento de la casa se está escuchando siempre, y entonces get({source:'server'}) puede devolver
+    // la copia anterior a lo que se acaba de guardar. Una transacción lee siempre del servidor.
+    getServer:()=>(ref.path==='hogar/estado'?ref.firestore.runTransaction(t=>t.get(ref)):ref.get({source:'server'})).catch(e=>{throw mapErr(e)}),
     get:()=>ref.get().catch(e=>{throw mapErr(e)}),
     set:d=>ref.set(d).catch(e=>{throw mapErr(e)}),
     delete:()=>ref.delete().catch(e=>{throw mapErr(e)}),
