@@ -1293,7 +1293,7 @@ function upcomingAppointments(t,days){
     S.tasks.filter(x=>x.date===d&&isRememberTask(x)).forEach(x=>out.push({k:d+(x.time||'99:99'),row:taskRow(x)}));
     S.reminders.filter(r=>!r.done&&!isRep(r)&&r.date===d).forEach(r=>out.push({k:d+(r.time||'99:99'),row:remRow(r)}));
     // Citas de Ringo con fecha apuntada, salvo las que ya están como evento ese día
-    S.pet.filter(x=>x.next===d&&!S.events.some(e=>e.petAppointment&&e.date===d&&(e.time||'')===(x.time||''))).forEach(x=>out.push({k:d+(x.time||'99:99'),row:petRow(x)}));
+    S.pet.filter(x=>x.next===d&&petCita(x)&&!S.events.some(e=>e.petAppointment&&e.date===d&&(e.time||'')===(x.time||''))).forEach(x=>out.push({k:d+(x.time||'99:99'),row:petRow(x)}));
   }
   return out.sort((a,b)=>a.k.localeCompare(b.k));
 }
@@ -1346,7 +1346,7 @@ function vHoy(){
   const apEvs=evs0=>evs0.filter(isAppointmentEvent);
   const todayAppts=apEvs(S.events.filter(e=>occursOn(e,t))).sort((a,b)=>(a.time||'00:00').localeCompare(b.time||'00:00'));
   const todayImpTasks=S.tasks.filter(x=>!x.done&&!x.urgent&&x.date===t&&isImportantTask(x));
-  const todayPetAppts=S.pet.filter(x=>!x.urgent&&x.next===t);
+  const todayPetAppts=S.pet.filter(x=>!x.urgent&&x.next===t&&petCita(x));
   // Para «Pronto»: citas y fechas importantes de los próximos 3 días, para tenerlo presente con antelación
   const soon=upcomingAppointments(t,3);
   // Lo urgente (❗) que toca hoy o está atrasado va arriba, en Importante, y no se repite más abajo
@@ -1385,7 +1385,7 @@ function vHoy(){
   {const np=nowRows.filter(x=>!(x.done||x.lastDone===t)).length;h+=foldSec('today','✅','Para hoy',nowRows.length?`<ul class="la-tiles">${laToday(nowRows,t)}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,{n:np||'',cls:'la-plain'});if(typeof repartoTodayNote==='function')h+=repartoTodayNote()}
   h+=`<div class="quick"><input class="field" id="qTask" placeholder="Añadir tarea para hoy" enterkeyhint="done"><button class="btn" data-act="quickTask">Añadir</button></div>`;
   // Ringo: lo que toca hoy (o va con retraso), a la vista; lo de los próximos días, en «Pronto»
-  const petRows=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)&&!(x.next&&dd>t)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
+  const petRows=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,petBuyNow(x)&&!petInCart(x)?PET_BUY_DAYS:3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)&&!(petCita(x)&&dd>t)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
   const petNow=petRows.filter(x=>petDue(x)<=t),petSoon=petRows.filter(x=>petDue(x)>t);
   if(petNow.length)h+=foldSec('pet','🐶','Ringo hoy',ul(petNow.map(petRow)),{n:petNow.length,color:'var(--c-ringo)',extra:'<button class="link" data-act="tab" data-v="ringo">Ver todo</button>'});
   if(repRems.length)h+=foldSec('rems','⏰','Recordatorios',ul(repRems.map(remRow)),{n:repRems.length,color:'var(--c-recordar)'});
@@ -1393,7 +1393,7 @@ function vHoy(){
   const soonRows=[...soon,...petSoon.map(x=>({k:petDue(x)+'99:99',row:petRow(x)}))].sort((a,b)=>a.k.localeCompare(b.k)).map(x=>x.row).concat(pantryExpiring(t).map(expRow),soonNudges());
   if(soonRows.length)h+=foldSec('soon','🔔','Pronto',`<p class="acu-sub">Lo importante, lo de Ringo y lo que caduca en los próximos días</p>${ul(soonRows)}`,{n:soonRows.length,color:'var(--c-recordar)',cls:'imp acuerdate',def:false});
   h+=timerCard();
-  const nd=S.tasks.filter(x=>!x.done&&!x.date&&(!CasaCleaningPace.cleaning(x)||typeof oneOffTask==='function'&&oneOffTask(x))),pnd=S.pet.filter(x=>!petDue(x)&&!petGroomingCare(x));
+  const nd=S.tasks.filter(x=>!x.done&&!x.date&&(!CasaCleaningPace.cleaning(x)||typeof oneOffTask==='function'&&oneOffTask(x))),pnd=S.pet.filter(x=>!petDue(x)&&!petPaused(x)&&!petGroomingCare(x));
   if(nd.length||pnd.length)h+=foldSec('nodate','📌','Sin fecha',ul([...nd.slice(0,5).map(x=>taskRow(x)),...pnd.map(petRow)]),{n:nd.length+pnd.length,pv:(nd[0]||pnd[0]).title||'',color:'var(--c-hoy)',def:false,extra:nd.length>5?`<button class="link" data-act="tab" data-v="tareas" data-tv="todas">Ver las ${nd.length}</button>`:''});
   if(low.length)h+=foldSec('low','🛒','Se está acabando',`<div class="staples">`+low.map(stapleCard).join('')+`</div>`,{n:low.length,color:'var(--c-compras)'});
   return h+suggestFold();
@@ -1513,7 +1513,7 @@ function dayData(d,imp){
     es:S.events.filter(e=>occursOn(e,d)&&forPerson(e))
   };
 }
-function dayRows(d,imp){const o=dayData(d,imp);const k=v=>v||'99:99';return[...o.es.map(e=>[e.time||'00:00',eventRow(e,d)]),...o.ts.map(x=>[k(x.time),taskRow(x,d)]),...o.rs.map(r=>[k(r.time),remRow(r,d)]),...o.ps.map(x=>[k(x.next?x.time:''),petRow(x)])].sort((a,b)=>a[0].localeCompare(b[0])).map(a=>a[1])}
+function dayRows(d,imp){const o=dayData(d,imp);const k=v=>v||'99:99';return[...o.es.map(e=>[e.time||'00:00',eventRow(e,d)]),...o.ts.map(x=>[k(x.time),taskRow(x,d)]),...o.rs.map(r=>[k(r.time),remRow(r,d)]),...o.ps.map(x=>[k(petCita(x)?x.time:''),petRow(x)])].sort((a,b)=>a[0].localeCompare(b[0])).map(a=>a[1])}
 function vSemana(){return vMes()}
 const laAgendaSeg=v=>`<div class="la-seg" role="tablist"><button role="tab" class="${v==='semana'?'on':''}" data-act="tab" data-v="semana" aria-selected="${v==='semana'}">📅 Calendario</button><button role="tab" class="${v==='recordar'?'on':''}" data-act="tab" data-v="recordar" aria-selected="${v==='recordar'}">🗂️ Archivo</button></div>`;
 function vMes(){
@@ -1561,7 +1561,7 @@ function vRecordar(){
 const UNITS={d:'días',w:'semanas',m:'meses'};
 // Los cuidados de Ringo también se repiten por años (vacuna de la rabia: una vez al año)
 const PET_UNITS={...UNITS,y:'años'},PET_WARN=[[0,'El mismo día'],[7,'1 semana antes'],[14,'2 semanas antes'],[30,'1 mes antes']];
-const PET_KINDS={pastilla:['💊','Pastilla'],veterinario:['🩺','Veterinario'],collar:['🦮','Collar'],vacuna:['💉','Vacuna'],higiene:['🛁','Higiene'],salud:['🤒','Salud'],peso:['⚖️','Peso'],paseo:['🦴','Actividad'],otro:['🐾','Otro']};
+const PET_KINDS={pastilla:['💊','Pastilla'],veterinario:['🩺','Veterinario'],collar:['🦮','Collar'],pipeta:['💧','Pipeta'],vacuna:['💉','Vacuna'],higiene:['🛁','Higiene'],salud:['🤒','Salud'],peso:['⚖️','Peso'],paseo:['🦴','Actividad'],otro:['🐾','Otro']};
 function addInterval(s,n,u){
   if(u==='d')return addDays(s,n);
   if(u==='w')return addDays(s,7*n);
@@ -1581,7 +1581,42 @@ function petFixedDay(d,mday,after){
   return opts.sort((a,c)=>Math.abs(diff(d,a))-Math.abs(diff(d,c))||a.localeCompare(c))[0]||d;
 }
 const petMday=x=>x&&x.mday>=1&&x.mday<=31&&(x.unit==='m'||x.unit==='y')?x.mday:0;
-function petDue(x){if(x.next)return x.next;if(x.every>0&&x.last){const d=addInterval(x.last,x.every,x.unit||'m'),m=petMday(x);return m?petFixedDay(d,m,x.last):d}return''}
+// Collar en pausa en los meses de frío y pipetas en su lugar. Se guarda solo en el collar: «cold» son los meses (1-12) de pausa.
+// La pipeta usa justo esos meses. Mientras no se elijan, el collar Seresto para de diciembre a febrero.
+const PET_COLD=[12,1,2],PET_BUY_DAYS=14,MONTHS_S=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const petIsPip=x=>x.kind==='pipeta'||norm(x.name||'').includes('pipeta');
+const petCold=x=>Array.isArray(x.cold)?x.cold:norm(x.name||'').includes('seresto')?PET_COLD:null;
+// El collar antiparasitario: el que ya tiene meses elegidos, el Seresto o, si no, el collar que se cambia cada cierto tiempo
+const petCollar=()=>S.pet.find(x=>!petIsPip(x)&&petCold(x))||S.pet.find(x=>x.kind==='collar'&&x.every>0)||null;
+const petPipeta=()=>S.pet.find(petIsPip)||null;
+// Meses en que un cuidado está en pausa (vacío = nunca)
+function petOff(x){
+  if(petIsPip(x)){const c=petCollar(),cold=c&&petCold(c);return cold&&cold.length?MONTHS_S.map((_,i)=>i+1).filter(m=>!cold.includes(m)):[]}
+  return petCold(x)||[];
+}
+const monthOf=d=>Number(d.slice(5,7)),petPaused=(x,d)=>petOff(x).includes(monthOf(d||today()));
+// Primer día en que vuelve a usarse, a partir de una fecha en pausa ('' si está en pausa todo el año)
+function petResume(x,d){const off=petOff(x);if(off.length>11)return'';let m=d.slice(0,8)+'01';while(off.includes(monthOf(m)))m=addInterval(m,1,'m');return m}
+// Lleva una fecha a los meses de uso: si cae en la pausa pasa al primer día en que se vuelve a usar,
+// y lo que quedó de antes de la pausa no cuenta como meses de retraso
+function petSeason(x,d){
+  const off=petOff(x);if(!d||!off.length)return d;
+  const t=today(),ref=d>t?d:t;
+  if(off.includes(monthOf(ref)))return petResume(x,ref);
+  let m=ref.slice(0,8)+'01';while(!off.includes(monthOf(addInterval(m,-1,'m'))))m=addInterval(m,-1,'m');
+  return d<m?m:d;
+}
+const petDue=x=>petSeason(x,petRawDue(x));
+// Fecha puesta a mano (cita): solo cuenta como tal si la pausa no la ha movido
+const petCita=x=>!!x.next&&petDue(x)===x.next;
+// El collar solo hay que comprarlo cuando se acerca el cambio, nunca durante la pausa
+const petBuyFrom=x=>{const d=petDue(x);return d?addDays(d,-PET_BUY_DAYS):''};
+const petBuyNow=x=>x===petCollar()&&!!petCold(x)&&!!petDue(x)&&petBuyFrom(x)<=today();
+const petInCart=x=>S.items.some(i=>!i.done&&norm(i.name)===norm(x.name));
+const monthsText=a=>{const on=a.slice().sort((x,y)=>x-y);if(!on.length)return'ningún mes';if(on.length===12)return'todo el año';
+  const start=on.find(m=>!on.includes(m===1?12:m-1)),seq=[];for(let m=start;on.includes(m)&&seq.length<12;m=m===12?1:m+1)seq.push(m);
+  return seq.length===on.length&&seq.length>2?'de '+MONTHS_S[seq[0]-1]+' a '+MONTHS_S[seq.at(-1)-1]:on.map(m=>MONTHS_S[m-1]).join(', ')};
+function petRawDue(x){if(x.next)return x.next;if(x.every>0&&x.last){const d=addInterval(x.last,x.every,x.unit||'m'),m=petMday(x);return m?petFixedDay(d,m,x.last):d}return''}
 function petWhen(d){
   const n=diff(today(),d);
   if(n<0)return`<span class="late">Atrasado ${-n} día${n===-1?'':'s'}</span>`;
@@ -1589,21 +1624,62 @@ function petWhen(d){
   if(n===1)return'<span>Mañana</span>';
   return`<span>En ${n} días · ${parse(d).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:n>300?'numeric':undefined})}</span>`;
 }
+const petBuyBtn=x=>!petBuyNow(x)?'':petInCart(x)?'<span class="hint" style="flex:none;margin:0">🛒 En la lista</span>':`<button class="btn sec" style="padding:8px 12px;font-size:.88rem;flex:none" data-act="petBuy" data-id="${x.id}">🛒 Comprar</button>`;
 function petRow(x){
   const d=petDue(x),k=PET_KINDS[x.kind]||PET_KINDS.otro;
-  const meta=[x.urgent?'<span class="urgent-tag">❗ Urgente</span>':'',d?petWhen(d)+(x.time&&x.next?`<span>a las ${x.time}</span>`:''):'<span>Sin fecha: añádela cuando la tengas</span>',x.warn>0&&d&&d>today()?`<span>🔔 Aviso ${x.warn>=30?'1 mes':x.warn%7?x.warn+' días':x.warn/7===1?'1 semana':x.warn/7+' semanas'} antes</span>`:'',x.every===1&&x.unit==='y'?'<span>Cada año</span>':x.every>0?`<span>Cada ${x.every} ${x.every===1?{d:'día',w:'semana',m:'mes',y:'año'}[x.unit]:PET_UNITS[x.unit]}</span>`:''].join('');
+  if(petPaused(x)){
+    const back=petResume(x,today()),day=v=>parse(v).toLocaleDateString('es-ES',{day:'numeric',month:'long'});
+    return`<li class="row pet-paused"><span style="font-size:1.5rem;flex:none" aria-hidden="true">${k[0]}</span>
+    <div class="row-main" data-act="editPet" data-id="${x.id}"><div class="row-title">${esc(x.name)}</div><div class="row-meta"><span>⏸️ En pausa${back?' hasta el '+day(back):''}</span>${petIsPip(x)?'':petBuyNow(x)?'<span>Toca cambiarlo al volver</span>':`<span>No hace falta comprarlo${d?' hasta el '+day(petBuyFrom(x)):''}</span>`}</div></div>${petBuyBtn(x)}</li>`;
+  }
+  const meta=[x.urgent?'<span class="urgent-tag">❗ Urgente</span>':'',d?petWhen(d)+(x.time&&petCita(x)?`<span>a las ${x.time}</span>`:''):'<span>Sin fecha: añádela cuando la tengas</span>',x.warn>0&&d&&d>today()?`<span>🔔 Aviso ${x.warn>=30?'1 mes':x.warn%7?x.warn+' días':x.warn/7===1?'1 semana':x.warn/7+' semanas'} antes</span>`:'',x.every===1&&x.unit==='y'?'<span>Cada año</span>':x.every>0?`<span>Cada ${x.every} ${x.every===1?{d:'día',w:'semana',m:'mes',y:'año'}[x.unit]:PET_UNITS[x.unit]}</span>`:''].join('');
   return`<li class="row ${x.urgent?'is-urgent':''}"><span style="font-size:1.5rem;flex:none" aria-hidden="true">${k[0]}</span>
     <div class="row-main" data-act="editPet" data-id="${x.id}"><div class="row-title">${esc(x.name)}</div><div class="row-meta">${meta}</div></div>
-    <button class="btn" style="padding:8px 12px;font-size:.88rem" data-act="petDone" data-id="${x.id}">Hecho</button></li>`;
+    ${petBuyBtn(x)}<button class="btn" style="padding:8px 12px;font-size:.88rem" data-act="petDone" data-id="${x.id}">Hecho</button></li>`;
 }
 function ringoAppointments(){
   const entries=S.events.filter(e=>(e.petAppointment==='grooming'||norm(e.title)==='ringo: peluqueria')&&e.date>=today()).map(e=>({...e,legacy:false}));
   S.pet.filter(x=>norm(x.name)==='peluqueria'&&x.next&&x.next>=today()).forEach(x=>{if(!entries.some(e=>e.date===x.next&&(e.time||'')===(x.time||'')))entries.push({id:x.id,date:x.next,time:x.time||'',title:'Ringo: Peluquería',legacy:true})});
   return entries.sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
 }
+// Tarjeta de Ringo: qué lleva ahora contra los parásitos y cómo cambiarlo
+function petSeasonCard(){
+  const c=petCollar();if(!c)return'';
+  const cold=petCold(c),p=petPipeta(),now=cold&&petPaused(c);
+  const txt=!cold?'Puedes pausar el collar en los meses de frío y usar pipetas.':!cold.length?'El collar se usa todo el año, sin pausa.':`<b>${now?'💧 Ahora: pipetas':'🦮 Ahora: collar'}</b><br>Pipetas ${esc(monthsText(cold))}; collar, el resto del año.${!(p&&p.every>0)?'<br>Falta poner cada cuánto se pone la pipeta.':''}`;
+  return`<div class="summary" style="margin:10px 0"><span>${txt}</span><button class="btn sec" style="flex:none;padding:8px 12px;font-size:.88rem" data-act="petSeason">${cold?'Cambiar':'Elegir meses'}</button></div>`;
+}
+function petSeasonSheet(){
+  const c=petCollar();if(!c)return;
+  const p=petPipeta(),cold=new Set(petCold(c)||PET_COLD);
+  const ov=sheet('Collar y pipetas',`
+    <label>Meses con el collar en pausa</label>
+    <div class="al-chips" data-cold>${MONTHS_S.map((m,i)=>`<button type="button" class="chip ${cold.has(i+1)?'on':''}" data-m="${i+1}" aria-pressed="${cold.has(i+1)}">${m}</button>`).join('')}</div>
+    <p class="hint">En los meses marcados tocan pipetas y no se avisa del collar ni de comprarlo. La pausa no alarga lo que dura el collar.</p>
+    <label for="f_pn">Pipeta</label><input class="field" id="f_pn" value="${esc(p?p.name:'Pipeta')}" placeholder="Ej.: Pipeta y la marca">
+    <div class="grid2"><div><label for="f_pl">Última pipeta</label><input class="field" type="date" id="f_pl" max="${today()}" value="${p&&p.last||''}"></div>
+    <div><label for="f_pe">Repetir cada</label><div style="display:flex;gap:6px"><input class="field" type="number" min="1" inputmode="numeric" id="f_pe" value="${p&&p.every||''}" placeholder="Nº" style="width:64px;flex:none"><select class="field" id="f_pu">${opt(Object.entries(UNITS),p&&UNITS[p.unit]?p.unit:'w')}</select></div></div></div>
+    <p class="hint">Pon lo que diga la caja o tu veterinario: cambia según la marca. Si aún no lo sabes, déjalo vacío.</p>`,
+  {autoFocus:false,onSave:ov=>{
+    const last=val(ov,'f_pl'),n=parseInt(val(ov,'f_pe'),10);
+    if(last&&last>today()){toast('La última pipeta no puede tener una fecha futura');return false}
+    const x=find(S.pet,c.id);if(!x)return;
+    x.cold=[...cold].sort((a,b)=>a-b);
+    let y=p&&find(S.pet,p.id);
+    if(!y&&(x.cold.length||n>0||last)){y={id:uid(),kind:'pipeta',next:'',time:'',notes:'',alerts:[0],warn:0,log:[]};S.pet.push(y)}
+    if(y){
+      let name=val(ov,'f_pn')||'Pipeta';if(y.kind!=='pipeta'&&!norm(name).includes('pipeta'))y.kind='pipeta';
+      // Una fecha nueva en «Última pipeta» manda sobre la próxima que hubiera calculada
+      if(last&&last!==y.last){y.next='';y.time='';y.log=[...new Set([...(y.log||[]),last])].sort()}
+      Object.assign(y,{name,last,every:n>0?n:0,unit:val(ov,'f_pu')});
+    }
+    save();toast('Guardado');
+  }});
+  ov.querySelector('[data-cold]').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=Number(b.dataset.m),on=!cold.has(m);if(on)cold.add(m);else cold.delete(m);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+}
 function vRingo(){
   const t=today(),soon=addDays(t,30);
-  const all=S.pet.map(x=>({x,d:petDue(x)}));
+  const all=S.pet.filter(x=>!petPaused(x)).map(x=>({x,d:petDue(x)})),paused=S.pet.filter(x=>petPaused(x)).map(petRow);
   const g=(f)=>all.filter(f).sort((a,b)=>a.d.localeCompare(b.d)).map(o=>petRow(o.x));
   const late=g(o=>o.d&&o.d<=t),next=g(o=>o.d&&o.d>t&&o.d<=soon),later=g(o=>o.d&&o.d>soon),nod=all.filter(o=>!o.d&&!petGroomingCare(o.x)).map(o=>petRow(o.x));
   let h=`<h1>Ringo</h1><p class="sub">${late.length?`${late.length} cuidado${late.length>1?'s':''} pendiente${late.length>1?'s':''}`:'Todo al día'}</p>${heroStats([[late.length,'toca ya'],[next.length,'próximos'],[S.pet.length,'cuidados'],[petHistory().length,'registros']])}`;
@@ -1615,6 +1691,7 @@ function vRingo(){
     const last=dates.at(-1),appointment=name==='Peluquería'?ringoAppointments()[0]:null;
     return `<li class="row"><span aria-hidden="true">${name==='Baño'?'🛁':'✂️'}</span><div class="row-main"><div class="row-title">${name}</div><div class="row-meta"><span>${last?'Última vez: '+esc(relDate(last)):'Sin fecha'}${appointment?' · Próxima: '+esc(relDate(appointment.date))+(appointment.time?' · '+esc(appointment.time):''):care?.next?' · Próxima: '+esc(relDate(care.next)):''}</span></div></div><button class="link" style="min-height:44px;padding:8px;flex:none" data-act="petHygiene" data-v="${name}" aria-label="Editar fecha de ${name}">Fecha</button></li>`;
   }).join('')}</ul>`;
+  h+=petSeasonCard();
   const appointments=ringoAppointments();
   h+=`<div class="head-row"><h2>✂️ Citas de peluquería</h2><button class="link" data-act="newGrooming">+ Añadir cita</button></div>${appointments.length?ul(appointments.map(e=>`<li class="row"><div class="row-main" data-act="${e.legacy?'editPet':'editEvent'}" data-id="${esc(e.id)}"><div class="row-title">${esc(relDate(e.date))}${e.time?' · '+esc(e.time):''}</div><div class="row-meta">${e.place?esc(e.place)+' · ':''}Peluquería · aparece en Calendario</div></div><button class="link" style="min-height:44px" data-act="${e.legacy?'editPet':'editEvent'}" data-id="${esc(e.id)}">Editar</button></li>`)):'<p class="hint">Apunta todas las fechas que tengas reservadas.</p>'}`;
   if(!S.pet.length)h+=`<div class="empty">Añade sus cuidados con +: pastilla de desparasitación, collar, vacunas, visitas al veterinario…</div>`;
@@ -1622,6 +1699,7 @@ function vRingo(){
   if(late.length)h+=`<h2>Toca ya</h2>`+ul(late);
   if(next.length)h+=`<h2>Próximos 30 días</h2>`+ul(next);
   if(later.length)h+=`<h2>Más adelante</h2>`+ul(later);
+  if(paused.length)h+=`<h2>En pausa</h2>`+ul(paused);
   if(S.pet.length)h+=`<p class="hint">Pulsa «Hecho» el día que se lo des o lo cambies: la próxima fecha se calcula sola.</p>`;
   return h;
 }
@@ -1680,15 +1758,16 @@ function histSheet(e){
 }
 function petSheet(x,preset){
   const n=!x;x=x||{name:preset||'',kind:preset?'higiene':'pastilla',last:'',every:'',unit:'m',next:'',notes:'',log:[]};
-  const due=n?'':petDue(x);
+  const due=n?'':petDue(x),off=n?[]:petOff(x);
   const hist=n?'':petHistory().filter(e=>e.careId===x.id).slice(0,8).map(e=>`<li class="row"><div class="row-main"><div class="row-title">${parse(e.date).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'long',year:'numeric'})}</div>${e.notes?`<div class="row-meta"><span>${esc(e.notes)}</span></div>`:''}</div></li>`).join('');
   const ov=sheet(n?'Nuevo cuidado de Ringo':'Editar cuidado',`
-    ${n?`<div class="chips" style="margin-bottom:4px"><button type="button" class="chip" data-tpl="pastilla">💊 Desparasitación</button><button type="button" class="chip" data-tpl="collar">🦮 Collar Seresto</button><button type="button" class="chip" data-tpl="veterinario">🩺 Veterinario</button><button type="button" class="chip" data-tpl="vacuna">💉 Vacuna de la rabia</button></div>`:''}
+    ${n?`<div class="chips" style="margin-bottom:4px"><button type="button" class="chip" data-tpl="pastilla">💊 Desparasitación</button><button type="button" class="chip" data-tpl="collar">🦮 Collar Seresto</button><button type="button" class="chip" data-tpl="pipeta">💧 Pipeta</button><button type="button" class="chip" data-tpl="veterinario">🩺 Veterinario</button><button type="button" class="chip" data-tpl="vacuna">💉 Vacuna de la rabia</button></div>`:''}
     <label for="f_t">Cuidado</label><input class="field" id="f_t" value="${esc(x.name)}" placeholder="Ej.: Pastilla de desparasitación">
     <label for="f_k">Tipo</label><select class="field" id="f_k">${opt(Object.entries(PET_KINDS).map(([k,v])=>[k,v[0]+' '+v[1]]),x.kind)}</select>
     <div class="grid2"><div><label for="f_last">Última vez</label><input class="field" type="date" id="f_last" value="${x.last||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_last">Quitar fecha</button></div>
     <div><label for="f_e">Repetir cada</label><div style="display:flex;gap:6px"><input class="field" type="number" min="1" inputmode="numeric" id="f_e" value="${x.every||''}" placeholder="Nº" style="width:64px;flex:none"><select class="field" id="f_u">${opt(Object.entries(PET_UNITS),x.unit||'m')}</select></div></div></div>
     <label class="check-line" data-mday-row hidden style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="f_md" ${petMday(x)?'checked':''}><span>📌 Siempre el día <input class="field" type="number" min="1" max="31" inputmode="numeric" id="f_mdn" value="${petMday(x)||parse(due||x.last||today()).getDate()}" aria-label="Día del mes" style="width:64px;display:inline-block;padding:6px 8px"> del mes, aunque lo hagas unos días antes o después</span></label>
+    ${off.length?`<p class="hint">⏸️ En pausa: ${esc(monthsText(off))}. Se cambia en la tarjeta de collar y pipetas de Ringo.</p>`:''}
     <div id="calcNext" class="summary" style="margin-top:12px;display:none"></div>
     <div class="grid2"><div><label for="f_nx">Próxima vez o cita (opcional)</label><input class="field" type="date" id="f_nx" value="${x.next||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nx,f_nxh">Quitar fecha</button></div>
     <div><label for="f_nxh">Hora</label><input class="field" type="time" id="f_nxh" value="${x.time||''}"><button type="button" class="link" style="margin-top:6px" data-clear="f_nxh">Quitar hora</button></div></div>
@@ -1708,7 +1787,7 @@ function petSheet(x,preset){
     o.time=o.next?val(ov,'f_nxh'):'';
     o.warn=Math.floor(Math.max(0,...o.alerts.filter(m=>m>=10080))/1440);
     // Un cuidado urgente no se puede retrasar: su próxima fecha no puede pasar de la que tenía (salvo marcarlo como hecho)
-    if(!n&&o.urgent&&x.urgent&&due){const nd=petDue(o);if(o.last===(x.last||'')&&(!nd||nd>(due>today()?due:today()))){toast('Es urgente ❗: no se puede posponer. Desmarca «Urgente» si de verdad hay que cambiarlo.');return false}}
+    if(!n&&o.urgent&&x.urgent&&due){const nd=petDue({...x,...o});if(o.last===(x.last||'')&&(!nd||nd>(due>today()?due:today()))){toast('Es urgente ❗: no se puede posponer. Desmarca «Urgente» si de verdad hay que cambiarlo.');return false}}
     if(o.every>0&&!o.last&&!o.next)o.next=addInterval(today(),o.every,o.unit);
     if(n)S.pet.push({id:uid(),log:o.last?[o.last]:[],...o});else{const y=find(S.pet,x.id);if(y){Object.assign(y,o);if(o.last)y.log=[...new Set([...(y.log||[]),o.last])].sort()}}
     save();toast((n?'Cuidado añadido':'Cuidado guardado')+(moved?'. La fecha futura queda como próxima vez':''));
@@ -1724,12 +1803,13 @@ function petSheet(x,preset){
     if(!(ev>0)){box.style.display='none';return}
     const mdn=parseInt(ov.querySelector('#f_mdn').value,10),fixed=!mdRow.hidden&&ov.querySelector('#f_md').checked&&mdn>=1&&mdn<=31;
     let d=addInterval(last||today(),ev,u);if(fixed)d=petFixedDay(d,mdn,last||today());
-    box.style.display='block';box.innerHTML=`<span>Próxima vez: <b>${fmt(d)}</b><br><small style="color:var(--muted)">${fixed?'Siempre el día '+mdn+' del mes':last?'Calculada desde la última vez':'Calculada desde hoy, porque no has puesto «última vez»'}</small></span>`;
+    const raw=d;if(!n)d=petSeason(x,d);if(!d){box.style.display='none';return}
+    box.style.display='block';box.innerHTML=`<span>Próxima vez: <b>${fmt(d)}</b><br><small style="color:var(--muted)">${d!==raw?'Al volver de la pausa':fixed?'Siempre el día '+mdn+' del mes':last?'Calculada desde la última vez':'Calculada desde hoy, porque no has puesto «última vez»'}</small></span>`;
   };
   ['f_e','f_u','f_last','f_nx','f_md','f_mdn'].forEach(id=>{const f=ov.querySelector('#'+id);f.addEventListener('input',calc);f.addEventListener('change',calc)});
   ov.addEventListener('click',()=>setTimeout(calc,0));
   calc();
-  const TPL={pastilla:['Pastilla de desparasitación','pastilla','',''],collar:['Collar Seresto','collar','7','m'],veterinario:['Visita al veterinario','veterinario','',''],vacuna:['Vacuna de la rabia','vacuna','1','y',14]};
+  const TPL={pipeta:['Pipeta','pipeta','',''],pastilla:['Pastilla de desparasitación','pastilla','',''],collar:['Collar Seresto','collar','7','m'],veterinario:['Visita al veterinario','veterinario','',''],vacuna:['Vacuna de la rabia','vacuna','1','y',14]};
   ov.addEventListener('click',e=>{const b=e.target.closest('[data-tpl]');if(!b)return;e.stopPropagation();const tp=TPL[b.dataset.tpl];
     ov.querySelector('#f_t').value=tp[0];ov.querySelector('#f_k').value=tp[1];ov.querySelector('#f_e').value=tp[2];if(tp[3])ov.querySelector('#f_u').value=tp[3];ov.querySelectorAll('[data-alerts] input').forEach(i=>{i.checked=[0,Number(tp[4]||0)*1440].includes(Number(i.value));i.closest('label').classList.toggle('on',i.checked)});ov.querySelector('#f_last').focus()},true);
 }
@@ -2336,6 +2416,8 @@ const ACT={
   newStaple:()=>stapleSheet(null),
   editStaple:d=>stapleSheet(find(S.staples,d.id)),
   stapleAdd:d=>{const s=find(S.staples,d.id);if(!s)return;S.items.push({id:uid(),listId:s.listId,name:s.name,section:s.section||'Otros',qty:'',by:'',done:false});save();toast(s.name+' añadido a la lista')},
+  petSeason:()=>petSeasonSheet(),
+  petBuy:d=>{const x=find(S.pet,d.id);if(!x||petInCart(x))return;S.items.push({id:uid(),listId:cartList(),name:x.name,section:'Otros',qty:'',units:1,by:'',done:false,added:Date.now()});save();toast(x.name+' añadido a la lista de la compra')},
   petDone:d=>{const x=find(S.pet,d.id);if(!x)return;x.last=today();x.log=[...(x.log||[]),today()];x.next='';x.time='';if(!petHistory().some(e=>e.careId===x.id&&e.date===today()&&e.src==='log'))S.petLog.push({id:uid(),date:today(),kind:x.kind,title:x.name,notes:'',careId:x.id});save();const nd=petDue(x);toast(nd?'Hecho. Próxima vez: '+relDate(nd):'Hecho')},
   editPet:d=>petSheet(find(S.pet,d.id)),
   ringoTab:d=>{ui.ringoTab=d.v;render()},
