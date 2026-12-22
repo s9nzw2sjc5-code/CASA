@@ -1213,7 +1213,7 @@ function vCompras(){
   if(items.length)h+='<button type="button" class="btn shop-go" data-act="shopMode">🛒 Modo compra</button>';
   // Escribir un producto a mano y añadirlo con foto, arriba: siempre a mano aunque la lista sea larga
   h+=`<div class="ck-add2"><div class="quick" style="margin-top:12px"><input class="field" id="qItem" placeholder="Añadir producto (busca en Mercadona)" enterkeyhint="done" autocomplete="off" style="flex:2"><button class="btn sec ck-photo" data-act="shopPhoto" aria-label="Añadir con una foto" title="Añadir con una foto">📷</button><button class="btn" data-act="quickItem" aria-label="Añadir producto">+</button></div>
-    <div id="qSug" class="ck-qsug"></div></div>`;
+    <div id="qSug" class="ck-qsug"></div><button type="button" class="btn sec" data-act="scanProduct" style="width:100%;margin-top:8px">🔎 Escanear código de barras</button></div>`;
   h+=habSection(L)+shoppingReminderCard();
   const secs=[...S.sections,...new Set(items.map(i=>i.section).filter(s=>s&&!S.sections.includes(s)))],rows=[];
   secs.forEach(sec=>{const group=items.filter(i=>(i.section||'Otros')===sec);if(group.length){rows.push(`<li class="sec-head">${esc(sec)} · ${group.length}</li>`);rows.push(...group.map(itemRow))}});
@@ -1835,6 +1835,7 @@ const CK_ACT={
   clearDone:()=>{const L=curList();const dn=S.items.filter(i=>i.listId===L.id&&i.done);const n=dn.length;if(!n)return;
     buySheet(dn,(store,fromTicket,record)=>{let p=0;if(!fromTicket)for(const item of dn){const before=new Map(S.pantry.map(x=>[x.id,Number(x.n||0)]));if(addToPantry(item)){p++;for(const x of S.pantry){const amount=Number(x.n||0)-(before.get(x.id)||0);if(amount>0&&record){const prior=record.pendingInventory.find(p=>p.pantryId===x.id&&p.unit===x.u);if(prior)prior.amount+=amount;else record.pendingInventory.push({id:uid(),name:item.name,mid:item.mid||'',pantryId:x.id,amount,unit:x.u})}}}}dn.forEach(i=>noteStaplePurchase(i));S.items=S.items.filter(i=>!(i.listId===L.id&&i.done));save();toastUndo('Compra terminada: '+n+' producto'+(n>1?'s':'')+(store?' · '+store:'')+(p?' · '+p+' a casa':''))})},
   shopPhoto:()=>shoppingProductPhoto(),
+  scanProduct:()=>scannerSheet(),
   ckTicket:()=>ticketFlow(),
   ckStoreNew:()=>{sheet('Otro supermercado',`<input class="field" id="f_t" placeholder="Ej.: Covirán">`,{onSave:ov=>{const v=val(ov,'f_t');if(!v)return false;ckSet('stores',[...new Set([...ck().stores,v])])}})},
   ckStoreDel:d=>{const a=ck().stores.slice();if(a[+d.v]==='Mercadona')return;const x=a.splice(+d.v,1)[0];ckSet('stores',a);toastUndo(x+' quitado')},
