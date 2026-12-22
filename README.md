@@ -33,6 +33,10 @@ Chromium y lectores de precios) y dice cuáles fallan. GitHub las corre solas en
 del repositorio (`product-photo-case`, `product-photo-quality`, `receipt-ocr-quality`) se
 usan a mano, como explica cada una.
 
+GitHub pasa además los mismos recorridos con WebKit, el motor de Safari (trabajo `safari`), y guarda
+capturas de las pantallas en tamaños de iPhone. En local: `CASA_MOTOR=webkit node tests/run-all.cjs`,
+con el WebKit de Playwright instalado. Se parece mucho a Safari, pero no sustituye a un iPhone real.
+
 La app es **privada**: al abrirla pide email y contraseña y no enseña nada
 hasta entrar. Solo funcionan las cuentas que pongas en las reglas (tú y Juanma).
 Lo que veáis los dos está sincronizado entre vuestros móviles.

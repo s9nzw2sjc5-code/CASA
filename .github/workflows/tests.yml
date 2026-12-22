@@ -44,3 +44,35 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/deps/node_modules
           CASA_FIREBASE_TEST_SDK: ${{ runner.temp }}/deps/node_modules/firebase
         run: node tests/run-all.cjs
+
+  # Los mismos recorridos con WebKit, el motor de Safari, porque Casa también se usa en iPhone
+  safari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: Europe/Madrid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Preparar WebKit
+        run: |
+          mkdir -p "$RUNNER_TEMP/deps" && cd "$RUNNER_TEMP/deps"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright
+          npx playwright install --with-deps webkit
+      - name: Pruebas con el motor de Safari
+        env:
+          NODE_PATH: ${{ runner.temp }}/deps/node_modules
+          CASA_MOTOR: webkit
+          CASA_CAPTURAS: ${{ runner.temp }}/capturas
+        run: node tests/run-all.cjs
+      - name: Guardar las capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-safari
+          path: ${{ runner.temp }}/capturas
+          retention-days: 7
+          if-no-files-found: ignore
