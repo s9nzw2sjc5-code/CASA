@@ -29,6 +29,7 @@ cada función, no la versión actual.
 
 - Hoy ya no se desliza de lado en pantallas estrechas o con letra ancha: títulos de los apartados y baldosas se ajustan al hueco.
 - Las fotos de los tiques se guardan en el móvil como bytes (`ReceiptArchive`), porque Safari no siempre admite guardar archivos. Las ya guardadas se siguen leyendo.
+- Al revisar un tique, el botón de guardar responde al primer toque después de corregir un importe.
 
 ## Pruebas
 

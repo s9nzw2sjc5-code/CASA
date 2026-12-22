@@ -212,6 +212,7 @@ function receiptReviewIssues(ov,t,source){
   for(const filter of ov.querySelectorAll('[data-receipt-filter]')){const on=filter.dataset.receiptFilter===(ov.dataset.receiptFilter||'all');filter.classList.toggle('on',on);filter.setAttribute('aria-pressed',String(on))}
   ov.querySelector('#tkStoreLabel').textContent=t.store||'Añade el comercio';ov.querySelector('#tkDateLabel').textContent=CasaReceipts.validDate(t.date)?new Date(t.date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'}):'Añade la fecha';
   ov.querySelector('#tkActionHint').textContent=check.ok?'Al guardar se confirman los artículos y se comprueba que no estén duplicados.':!balanced&&check.totalCents>0?(delta>0?'Faltan ':'Sobran ')+eur(Math.abs(delta)/100)+'. Corrige los importes o añade la línea que falte.':'Completa los campos señalados para guardar la compra.';
-  ov.querySelector('[data-s="ok"]').textContent=check.ok?'Guardar compra':check.issues.length?'Completar datos':ov.querySelector('#tkPhoto')?'Revisar con la foto':'Revisar importes';
+  // Solo si cambia: al tocar el botón tras editar un importe, reescribir su texto a mitad del toque hace que Safari lo ignore
+  const okLabel=check.ok?'Guardar compra':check.issues.length?'Completar datos':ov.querySelector('#tkPhoto')?'Revisar con la foto':'Revisar importes';const okButton=ov.querySelector('[data-s="ok"]');if(okButton.textContent!==okLabel)okButton.textContent=okLabel;
   return check;
 }

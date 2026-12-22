@@ -103,7 +103,8 @@ const fixture = {
     await p.evaluate(() => { S.items.push({ id: "viejo", listId: "super", name: "FORMIL Detergente Marsella (Lidl)", section: "Limpieza", qty: "", by: "", done: false, units: 1, store: "Lidl" }, { id: "merca", listId: "super", name: "Leche", section: "Frescos", qty: "", by: "", done: false, units: 1 }); save(); });
     await p.waitForFunction(() => S.items.find((i) => i.id === "viejo").listId === "lidl");
     assert.deepEqual(await p.evaluate(() => [S.items.find((i) => i.id === "viejo").name, S.items.find((i) => i.id === "merca").listId, S.lists.filter((l) => l.id === "lidl").length]), ["FORMIL Detergente Marsella", "super", 1]);
-    assert.match(await p.locator("#toast").innerText(), /1 producto de Lidl pasado a su lista/);
+    // El aviso sale un instante después de mover el producto
+    await p.waitForFunction(() => /1 producto de Lidl pasado a su lista/.test(document.querySelector("#toast").innerText));
     await p.locator('#app [data-act=ckTab][data-v="lista"]').first().click();
     await p.locator('[data-act=pickList][data-v="lidl"]').click();
     const lidlList = await p.locator("#app").innerText();
