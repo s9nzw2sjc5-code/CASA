@@ -103,7 +103,8 @@ const fixture = {
     await p.evaluate(() => { S.items.push({ id: "viejo", listId: "super", name: "FORMIL Detergente Marsella (Lidl)", section: "Limpieza", qty: "", by: "", done: false, units: 1, store: "Lidl" }, { id: "merca", listId: "super", name: "Leche", section: "Frescos", qty: "", by: "", done: false, units: 1 }); save(); });
     await p.waitForFunction(() => S.items.find((i) => i.id === "viejo").listId === "lidl");
     assert.deepEqual(await p.evaluate(() => [S.items.find((i) => i.id === "viejo").name, S.items.find((i) => i.id === "merca").listId, S.lists.filter((l) => l.id === "lidl").length]), ["FORMIL Detergente Marsella", "super", 1]);
-    assert.match(await p.locator("#toast").innerText(), /1 producto de Lidl pasado a su lista/);
+    // El aviso sale un instante después de mover el producto
+    await p.waitForFunction(() => /1 producto de Lidl pasado a su lista/.test(document.querySelector("#toast").innerText));
     await p.locator('#app [data-act=ckTab][data-v="lista"]').first().click();
     await p.locator('[data-act=pickList][data-v="lidl"]').click();
     const lidlList = await p.locator("#app").innerText();
@@ -151,7 +152,8 @@ const fixture = {
     await p.evaluate(() => { ui.view = "compras"; ui.ckTab = "productos"; ui.prodCat = "nov"; ui.novCat = null; render(); });
     const novChip = p.locator(".ck-subs .chip").last();
     if (await p.locator(".ck-subs .chip").count() > 3) {
-      await novChip.scrollIntoViewIfNeeded();
+      // De una vez, porque la fila se puede volver a pintar mientras Playwright espera a que esté quieta
+      await p.waitForFunction(() => { const row = document.querySelector(".ck-subs"); [...row.querySelectorAll(".chip")].at(-1).scrollIntoView({ inline: "end", block: "nearest" }); return row.scrollLeft > 0; });
       const left = await p.evaluate(() => document.querySelector(".ck-subs").scrollLeft);
       await novChip.click();
       assert.ok(left > 0);
