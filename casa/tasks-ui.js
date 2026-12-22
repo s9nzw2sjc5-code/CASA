@@ -84,7 +84,7 @@ const picksLegacy=day=>{const c=S.cook||{},out=[];if(c.lightDay===day)out.push(.
 const picksFor=()=>[];
 const dayPicks=()=>[];
 // Mueve tareas a una fecha a mano. Se apunta para que el ajuste automático de repeticiones no la devuelva a su sitio.
-function tasksToDay(ids,date){const out=[];for(const id of ids){const x=find(S.tasks,id);if(!x||x.done)continue;x.date=date;x.manualDate=date;out.push(x)}return out}
+function tasksToDay(ids,date){const out=[];for(const id of ids){const x=find(S.tasks,id);if(!x||x.done)continue;x.date=date;x.manualDate=date;x.manualOn=today();delete x.manualFirm;out.push(x)}return out}
 function picksToDates(){
  const c=S.cook||{},td=today(),tm=addDays(td,1);if(!(c.lightKeep||[]).length&&!c.nextPicks)return false;
  const now=c.lightDay===td?c.lightKeep||[]:[],next=c.nextPicks&&c.nextPicks.day===tm?c.nextPicks.ids||[]:[],nextToday=c.nextPicks&&c.nextPicks.day===td?c.nextPicks.ids||[]:[];

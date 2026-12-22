@@ -4,7 +4,7 @@ const repartoOn=()=>!(S.cook&&S.cook.repartoOff);
 // ¿Es una tarea de fuera (terraza, patio, entrada…) y ese día dan lluvia? Sin previsión, no se sabe: no
 const rainOn=(x,day)=>{if(!CasaHousePlan.isOutdoor(x))return false;const c=houseWxFor(houseWxPlace()),d=c&&c.days.find(d=>d.date===day);return !!(d&&CasaHousePlan.isWet(d))};
 // Antes de repartir se espera un momento a tener la previsión de hoy (si no llega, se reparte sin ella)
-const REPARTO_V=2,repartoOpened=Date.now();
+const REPARTO_V=3,repartoOpened=Date.now();
 let repartoNone='';
 function repartoWaitWeather(){
  const place=houseWxPlace();if(!place)return false;
@@ -12,12 +12,19 @@ function repartoWaitWeather(){
  houseWxRefresh(false);return Date.now()-repartoOpened<60e3;
 }
 // Qué se movería hoy (no cambia nada) · repartoApply lo aplica y devuelve lo movido (sin guardar: lo hace quien llama)
-const repartoRows=()=>{const t=today();return CasaReparto.plan({tasks:S.tasks,today:t,rain:rainOn,next:nextOcc,minutes:prioMinutes,flexible:softClean,start:S.cook?.lightDay===t?addDays(t,1):t}).filter(r=>r.to!==r.from)};
+const repartoRows=(force=false)=>{const t=today();return CasaReparto.plan({tasks:S.tasks,force,today:t,rain:rainOn,next:nextOcc,minutes:prioMinutes,flexible:softClean,start:S.cook?.lightDay===t?addDays(t,1):t}).filter(r=>r.to!==r.from)};
 function repartoApply(rows=repartoRows()){
- for(const r of rows){const x=find(S.tasks,r.id);if(x)x.date=r.to}
+ for(const r of rows){const x=find(S.tasks,r.id);if(x){if(!CasaReparto.waiting(x))x.calmSince=r.from;x.date=r.to;delete x.manualDate;delete x.manualOn;delete x.manualFirm}}
  if(rows.length){const ids=new Set(rows.map(r=>r.id));(S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).some(id=>ids.has(id)))r.date=CasaCleaningLinks.effectiveDate(S,r)})}
  return rows;
 }
+// En Hoy, si hay más tareas de la cuenta y se pueden mover: un botón para dejar solo las del tope
+const repartoToday=()=>repartoRows(true).filter(r=>r.from===today());
+function repartoTodayNote(){
+ const n=repartoToday().length;
+ return n?`<button type="button" class="late-note" data-act="repartoHoy"><span aria-hidden="true">🍃</span><span><b>Son muchas para un día</b><small>Pasar ${n===1?'1 tarea de limpieza':n+' tareas de limpieza'} a otros días</small></span><span aria-hidden="true">›</span></button>`:'';
+}
+function repartoHoy(){const all=repartoRows(true),rows=all.filter(r=>r.from===today());if(!rows.length)return;repartoApply(all);save();toastUndo(rows.length===1?`«${rows[0].title}» pasa al ${relDate(rows[0].to).toLowerCase()}`:`${rows.length} tareas repartidas en otros días`,7000)}
 // Una vez al día y solo con los datos al día (nunca con datos viejos de este móvil ni mientras se escribe)
 function repartoAuto(){
  const t=today(),a=document.activeElement;
@@ -51,4 +58,4 @@ function repartoSimilarSheet(){
 }
 // En Tareas → Todas, solo si las hay
 function similarNote(){const n=repartoSimilar().length;return n?`<button type="button" class="late-note" data-act="similarTasks"><span aria-hidden="true">👯</span><span><b>${n===1?'Hay dos tareas casi iguales':`Hay ${n} parejas de tareas casi iguales`}</b><small>Dime si son la misma</small></span><span aria-hidden="true">›</span></button>`:''}
-Object.assign(TASKS_ACT,{similarTasks:()=>repartoSimilarSheet(),repartoToggle:()=>{S.cook={...(S.cook||{}),repartoOff:!(S.cook&&S.cook.repartoOff)};save();toastUndo(S.cook.repartoOff?'La limpieza atrasada se queda donde está':'La limpieza atrasada se recoloca sola')}});
+Object.assign(TASKS_ACT,{similarTasks:()=>repartoSimilarSheet(),repartoHoy:()=>repartoHoy(),repartoToggle:()=>{S.cook={...(S.cook||{}),repartoOff:!(S.cook&&S.cook.repartoOff)};save();toastUndo(S.cook.repartoOff?'La limpieza atrasada se queda donde está':'La limpieza atrasada se recoloca sola')}});
