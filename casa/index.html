@@ -921,7 +921,7 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 .la-arow,.sheet .la-arow{display:flex;color:var(--ink);font-size:inherit;font-weight:400;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;margin:0}.la-arow:last-child{border:0}
 .la-arow-ic{width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--muted) 12%,var(--surface));display:grid;place-items:center;font-size:1.05rem;flex:none}
 .la-arow>span:nth-child(2){flex:1;display:flex;flex-direction:column}.la-arow b{font-size:.92rem}.la-arow small{font-size:.76rem;color:var(--muted)}
-.la-folds{display:grid;gap:8px;margin-bottom:12px}
+.la-folds{display:grid;gap:8px;margin-bottom:12px}.wx-tips{padding:4px 0 2px}.wx-tips .wx-recs{margin:0}
 .la-fold{margin:0!important;border-radius:20px;background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--line);padding:0 14px}
 .la-fold>summary{display:flex;align-items:center;gap:8px;min-height:50px;cursor:pointer;list-style:none}.la-fold>summary::-webkit-details-marker{display:none}
 .la-fold>summary b{font-size:.98rem}.la-fold .tz-caret{margin-left:auto;transition:transform .2s}.la-fold[open] .tz-caret{transform:rotate(180deg)}
@@ -1354,7 +1354,7 @@ function vHoy(){
   const heroS=!total?'Nada pendiente para hoy.':`${plural(left,'tarea','tareas')} por hacer${late.length?`, ${late.length} de ${late.every(x=>x.date===addDays(t,-1))?'ayer':'días anteriores'}`:''}${mins?' · unos '+mins+' min':''}.${S.cook?.lightDay===t?'<br>Solo lo que has elegido.':''}`;
   const wk=(()=>{const st=addDays(t,-((d.getDay()+6)%7));return Array.from({length:7},(_,i)=>{const day=addDays(st,i),dd=new Date(day+'T12:00:00'),busy=S.tasks.some(x=>!x.done&&x.date===day)||S.events.some(e=>occursOn(e,day));return`<button class="la-day ${day===t?'on':''}" data-act="tab" data-v="semana" data-day="${day}" aria-label="${dd.toLocaleDateString('es-ES',{weekday:'long',day:'numeric'})}">${'LMXJVSD'[i]}<b>${dd.getDate()}</b>${busy?'<i></i>':''}</button>`}).join('')})();
   let h=`<div class="la-head hoy-date"><div><h1 class="la-hi">¡Hola${me.name?', '+esc(me.name):''}! 👋</h1><p class="la-sub">${d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="la-avs">${S.people.slice(0,2).map((x,i)=>`<span class="la-av" style="--pc:${laPersonColor(x.id,i)}" title="${esc(x.name)}">${esc((x.name||'?').charAt(0).toUpperCase())}</span>`).join('')}${typeof avisosBell==='function'?avisosBell():''}<button class="hoy-set" data-act="ajustes" aria-label="Ajustes" title="Ajustes">⚙️</button></div></div>
-    <div class="la-folds">${houseWxFold()}</div>
+    <div class="la-folds">${houseWxFold()}${houseTipsFold()}</div>
     <div class="la-week">${wk}</div>
     <div class="la-hero" aria-label="${done} de ${total} tareas de hoy hechas"><div class="la-ring" style="--p:${Math.round(pct*100)}"><span>${done}/${total}<small>hechas</small></span></div><div><h2>${heroT}</h2><p>${heroS}</p></div></div>`;
   h+=boardMsgCard();
