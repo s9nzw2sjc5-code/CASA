@@ -279,6 +279,7 @@ body[data-view="tareas"] .hero::after{font-size:3.8rem;bottom:-10px}
 .tz-sug-t{flex:1 1 160px;min-width:0;display:grid}.tz-sug-t b{font-size:.92rem;overflow-wrap:anywhere}.tz-sug-t small{color:var(--muted);font-size:.76rem}
 .tz-sug-b{display:flex;gap:6px;flex-wrap:wrap}.tz-sug-b .btn{min-height:38px;padding:6px 10px;font-size:.8rem}
 .tz-sug-apart{min-height:40px;border-radius:10px;font-weight:500;font-size:.85rem;color:var(--muted);text-align:left;padding:6px 4px;text-decoration:underline}
+.tz-sug-past .day-btn{flex:none;min-height:42px;padding:6px 14px}.tz-sug-log{width:100%;min-height:44px;height:auto;white-space:normal;font-size:.88rem;line-height:1.3;padding:8px 12px;overflow-wrap:anywhere}
 .tz-sug-match .tz-sug-b{width:100%}.tz-sug-match .day-btn{flex:1;min-height:40px}.tz-sug-rt{font-size:.8rem;padding:2px 0}
 
 .late-note{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin:0 0 14px;padding:10px 14px;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--danger) 45%,var(--line));background:color-mix(in srgb,var(--danger) 8%,var(--surface));color:var(--ink);text-align:left}.late-note>span:nth-child(2){flex:1;display:grid}.late-note small{color:var(--muted);font-size:.8rem}.late-note>span:last-child{color:var(--muted);font-size:1.4rem}
@@ -1398,7 +1399,7 @@ function vHoy(){
   // Lo atrasado se ve aquí mismo, con «Pasar a hoy» en cada una (las 5 más antiguas; el resto, en Tareas)
   if(lateRows.length){const lr=lateRows.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||"99:99").localeCompare(String(b.time||"99:99")));h+=foldSec('late','⚠️','De días anteriores',ul(lr.slice(0,5).map(x=>taskRow(x)))+(lr.length>5?`<button class="late-note" data-act="tab" data-v="tareas" data-tv="todas"><span aria-hidden="true">⚠️</span><span><b>Pendientes de días anteriores · ${lr.length}</b><small>Ver las ${lr.length} en Tareas</small></span><span aria-hidden="true">›</span></button>`:''),{n:lr.length,pv:lr[0].title,color:'var(--danger)',def:false,extra:lr.length>1?`<button class="link" data-act="lateAllToday">Todas a hoy</button>`:''})}
   {const np=nowRows.filter(x=>!(x.done||x.lastDone===t)).length;h+=foldSec('today','✅','Para hoy',nowRows.length?`<ul class="la-tiles">${laToday(nowRows,t)}</ul>`:`<div class="empty">${total?'Lo de hoy está arriba, en Importante.':'Nada pendiente para hoy.'}</div>`,{n:np||'',cls:'la-plain'})}
-  h+=`<div class="quick"><input class="field" id="qTask" placeholder="Añadir tarea para hoy" enterkeyhint="done"><button class="btn" data-act="quickTask">Añadir</button></div>`;
+  h+=`<div class="quick"><input class="field" id="qTask" placeholder="Añadir tarea o algo ya hecho" enterkeyhint="done"><button class="btn" data-act="quickTask">Añadir</button></div>`;
   // Ringo: lo que toca hoy (o va con retraso), a la vista; lo de los próximos días, en «Pronto»
   const petRows=S.pet.filter(x=>{const dd=petDue(x);return dd&&dd<=addDays(t,petBuyNow(x)&&!petInCart(x)?PET_BUY_DAYS:3)&&!(x.urgent&&dd<=t)&&!todayPetAppts.includes(x)&&!(petCita(x)&&dd>t)}).sort((a,b)=>petDue(a).localeCompare(petDue(b)));
   const petNow=petRows.filter(x=>petDue(x)<=t),petSoon=petRows.filter(x=>petDue(x)>t);
@@ -2115,6 +2116,8 @@ function taskSheet(t,date,extra){
     const title=val(ov,'f_t');if(!title){toast('Escribe el nombre de la tarea');return false}
     const rep=val(ov,'f_r');let d=val(ov,'f_d');if(rep!=='none'&&!d)d=today();
     const cus=customOf(ov,rep);if(cus===false)return false;
+    // Tarea nueva escrita en pasado («he limpiado…»): se guarda como hecha, no como pendiente
+    if(n&&rep==='none'){const r=taskAddPast(title,{day:d&&d<today()?d:'',fields:{notes:val(ov,'f_n'),tzZone:val(ov,'f_zone'),assigned:val(ov,'f_who')}});if(r===false)tzSuggestFor(ov.querySelector('#f_t'));if(r!==null)return r}
     const urgent=ov.querySelector('#f_u').checked;
     // Si sigue siendo urgente, no se puede posponer (quitar la fecha también sería posponerla)
     if(!n&&urgent&&t.urgent&&t.date&&(!d||CasaHousePlan.blocksPostpone(t,d,today()))){toast('Es urgente ❗: no se puede posponer. Desmarca «Urgente» si de verdad hay que cambiarla.');return false}
@@ -2322,10 +2325,10 @@ function answerNotice(d){
 /* ---------- acciones ---------- */
 const find=(arr,id)=>arr.find(x=>x.id===id);
 // Marcar hecha (o desmarcar una tarea suelta). Si se repite, se guarda cómo estaba para poder desmarcarla hoy
-function markTaskDone(task){
-  const repeating=!task.done&&task.repeat&&task.repeat!=='none',prev={date:task.date||'',lastDone:task.lastDone||'',lastDoneAt:task.lastDoneAt||0,lastDoneBy:task.lastDoneBy||'',day:today()};
-  Object.assign(task,CasaCleaningLinks.advanceTask(task,today(),Date.now(),meName(),nextOcc));
-  if(repeating)task.undoPrev=prev;else delete task.undoPrev;
+function markTaskDone(task,day=today()){
+  const repeating=!task.done&&task.repeat&&task.repeat!=='none',prev={date:task.date||'',lastDone:task.lastDone||'',lastDoneAt:task.lastDoneAt||0,lastDoneBy:task.lastDoneBy||'',day};
+  Object.assign(task,CasaCleaningLinks.advanceTask(task,day,Date.now(),meName(),nextOcc));
+  if(repeating&&day===today())task.undoPrev=prev;else delete task.undoPrev;
   if(task.remind&&typeof CasaAvisos!=='undefined'&&typeof avisosCtx==='function'&&canControlRemind(task.remind)){CasaAvisos.cancel(avisosCtx(),'tr-'+task.id);delete task.remind}
   (S.routines||[]).forEach(r=>{if(r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(task.id))r.date=CasaCleaningLinks.effectiveDate(S,r)});
 }
@@ -2371,8 +2374,10 @@ function taskDoneHtml(t){const log=taskDoneLog(t);if(!log.length)return '';retur
 const canUndoDone=t=>!!t&&(t.done||!!(t.undoPrev&&t.undoPrev.day===today()&&t.lastDone===today()));
 // Si ya hay una tarea pendiente con ese mismo nombre, no se crea otra: se ofrece la que existe
 function quickDup(el,v){const k=CasaCleaningPace.dupKey({title:v}),x=k&&S.tasks.find(t=>t&&!t.done&&CasaCleaningPace.dupKey(t)===k);if(!x)return false;toast(`Ya tienes «${x.title}». Elígela con Hoy o Mañana, o márcala como hecha.`);if(typeof tzSuggestFor==='function')tzSuggestFor(el);return true}
-function quickNoDate(){const el=$('#qNoDate');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:'',who:'ambos',repeat:'none',notes:'',done:false,own:true});el.value='';save();toast('Añadida a «Sin fecha»')}
-function quickTask(){const el=$('#qTask');const v=el.value.trim();if(!v)return;if(quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:today(),who:'ambos',repeat:'none',notes:'',done:false,own:true});el.value='';save()}
+// «He limpiado el aseo»: se apunta como hecho. Si hay varias tareas que podrían ser, se deja escrito y se pregunta cuál
+function quickPast(el,v){el.value='';const r=taskAddPast(v);if(r===true)return true;el.value=v;if(r===null)return false;tzSuggestFor(el);return true}
+function quickNoDate(){const el=$('#qNoDate');const v=el.value.trim();if(!v||quickPast(el,v)||quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:'',who:'ambos',repeat:'none',notes:'',done:false,own:true});el.value='';save();toast('Añadida a «Sin fecha»')}
+function quickTask(){const el=$('#qTask');const v=el.value.trim();if(!v||quickPast(el,v)||quickDup(el,v))return;S.tasks.push({id:uid(),title:v,date:today(),who:'ambos',repeat:'none',notes:'',done:false,own:true});el.value='';save()}
 const ACT={
   skipCleaningDay:()=>skipCleaningDay(),
   taskFilters:()=>taskFilters(),
