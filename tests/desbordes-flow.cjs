@@ -21,12 +21,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
     S.pantry=[{id:'p1',name:'Yogures',n:2,u:'ud',exp:addDays(t,1),loc:'Nevera'},{id:'p2',name:P[0].name,mid:P[0].id,n:100,u:'g',loc:'Despensa'}];
     S.cook={...S.cook,homeTab:true,fav:[P[0].id,P[1].id]};S.contacts=[{id:'k1',name:'Fontanero',phone:'600000000'}];save();
    });
-   const lista={view:'compras',ckTab:'lista',list:'super'};
+   const lista={view:'compras',ckTab:'lista',list:'super'},hab={...lista,ckTab:'hab'};
    const casos=[
     ['producto de la despensa',{view:'hoy'},['#app [data-act=ckPan]','=Editar datos del producto']],
     ['saltar hoy',{view:'hoy'},['#app [data-act=skipCleaningDay]']],
-    ['tarjetas de productos',{view:'compras',ckTab:'productos',prodCat:null},[]],
-    ['reposición',lista,['#app [data-act=habitSchedule]']],
+    ['tarjetas de productos',{view:'compras',ckTab:'productos',prodCat:'rec'},[]],
+    ['secciones de productos',{view:'compras',ckTab:'productos',prodCat:null},[]],
+    ['habituales',hab,[]],
+    ['reposición',hab,['#app [data-act=habitSchedule]']],
     ['editar producto',lista,['#app [data-act=editItem]','=Más detalles']],
     ['editar teléfono',{view:'recordar'},['#app [data-home-contact]','=Editar teléfono','=Notas']],
     ['terminar la compra',lista,['#app [data-act=clearDone]']],

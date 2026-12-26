@@ -45,7 +45,9 @@ const fixture = {
     await p.waitForFunction(() => typeof ACT !== "undefined" && ACT.lidlAdd);
     await p.evaluate(() => { S = fresh(); ui.view = "compras"; ui.ckTab = "lista"; save(); });
     // La pestaña Lidl se ve por defecto; se oculta (sin borrar nada) y se vuelve a mostrar en ⚙️ Ajustes
-    assert.equal(await p.locator('#app [data-act=ckTab][data-v="lidl"]').count(), 1, "visible por defecto");
+    assert.equal(await p.locator('#app [data-act=ckTab][data-v="lidl"]').count(), 0, "no es una pestaña: va dentro de Productos");
+    await p.evaluate(() => { ui.ckTab = "productos"; render(); });
+    assert.equal(await p.locator('.ck-stores [data-v="lidl"]').count(), 1, "visible por defecto dentro de Productos");
     await p.evaluate(() => { S.cook.lidlTab = false; ui.ckTab = "lidl"; render(); });
     assert.equal(await p.locator("#app .lidl-card, #app .lidl-only-offers, #app .lidl-filters").count(), 0, "oculta, ni entrando directamente");
     await p.evaluate(() => { ui.view = "hoy"; render(); });
@@ -53,7 +55,7 @@ const fixture = {
     await p.locator("[data-set=ckTab]").click();
     await p.locator("[data-act=ckLidlTab]").click();
     assert.equal(await p.evaluate(() => S.cook.lidlTab), true);
-    await p.evaluate(() => { ui.ckTab = "lista"; render(); });
+    await p.evaluate(() => { ui.ckTab = "productos"; render(); });
     await p.locator('#app [data-act=ckTab][data-v="lidl"]').first().click();
     await p.waitForFunction(() => document.querySelectorAll(".lidl-card").length > 0);
 
@@ -115,6 +117,7 @@ const fixture = {
     // Miniaturas en la lista Lidl (también para lo añadido antes sin foto)
     assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("#app .ck-it")].filter((li) => /Lidl|Yogur|Detergente/.test(li.textContent)).map((li) => li.querySelector("img.ck-ith")?.getAttribute("src")).sort()), ["https://www.lidl.es/assets/detergente.png", "https://www.lidl.es/assets/yogur.png"]);
     assert.doesNotMatch(lidlList, /\bLeche\b/);
+    await p.locator('#app [data-act=ckTab][data-v="productos"]').first().click();
     await p.locator('#app [data-act=ckTab][data-v="lidl"]').first().click();
     assert.equal(await p.evaluate(() => document.body.scrollWidth <= innerWidth + 2), true, "sin desbordar a 390 px");
     await p.setViewportSize({ width: 320, height: 800 });
@@ -127,7 +130,7 @@ const fixture = {
     assert.deepEqual(await p.evaluate(() => [S.lists.map((l) => l.id).sort().join(), S.items.some((i) => i.id === "tom"), localBackups().some((b) => b.label === "Antes de quitar la lista Mercadillo")]), ["casa,farmacia,lidl,super", false, true]);
     // Las pestañas de Compras caben en una fila, en todas ellas
     await p.setViewportSize({ width: 390, height: 844 });
-    for (const tab of ["lista", "productos", "lidl", "despensa"]) {
+    for (const tab of ["lista", "hab", "productos", "lidl", "despensa"]) {
       await p.evaluate((t) => { S.cook.homeTab = true; ui.ckTab = t; render(); }, tab);
       assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll(".ck-tabs .chip")].map((c) => Math.round(c.getBoundingClientRect().top))).size), 1, tab + ": una sola fila");
     }
@@ -143,7 +146,7 @@ const fixture = {
     // Se vuelve a ocultar desde Ajustes; la lista Lidl de la compra sigue ahí
     await p.evaluate(() => { ui.ckTab = "ajustes"; render(); });
     await p.locator("[data-act=ckLidlTab]").click();
-    await p.evaluate(() => { ui.ckTab = "lista"; render(); });
+    await p.evaluate(() => { ui.ckTab = "productos"; render(); });
     assert.equal(await p.locator('#app [data-act=ckTab][data-v="lidl"]').count(), 0);
     assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll(".ck-tabs .chip")].map((c) => Math.round(c.getBoundingClientRect().top))).size), 1, "las 3 pestañas en una fila");
     await p.evaluate(() => { ui.ckTab = "lista"; render(); });
