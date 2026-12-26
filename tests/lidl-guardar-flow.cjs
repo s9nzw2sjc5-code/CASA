@@ -25,6 +25,9 @@ const root=path.resolve(__dirname,'..');
    window.firebase={initializeApp(){},firestore:()=>fs,auth:()=>({onAuthStateChanged:fn=>{setTimeout(()=>fn({uid:'test-only',email:'test@example.invalid'}),0)}})};
   });
   await p.route('https://**/*',r=>r.request().url().startsWith('https://www.gstatic.com/firebasejs/')?r.fulfill({contentType:'application/javascript',body:''}):r.abort());
+  // Ofertas fijas: con las del día, si la web de Lidl enseña un producto con el mismo nombre y precio, la app
+  // le pone la foto y guarda por su cuenta en mitad de la prueba (pasó el 26-dic-2026 con una mayonesa a 3,49 €)
+  await p.route(/\/lidl(-visto)?\.json/,r=>r.fulfill({json:{at:'2026-11-05T06:00',region:'Granada',items:[]}}));
   await p.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.CASA_FIREBASE={apiKey:"test-only",projectId:"test-only"}'}));
   await p.goto(`http://127.0.0.1:${server.address().port}/casa/`,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>dbRef&&base&&syncState==='ok');
