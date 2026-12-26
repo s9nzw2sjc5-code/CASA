@@ -18,10 +18,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
    S.pantry=[{id:'y',name:'Yogures',n:2,u:'ud',exp:addDays(today(),1)},{id:'auto',name:'Sal gorda',n:0,u:'ud',auto:true}];
    S.items=[{id:'mid',name:MC.byId.get('5044')[1],mid:'5044'},{id:'mano',name:'Leche semidesnatada'},{id:'raro',name:'Xyzzy <b>'}].map(i=>({listId:'super',section:'Otros',qty:'',units:1,done:false,...i}));save()});
   // «En casa» no se ve, aunque el móvil la tuviera abierta; en su sitio, subir tique
-  assert.deepEqual(await p.locator('.ck-tabs button').evaluateAll(b=>b.map(x=>x.dataset.v||x.dataset.act)),['lista','productos','lidl','ckTicket']);
+  assert.deepEqual(await p.locator('.ck-tabs button').evaluateAll(b=>b.map(x=>x.dataset.v||x.dataset.act)),['lista','hab','productos']);
   assert.equal(await p.locator('.pantry-card,.ck-home,.ck-home-b').count(),0);
-  let chooser=p.waitForEvent('filechooser');await p.locator('.ck-tabs [data-act=ckTicket]').click();await chooser;
-  await p.locator('.ck-tabs [data-v=lista]').click();chooser=p.waitForEvent('filechooser');await p.locator('.ck-tabs [data-act=ckTicket]').click();await chooser;
+  let chooser=p.waitForEvent('filechooser');await p.locator('.ck-tabs [data-v=lista]').click();await p.locator('.shop-go-row [data-act=ckTicket]').click();await chooser;
+  chooser=p.waitForEvent('filechooser');await p.locator('.shop-go-row [data-act=ckTicket]').click();await chooser;
   // Presupuesto y gasto del mes, arriba y una sola vez
   const card=p.locator('[data-month-budget]');assert.match(await card.innerText(),/120,50\s€\s+de 300\s€[\s\S]*Quedan 179,50/);
   assert((await card.boundingBox()).y<(await p.locator('.shop-current').boundingBox()).y);assert.equal((await p.locator('#app').innerText()).split('120,50').length-1,1);

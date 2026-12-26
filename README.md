@@ -726,9 +726,9 @@ Cada cosa está en un solo sitio:
 - **Hoy**: el tiempo con sus consejos, lo importante, lo de días anteriores, lo de hoy, Ringo si toca algo,
   «Pronto» (lo de los próximos días) y, plegado, «¿Te sobra un rato?» con la limpieza que más falta hace.
 - **Tareas**: Por zonas y Todas.
-- **Compras**: Lista, Productos (con Novedades) y En casa. El presupuesto y el historial, en Gastos.
-  En la Lista (versión 227), de arriba abajo: gasto del mes, listas, cesta con Modo compra y Terminar, añadir
-  (escribir, foto o escanear), Habituales con «Te puede faltar» plegados y los productos; lo ya cogido, al final.
+- **Compras** (versión 229): Lista, Habituales (con «Te puede faltar») y Productos por secciones; Lidl es la última casilla
+  de Productos. En la Lista: gasto del mes, listas, cesta (Comprar, Subir tique y Terminar), añadir (escribir, foto o
+  escanear) y los productos; lo ya cogido, al final.
 - **Agenda**: Calendario (con las fechas importantes) y Archivo (documentos, teléfonos y notas).
 - **Ringo**: su propio apartado.
 - **⚙️ en Hoy**: avisos, supermercados y precios, copias de seguridad, actualizar y cerrar sesión.

@@ -252,7 +252,7 @@ function taskDatesRepair(){
 /* ---------- Al añadir una tarea: ¿se parece a alguna que ya tienes? ---------- */
 // Palabras que cuentan para comparar (sin artículos ni preposiciones); se compara por la raíz (5 primeras letras)
 const TZ_STOP=new Set(['de','la','el','los','las','del','al','y','a','en','con','por','para','un','una','que','mi','tu','su','lo','le','se','o','todo','toda','todos','todas','hacer','poner','bien','muy','hoy','otra','otro']);
-const tzWords=s=>taskNorm(s).split(/[^a-z0-9ñ]+/).filter(w=>w.length>=3&&!TZ_STOP.has(w)).map(w=>w.slice(0,5));
+const tzWords=s=>taskNorm(s).split(/[^a-z0-9ñ]+/).filter(w=>w.length>=3&&!TZ_STOP.has(w)).map(w=>/^(aseos?|banos?|vater|water)$/.test(w)?'bano':w.slice(0,5)); // aseo y baño son lo mismo
 // Zona concreta de lo escrito (salón, baños, cocina, colada…); «Toda la casa» y «Otras» no cuentan como zona
 const tzSpecificZone=t=>{const z=taskZone(t);return z.id==='otras'||z.id==='casa'?null:z.id};
 // Parecidas: por palabras o, si lo escrito es de una zona, las tareas de esa misma zona
@@ -268,13 +268,52 @@ function tzRoutinesFor(q){
  return (S.routines||[]).filter(r=>r.linkedTasks&&!r.archived).map(r=>{const ts=(r.taskIds||[]).map(id=>find(S.tasks,id)).filter(Boolean);const byName=tzWords(r.title).some(w=>qw.has(w));const zoneN=qz?ts.filter(t=>tzSpecificZone(t)===qz).length:0;return{r,n:(byName?100:0)+zoneN}}).filter(x=>x.n>0).sort((a,b)=>b.n-a.n).slice(0,2).map(x=>x.r);
 }
 const tzRoutineOf=t=>(S.routines||[]).find(r=>r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(t.id));
+/* Lo que ya está hecho, escrito tal cual: «he limpiado el aseo de la entrada» se apunta como HECHO, no como pendiente. */
+const TZ_PART={hecho:'hacer',puesto:'poner',visto:'ver',escrito:'escribir',abierto:'abrir',vuelto:'volver',devuelto:'devolver',resuelto:'resolver',cubierto:'cubrir',descubierto:'descubrir',frito:'freír',roto:'romper',repuesto:'reponer',deshecho:'deshacer',ido:'ir',traído:'traer',traido:'traer',subido:'subir',pedido:'pedir',salido:'salir',repartido:'repartir',servido:'servir',medido:'medir',reñido:'reñir',vestido:'vestir',cosido:'coser',sacudido:'sacudir',pulido:'pulir',despedido:'despedir',dividido:'dividir',añadido:'añadir',decidido:'decidir',cumplido:'cumplir',conseguido:'conseguir',seguido:'seguir',recibido:'recibir',asistido:'asistir',corregido:'corregir',elegido:'elegir',imprimido:'imprimir',impreso:'imprimir',freído:'freír',reunido:'reunir',discutido:'discutir'};
+const TZ_PRET={'limpié':'limpiar','limpie':'limpiar','fregué':'fregar','fregue':'fregar','barrí':'barrer','barri':'barrer','hice':'hacer','puse':'poner','saqué':'sacar','saque':'sacar','lavé':'lavar','recogí':'recoger','recogi':'recoger','tendí':'tender','tendi':'tender','planché':'planchar','aspiré':'aspirar','cambié':'cambiar','ordené':'ordenar','compré':'comprar','llamé':'llamar','pagué':'pagar','llevé':'llevar'};
+// «Ayer he fregado la cocina» → {title:'Fregar la cocina',day:ayer}; null si no está escrito en pasado
+function tzPast(q){
+ let s=String(q||'').normalize('NFC').trim().replace(/\s+/g,' ').replace(/[.!]+$/,''),day=today();
+ const take=(re,d)=>{if(re.test(s)){s=s.replace(re,'').trim();if(d)day=addDays(today(),-1)}};
+ take(/^ayer[ ,]+/i,true);take(/^(hoy|ya)[ ,]+/i);take(/^(hoy|ya|yo)[ ,]+/i);take(/[ ,]+ayer$/i,true);take(/[ ,]+hoy$/i);
+ const m=s.match(/^(?:he|hemos)\s+(?:ya\s+)?(\S+)(.*)$/i);let verb='',rest='';
+ if(m){const w=m[1].toLowerCase();rest=m[2];
+  verb=TZ_PART[w]||(/..ado$/.test(w)?w.slice(0,-3)+'ar':/..[ií]do$/.test(w)?w.slice(0,-3)+'er':'');
+  if(!verb)return null}
+ else{const w=(s.match(/^\S+/)||[''])[0].toLowerCase();if(!Object.hasOwn(TZ_PRET,w))return null;verb=TZ_PRET[w];rest=s.slice(w.length)}
+ const title=verb+rest;return {title:title.charAt(0).toUpperCase()+title.slice(1),day};
+}
+// La misma cosa dicha de otra manera: «Limpiar el aseo de la entrada» = «Aseo de la entrada: repaso rápido»
+const TZ_GENERIC=new Set(['limpi','repas','rapid','cuart']);
+const tzCore=s=>[...new Set(tzWords(s).filter(w=>!TZ_GENERIC.has(w)))].sort().join(' ');
+function tzSameTasks(title){
+ const k=CasaCleaningPace.dupKey({title}),core=tzCore(title),rows=new Map();
+ for(const t of S.tasks||[]){if(!t||t.done||!t.title)continue;const tk=CasaCleaningPace.dupKey(t);if(tk!==k&&!(core&&tzCore(t.title)===core))continue;if(rows.has(tk))rows.get(tk).ids.push(t.id);else rows.set(tk,{t,ids:[t.id]})}
+ return rows.has(k)?[rows.get(k)]:[...rows.values()];
+}
+// Apunta como hecho algo que no estaba en la lista
+function taskLogDone(title,day=today(),extra={}){
+ const x={...extra,id:uid(),title,date:day,who:'ambos',repeat:'none',notes:extra.notes||'',done:false,own:true};
+ S.tasks.push(CasaCleaningLinks.advanceTask(x,day,Date.now(),meName(),nextOcc));
+ save();toastUndo(`«${title}» apuntada como hecha ${tzDoneDay(day)}`,6000);return true;
+}
+const tzDoneDay=day=>day===today()?'hoy':day===addDays(today(),-1)?'ayer':relDate(day).toLowerCase();
+// Añadir (o Intro) con algo escrito en pasado. Devuelve null si no es pasado, true si queda apuntado y false si hay
+// varias tareas que podrían ser: entonces se pregunta cuál, sin apuntar nada por su cuenta.
+function taskAddPast(q,extra){
+ const p=tzPast(q);if(!p)return null;const day=extra&&extra.day||p.day,same=tzSameTasks(p.title);
+ if(same.length>1){toast('¿Cuál de estas has hecho? Márcala aquí debajo');return false}
+ if(same.length)return taskDoneToday(same[0].ids[0],same[0].ids.slice(1),day);
+ return taskLogDone(p.title,day,extra&&extra.fields);
+}
 // Marcar hecha hoy una tarea que estaba para otro día: queda en «Hechas hoy»; si se repite, la siguiente vez cuenta desde aquí
-function taskDoneToday(id,copies=[]){
+function taskDoneToday(id,copies=[],day=today()){
  const x=find(S.tasks,id);if(!x||x.done)return false;
- markTaskDone(x);
+ if(x.lastDone&&x.lastDone>=day){toast(`«${x.title}» ya estaba apuntada como hecha ${tzDoneDay(x.lastDone)}`);return true}
+ markTaskDone(x,day);
  // Sus copias exactas (mismo nombre) se marcan a la vez
- for(const cid of copies){const c=find(S.tasks,cid);if(c&&c!==x&&!c.done&&c.lastDone!==today())markTaskDone(c)}
- save();if(!(typeof lateRepeatToast==='function'&&lateRepeatToast(x)))toastUndo(`«${x.title}» hecha hoy${x.done?'':' · próxima: '+relDate(x.date).toLowerCase()}`,6000);return true;
+ for(const cid of copies){const c=find(S.tasks,cid);if(c&&c!==x&&!c.done&&!(c.lastDone>=day))markTaskDone(c,day)}
+ save();if(!(typeof lateRepeatToast==='function'&&lateRepeatToast(x)))toastUndo(`«${x.title}» hecha ${tzDoneDay(day)}${x.done?'':' · próxima: '+relDate(x.date).toLowerCase()}`,6000);return true;
 }
 // Añadir la tarea nueva a la rutina de la parecida (con su misma repetición, desde hoy)
 function taskAddToRoutineId(title,routineId){
@@ -300,7 +339,9 @@ function taskSimilarGrouped(q){
  const seen=new Map(),rows=[];
  for(const t of taskSimilar(q,12)){const k=CasaCleaningPace.dupKey(t);if(seen.has(k)){seen.get(k).ids.push(t.id);continue}const r={t,ids:[t.id],g:CasaCleaningPace.overlapKey(t)};seen.set(k,r);rows.push(r)}
  const order=[];for(const r of rows)if(!order.includes(r.g))order.push(r.g);
- return order.flatMap(g=>rows.filter(r=>r.g===g)).slice(0,6);
+ // Delante, la que es la misma cosa dicha de otra manera («limpiar aseo entrada» = «Aseo de la entrada: repaso rápido»)
+ const same=new Set(tzSameTasks(q).flatMap(r=>r.ids)),list=order.flatMap(g=>rows.filter(r=>r.g===g)),first=r=>r.ids.some(id=>same.has(id));
+ return [...list.filter(first),...list.filter(r=>!first(r))].slice(0,6);
 }
 // «Hoy» o «Mañana» desde lo escrito: la limpieza se elige (sin cambiar su fecha); lo demás cambia de fecha
 function taskSugDay(ids,day){
@@ -309,7 +350,10 @@ function taskSugDay(ids,day){
  if(day==='manana'&&list.some(x=>CasaHousePlan.blocksPostpone(x,tm,td))){toast('Es urgente ❗: no se puede posponer');return false}
  tasksToDay(list.map(x=>x.id),to);save();toastUndo(`«${lead.title}» para ${day==='hoy'?'hoy':'mañana'}`);return true;
 }
-function tzSuggestHtml(q,list,routines){
+function tzSuggestHtml(q,list,routines,past){
+ // Escrito en pasado: solo se pregunta cuál es, con un botón; nada de «Hoy» o «Mañana»
+ if(past)return`<div class="tz-sug" role="listbox" aria-label="Tareas parecidas">${list.length?'<p class="tz-sug-h">¿Cuál has hecho?</p>':''}${list.map(({t,ids})=>{const was=t.lastDone&&t.lastDone>=past.day;return`<div class="tz-sug-row tz-sug-past"><span class="tz-sug-t"><b>${esc(t.title)}</b><small>${esc(t.date?relDate(t.date)+(t.repeat&&t.repeat!=='none'?' · '+repLabel(t).toLowerCase():''):'Sin fecha')}</small></span><button type="button" class="day-btn${was?' on':''}" data-sug="done" data-id="${esc(t.id)}" data-ids="${esc(ids.join(','))}"${was?' disabled':''}>${was?'✓ Hecha '+tzDoneDay(t.lastDone):'✓ Es esta'}</button></div>`}).join('')}
+  <button type="button" class="btn sec tz-sug-log" data-sug="log">✓ ${list.length?'Es otra: apuntar':'Apuntar'} «${esc(past.title)}» como hecha ${tzDoneDay(past.day)}</button></div>`;
  const td=today(),tm=addDays(td,1);
  const row=({t,ids})=>{const r=tzRoutineOf(t),soft=softClean(t),when=t.date?relDate(t.date)+(t.repeat&&t.repeat!=='none'?' · '+repLabel(t).toLowerCase():''):'Sin fecha';
   const onHoy=t.date===td,onTm=t.date===tm,doneToday=t.lastDone===td;
@@ -317,7 +361,8 @@ function tzSuggestHtml(q,list,routines){
   const b=(k,l,on,dis)=>`<button type="button" class="day-btn ${on?'on':''}" data-sug="${k}" data-id="${esc(t.id)}" data-ids="${all}" aria-pressed="${on}" ${dis?'disabled':''}>${on?'✓ ':''}${l}</button>`;
   return`<div class="tz-sug-row tz-sug-match"><span class="tz-sug-t"><b>${esc(t.title)}</b><small>${esc(when)}${ids.length>1?' · repetida '+ids.length+' veces':''}${r?' · rutina «'+esc(r.title)+'»':''}</small></span><span class="tz-sug-b day-btns">${b('hoy','Hoy',onHoy,onHoy)}${b('manana','Mañana',onTm,onTm||lockTm)}${doneToday?'<button type="button" class="day-btn on" disabled>✓ Hecha hoy</button>':b('done','✓ Hecha',false,false)}</span>${r?`<button type="button" class="link tz-sug-rt" data-sug="routine" data-id="${esc(t.id)}">+ Añadir lo escrito a su rutina</button>`:''}</div>`};
  return`<div class="tz-sug" role="listbox" aria-label="Tareas parecidas">${list.length?'<p class="tz-sug-h">¿Es alguna de estas? Elígela o márcala, sin duplicar</p>':''}${list.map(row).join('')}${routines.length?`<p class="tz-sug-h">🧹 Rutinas de limpieza</p>${routines.map(r=>`<div class="tz-sug-row"><span class="tz-sug-t"><b>${esc(r.title)}</b><small>${(r.taskIds||[]).length} tareas</small></span><span class="tz-sug-b"><button type="button" class="btn sec" data-sug="toRoutine" data-id="${esc(r.id)}">+ Añadir a esta rutina</button></span></div>`).join('')}`:''}
-  <button type="button" class="tz-sug-apart" data-sug="apart">No es ninguna: añadir «${esc(q)}» como tarea nueva</button></div>`;
+  ${list.length||routines.length?`<button type="button" class="tz-sug-apart" data-sug="apart">No es ninguna: añadir «${esc(q)}» como tarea nueva</button>`:''}
+  <button type="button" class="btn sec tz-sug-log" data-sug="log">✓ ${list.length?'No es ninguna y ya':'Ya'} está hecha: apuntarla</button></div>`;
 }
 // Cuadros donde se escribe una tarea nueva: Hoy (para hoy), Sin fecha y la ficha de tarea nueva
 const TZ_ADD_INPUTS={qTask:{add:()=>quickTask()},qNoDate:{add:()=>quickNoDate()},f_t:{sheet:true}};
@@ -326,18 +371,21 @@ function tzSuggestFor(input){
  const ov=input.closest('.overlay');if(cfg.sheet&&!(ov&&ov.dataset.newTask))return;
  const anchor=cfg.sheet?input:(input.closest('.quick')||input);
  let box=anchor.nextElementSibling&&anchor.nextElementSibling.matches('.tz-sug-box')?anchor.nextElementSibling:null;
- const q=input.value.trim(),list=q.length>=3?taskSimilarGrouped(q):[],routines=q.length>=3?tzRoutinesFor(q):[];
- if(!list.length&&!routines.length){if(box)box.remove();return}
+ const q=input.value.trim(),past=tzPast(q),same=past?tzSameTasks(past.title):[],list=q.length<3?[]:same.length?same:taskSimilarGrouped(past?past.title:q),routines=q.length>=3&&!past?tzRoutinesFor(q):[];
+ if(q.length<3){if(box)box.remove();return}
  if(!box){box=document.createElement('div');box.className='tz-sug-box';anchor.after(box);
-  box.addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(!b)return;e.stopPropagation();const title=input.value.trim();let ok=false;
+  box.addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(!b)return;e.stopPropagation();const title=input.value.trim(),past=tzPast(title);let ok=false;
+   // El día: «ayer» si se ha escrito, o la fecha pasada puesta en la ficha
+   const fd=cfg.sheet&&ov.querySelector('#f_d')?.value,day=fd&&fd<today()?fd:past?past.day:today();
    const ids=String(b.dataset.ids||b.dataset.id||'').split(',').filter(Boolean);
    // Se vacía antes de guardar: al volver a pintar, la app conserva lo escrito en el cuadro
-   if(['done','hoy','manana'].includes(b.dataset.sug)){input.value='';ok=b.dataset.sug==='done'?taskDoneToday(ids[0],ids.slice(1)):taskSugDay(ids,b.dataset.sug);if(!ok)input.value=title}
+   if(['done','hoy','manana'].includes(b.dataset.sug)){input.value='';ok=b.dataset.sug==='done'?taskDoneToday(ids[0],ids.slice(1),day):taskSugDay(ids,b.dataset.sug);if(!ok)input.value=title}
+   else if(b.dataset.sug==='log'){if(!title)return;input.value='';ok=taskLogDone(past?past.title:title,day)}
    else if(b.dataset.sug==='routine')ok=title&&taskAddToRoutine(title,b.dataset.id);
    else if(b.dataset.sug==='toRoutine')ok=title&&taskAddToRoutineId(title,b.dataset.id);
    else{box.remove();if(cfg.add)cfg.add();return}
    if(ok){input.value='';box.remove();if(cfg.sheet&&ov)ov.remove()}})}
- box.innerHTML=tzSuggestHtml(q,list,routines);
+ box.innerHTML=tzSuggestHtml(q,list,routines,past);
 }
 document.addEventListener('input',e=>{if(e.target&&TZ_ADD_INPUTS[e.target.id])tzSuggestFor(e.target)});
 
