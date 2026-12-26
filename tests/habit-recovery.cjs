@@ -9,7 +9,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
  let browser;
  try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.route('https://**/*',r=>r.abort());await p.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.claude={use:async()=>null}'}));
+  // Habituales va plegado encima de la lista: aquí se prueba abierto
+  await p.addInitScript(()=>{window.CASA_FOLDS_OPEN=true});await p.route('https://**/*',r=>r.abort());await p.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.claude={use:async()=>null}'}));
   await p.goto(`http://127.0.0.1:${server.address().port}/casa/`,{waitUntil:'domcontentloaded'});
 
   // El nombre sale del catálogo real (Mercadona lo cambia a veces), no de un texto fijo

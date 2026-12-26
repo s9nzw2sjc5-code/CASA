@@ -9,7 +9,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
  let browser;
  try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.route('https://**/*',r=>r.abort());await p.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.claude={use:async()=>null}'}));
+  // Habituales va plegado encima de la lista: aquí se prueba abierto
+  await p.addInitScript(()=>{window.CASA_FOLDS_OPEN=true});await p.route('https://**/*',r=>r.abort());await p.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.claude={use:async()=>null}'}));
   await p.goto(`http://127.0.0.1:${server.address().port}/casa/`,{waitUntil:'domcontentloaded'});
 
   await p.evaluate(async()=>{await loadMC();ui.view='compras';ui.ckTab='lista';ui.list='super';ui.me='yo';S.cook.fav=['5044'];S.items=[{id:'med',name:'Crema de prueba',listId:'farmacia',units:1,done:false},{id:'home',name:'Bayeta de prueba',listId:'casa',mid:'21852',units:1,done:false}];S.staples=[{id:'schedule',name:'Reposición farmacia',listId:'farmacia',auto:false,days:7,last:today(),section:'Otros'}];S.buys=[{id:'old',date:'2026-11-06',total:1.15,store:'Mercadona',ticket:true,items:[{name:'Arroz del ticket',mid:'5044',units:1,price:1.15}]}];render()});

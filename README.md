@@ -727,6 +727,8 @@ Cada cosa está en un solo sitio:
   «Pronto» (lo de los próximos días) y, plegado, «¿Te sobra un rato?» con la limpieza que más falta hace.
 - **Tareas**: Por zonas y Todas.
 - **Compras**: Lista, Productos (con Novedades) y En casa. El presupuesto y el historial, en Gastos.
+  En la Lista (versión 227), de arriba abajo: gasto del mes, listas, cesta con Modo compra y Terminar, añadir
+  (escribir, foto o escanear), Habituales con «Te puede faltar» plegados y los productos; lo ya cogido, al final.
 - **Agenda**: Calendario (con las fechas importantes) y Archivo (documentos, teléfonos y notas).
 - **Ringo**: su propio apartado.
 - **⚙️ en Hoy**: avisos, supermercados y precios, copias de seguridad, actualizar y cerrar sesión.

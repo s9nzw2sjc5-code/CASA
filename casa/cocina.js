@@ -1111,14 +1111,13 @@ function habitAdd(key,lid){
   if(addToList(info.p?{mid:String(key),name:info.p[1],units:1}:{name:info.name,mid:info.manual?'':String(key),units:1},lid))toast('Añadido a la lista');
 }
 function habSection(L){
-  const title=L.id===cartList()?'⭐ Habituales y lo que te puede faltar':'⭐ Habituales';
   const fv=favKeys(L.id),cards=fv.map(k=>{
     const info=habitInfo(k),p=info.p,name=info.name,inL=info.known&&S.items.find(i=>i.listId===L.id&&!i.done&&(sameItem(i,{mid:p?k:'',name})||String(i.mid)===k));
     return`<div class="ck-hab ${inL?'in':''}"><button type="button" class="link" style="width:100%" data-act="habitSchedule" data-v="${esc(k)}" data-lid="${esc(L.id)}" aria-label="Ver habitual ${esc(name)}">${info.img?`<img data-habit-img src="${imgUrl(info.img,120)}" alt="" loading="eager">`:''}<span class="ck-hab0" role="img" aria-label="Sin imagen" ${info.img?'hidden':''}>🛍️</span></button><button class="link" data-act="habitSchedule" data-v="${esc(k)}" data-lid="${esc(L.id)}" aria-label="Configurar reposición de ${esc(name)}"><b>${esc(name)}</b></button>${p?`<small>${eur(p[3])}</small>`:!info.manual?`<small>${info.known?'Fuera del catálogo actual':'Toca para identificarlo'}</small>`:''}${!p&&info.known&&!info.manual?`<button class="link" data-act="repairHabit" data-v="${esc(k)}" data-lid="${esc(L.id)}">Buscar sustituto</button>`:''}
       ${inL?`<button class="ck-hb on" data-act="itemStep" data-id="${inL.id}" data-v="1" aria-label="Uno más de ${esc(name)}">✓ ${inL.units||1} · +</button>`:`<button class="ck-hb" data-act="habAdd" data-v="${esc(k)}" data-lid="${esc(L.id)}">${info.known?'+ Añadir':'Identificar'}</button>`}</div>`});
   const st=S.staples.filter(s=>s.listId===L.id&&!fv.some(k=>matchesStaple(s,{listId:L.id,mid:k.startsWith('n:')?'':k,name:k.startsWith('n:')?k.slice(2):MC?.byId.get(k)?.[1]||''}))).sort((a,b)=>stapleLeft(a)-stapleLeft(b));
-  if(!cards.length&&!st.length)return`<div class="head-row"><h2>${title}</h2></div><p class="hint">${L.id===cartList()?'Marca con ☆ los productos que compras siempre (en 🛍️ Productos o tocando un producto de la lista) y aparecerán aquí para añadirlos de un toque.':'Marca con ☆ un producto de «'+esc(listName(L))+'» para guardarlo entre los habituales de esta lista.'}</p>`;
-  return`<div class="head-row"><h2>${title}</h2></div><div class="staples ck-habs">${cards.join('')}${st.map(stapleCard).join('')}<button class="staple new" data-act="newStaple">+ Habitual</button></div>`;
+  if(!cards.length&&!st.length)return`<p class="hint">${L.id===cartList()?'Marca con ☆ los productos que compras siempre (en 🛍️ Productos o tocando un producto de la lista) y aparecerán aquí para añadirlos de un toque.':'Marca con ☆ un producto de «'+esc(listName(L))+'» para guardarlo entre los habituales de esta lista.'}</p>`;
+  return`<div class="staples ck-habs">${cards.join('')}${st.map(stapleCard).join('')}<button class="staple new" data-act="newStaple">+ Habitual</button></div>`;
 }
 function shopLaterSection(L){
   const entries=(S.shopLater||[]).filter(x=>x.listId===L.id);
@@ -1150,9 +1149,9 @@ function shoppingSuggestionInfo(x){
   return {name:p?.[1]||(stored?.known?stored.name:'')||x.name,img:p?.[9]||stored?.img||'',p:p?prod(p):null};
 }
 function shoppingSuggestionPhoto(info){return `<span class="shopping-suggestion-photo">${info.img?`<img data-habit-img src="${imgUrl(info.img,96)}" alt="" loading="eager">`:''}<span ${info.img?'hidden':''} aria-hidden="true">🛍️</span></span>`}
-function shoppingReminderCard(){
+function shoppingReminderCard(model=shoppingModel()){
   if(curList().id!==cartList())return '';
-  const model=shoppingModel(),{suggestions,stats}=model;
+  const {suggestions,stats}=model;
   const open=$('#app [data-shopping-suggestions]')?.open;
   const title=`<summary class="shopping-suggestion-toggle"><h2>Te puede faltar · ${suggestions.length}</h2><span class="shopping-suggestion-chevron" aria-hidden="true">⌄</span></summary><div class="shopping-suggestion-content"><div class="shopping-suggestion-heading"><button type="button" class="link" data-act="ckSuggestLearn">Afinar</button></div>`;
   // Sin nada que proponer no ocupa sitio: solo el enlace para ver y ajustar lo que va aprendiendo
@@ -1204,19 +1203,25 @@ function shoppingLearningSheet(){
   draw();return ov;
 }
 
+// Habituales y «Te puede faltar», en un solo plegable encima de la lista (el móvil recuerda si se deja abierto)
+function habFold(L){
+  const main=L.id===cartList(),model=main?shoppingModel():null,due=model?model.suggestions.length:0,n=favKeys(L.id).length;
+  return foldSec('compras-habituales','⭐','Habituales',habSection(L)+(main?shoppingReminderCard(model):''),{n:n||'',pv:due?(due===1?'1 te puede faltar':due+' te pueden faltar'):'',color:'var(--c-compras)',def:false,cls:'hab-fold'});
+}
 function vCompras(){
   loadMC();
   const L=curList(),items=S.items.filter(i=>i.listId===L.id),pend=items.filter(i=>!i.done),dn=items.filter(i=>i.done),total=items.reduce((n,i)=>n+(Number(i.price)||0),0);
   let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs()+monthCard();
   h+=`<div class="chips shop-lists">${shownLists().map(l=>`<button class="chip ${l.id===L.id?'on':''}" data-act="pickList" data-v="${l.id}">${esc(listName(l))}</button>`).join('')}<button class="chip add" data-act="newList">+ Lista</button><button class="chip add" data-act="editList" data-id="${L.id}" aria-label="Editar la lista ${esc(listName(L))}">✏️ Editar</button></div>`;
-  h+=`<div class="shop-current"><div><small>Cesta actual · estimación</small><strong>≈ ${eur(total)}</strong>${dn.length?`<small>En el carro: ${eur(dn.reduce((n,i)=>n+(Number(i.price)||0),0))}</small>`:''}</div>${dn.length?`<button class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div>`;
-  h+=`<div class="shop-go-row">${items.length?'<button type="button" class="btn shop-go" data-act="shopMode">🛒 Modo compra</button>':''}<button type="button" class="btn sec shop-go" data-act="scanProduct" aria-label="Escanear código de barras">🔎 Escanear</button></div>`;
+  h+=`<div class="shop-current"><div><small>Cesta (aprox.)</small><strong>≈ ${eur(total)}</strong></div>${items.length?`<button type="button" class="btn ${dn.length?'sec':''}" data-act="shopMode">🛒 Modo compra</button>`:''}${dn.length?`<button class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div>`;
   // Escribir un producto a mano y añadirlo con foto, arriba: siempre a mano aunque la lista sea larga
-  h+=`<div class="ck-add2"><div class="quick" style="margin-top:12px"><input class="field" id="qItem" placeholder="Añadir producto (busca en Mercadona)" enterkeyhint="done" autocomplete="off" style="flex:2"><button class="btn sec ck-photo" data-act="shopPhoto" aria-label="Añadir con una foto" title="Añadir con una foto">📷</button><button class="btn" data-act="quickItem" aria-label="Añadir producto">+</button></div>
+  h+=`<div class="ck-add2"><div class="quick"><input class="field" id="qItem" placeholder="Añadir producto" enterkeyhint="done" autocomplete="off" style="flex:2"><button class="btn sec ck-photo" data-act="shopPhoto" aria-label="Añadir con una foto" title="Añadir con una foto">📷</button><button type="button" class="btn sec ck-photo" data-act="scanProduct" aria-label="Escanear código de barras" title="Escanear código de barras">🔎</button><button class="btn" data-act="quickItem" aria-label="Añadir producto">+</button></div>
     <div id="qSug" class="ck-qsug"></div></div>`;
-  h+=habSection(L)+shoppingReminderCard();
+  h+=habFold(L);
   const secs=[...S.sections,...new Set(items.map(i=>i.section).filter(s=>s&&!S.sections.includes(s)))],rows=[];
-  secs.forEach(sec=>{const group=items.filter(i=>(i.section||'Otros')===sec);if(group.length){rows.push(`<li class="sec-head">${esc(sec)} · ${group.length}</li>`);rows.push(...group.map(itemRow))}});
+  secs.forEach(sec=>{const group=pend.filter(i=>(i.section||'Otros')===sec);if(group.length){rows.push(`<li class="sec-head">${esc(sec)} · ${group.length}</li>`);rows.push(...group.map(itemRow))}});
+  // Lo ya cogido, al final y lo último primero, como en el modo compra
+  if(dn.length)rows.push(`<li class="sec-head">En el carro · ${dn.length}</li>`,...[...dn].sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).map(itemRow));
   h+=rows.length?`<div class="shop-product-list">${ul(rows)}</div>`:'<div class="empty">Lista vacía. Añade productos o elige tus habituales.</div>';
   if(dn.length)h+='<p class="hint">Al terminar, puedes subir el ticket para comprobar la compra y apuntar el gasto.</p>';
 
