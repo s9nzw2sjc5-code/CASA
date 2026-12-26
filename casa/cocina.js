@@ -45,8 +45,9 @@ function loadMC(){
   }).catch(()=>{mcLoading=null});
   return mcLoading;
 }
-// Producto: [id, nombre, envase, precio, tamaño, unidad, precio_ref, unidad_ref, categoría, imagen, aprox]
-const prod=p=>p&&{id:p[0],name:p[1],pack:p[2],price:p[3],size:(p[5]==='ud'?p[4]:p[4]*1000)||(p[5]==='ud'?1:500),d:p[5]==='ud'?'ud':'m',fmt:p[5],ref:p[6],refFmt:p[7],cat:MC.cats[p[8]],img:p[9]};
+// Producto: [id, nombre, envase, precio, tamaño, unidad, precio_ref, unidad_ref, categoría, imagen, aprox, antes, subsecciones, nuevo, fuera]
+// fuera = 1: la tienda online no lo sirve en nuestro código postal, pero sí en otros (puede estar en la tienda física)
+const prod=p=>p&&{id:p[0],name:p[1],pack:p[2],price:p[3],size:(p[5]==='ud'?p[4]:p[4]*1000)||(p[5]==='ud'?1:500),d:p[5]==='ud'?'ud':'m',fmt:p[5],ref:p[6],refFmt:p[7],cat:MC.cats[p[8]],img:p[9],far:p[14]?1:0};
 const prodSize=p=>p.user&&!p.size?'':p.d==='ud'?(p.size+' ud'):p.size>=1000?(p.size/1000).toLocaleString('es-ES')+(p.fmt==='l'?' L':' kg'):Math.round(p.size)+(p.fmt==='l'?' ml':' g');
 const prodImg=p=>p.img?`https://prod-mercadona.imgix.net/images/${p.img}?fit=contain&h=96&w=96`:'';
 const prodUrl=id=>'https://tienda.mercadona.es/product/'+id;
@@ -64,6 +65,7 @@ function scoreMC(qw){
     let s=at===0?4:at===1?1.5:-2;
     qw.forEach(w=>{if(hasWord(pw,w))s+=1});
     s-=pw.length*.35;if(CK_BADCAT.test(MC.cats[MC.p[i][8]]))s-=6;
+    if(MC.p[i][14])s-=2;
     pw.forEach(x=>{if(CK_PROC.includes(x)&&!hasWord(qw,x))s-=5});
     pw.forEach(x=>{if(CK_PROC2.includes(x)&&!hasWord(qw,x))s-=1.5});
     out.push([s,i]);
@@ -141,10 +143,35 @@ function searchProducts(q,limit,minHits){
     const name=norm(MC.p[i][1]);
     if(name.startsWith(nq))sc+=3;else if(name.includes(nq))sc+=1.5;
     if(fav.has(MC.p[i][0]))sc+=2.5;else if(usual.has(MC.p[i][0]))sc+=1.2;
-    sc-=pw.length*.12;
+    sc-=pw.length*.12;if(MC.p[i][14])sc-=.5;
     out.push([sc,i]);
   }
   return out.sort((a,b)=>b[0]-a[0]||MC.p[a[1]][3]-MC.p[b[1]][3]).slice(0,limit||60).map(x=>prod(MC.p[x[1]]));
+}
+// Secciones de Mercadona tal como se enseñan: «Pizzas y platos preparados» se parte en dos para que los platos se encuentren
+const CK_DISHES='Platos preparados';
+function mcSections(){
+  return MC.cats.flatMap((c,ci)=>{
+    const subs=MC.subs.flatMap((x,i)=>x[0]===ci?[i]:[]),pizza=subs.filter(i=>/pizza/i.test(MC.subs[i][1])),rest=subs.filter(i=>!pizza.includes(i));
+    return /platos preparados/i.test(c)&&pizza.length&&rest.length?[{k:CK_DISHES,ic:'🍲',subs:rest},{k:'Pizzas',ic:'🍕',subs:pizza}]:[{k:c,ic:CK_CATEMO[c]||'🛒',subs,ci}];
+  }).sort((a,b)=>a.k.localeCompare(b.k,'es'));
+}
+const inSection=(p,sec)=>p[8]===sec.ci||(p[12]||[]).some(i=>sec.subs.includes(i));
+// Primero lo propio de la sección, luego lo que comparte con otras y al final lo que puede no estar en la tienda
+const mcOrder=(ps,subs)=>{const cs=new Set(subs.map(i=>MC.subs[i][0])),k=p=>p[14]?2:cs.has(p[8])?0:1;return ps.sort((a,b)=>k(a)-k(b))};
+// Quien busca una sección por su nombre («platos preparados», «congelados», «comida para llevar») ve lo que hay en ella
+function sectionProducts(q){
+  if(!MC)return[];
+  if(/\bprecocinad|\b(plato|comida)s? (ya )?(preparad|cocinad|hech|list|para llevar)|^listo para comer$/.test(norm(q)))q=CK_DISHES;
+  const qw=qWords(q);if(!qw.length)return[];
+  const hit=label=>{const w=words(label);return qw.every((x,k)=>w.some(y=>same(x,y)||(k===qw.length-1&&x.length>3&&y.startsWith(x))))};
+  const subs=new Set();mcSections().forEach(s=>{const all=hit(s.k);s.subs.forEach(i=>{if(all||hit(MC.subs[i][1]))subs.add(i)})});
+  return mcOrder(MC.p.filter(p=>(p[12]||[]).some(i=>subs.has(i))),[...subs]).map(prod);
+}
+// Primero lo que lleva esas palabras en el nombre; después, el resto de la sección que se llama así
+function searchCatalog(q,limit){
+  const a=searchProducts(q,limit),ids=new Set(a.map(p=>p.id));
+  return a.concat(sectionProducts(q).filter(p=>!ids.has(p.id)));
 }
 // «¿Querías decir…?»: cada palabra cambiada por la más parecida del catálogo
 function didYouMean(q){
@@ -490,11 +517,11 @@ function prodCard(p){
     <div class="ck-pic"><div class="ck-ci">${fv?`<button class="link" style="width:100%;height:100%" data-act="habitSchedule" data-v="${p.id}" data-lid="${esc(cartList())}" aria-label="Ver habitual ${esc(p.name)}">`:''}${p.img?`<img src="https://prod-mercadona.imgix.net/images/${p.img}?fit=contain&h=480&w=480" alt="" loading="eager">`:''}${fv?'</button>':''}</div>${nutriChip({mid:p.id,name:p.name,cat:p.cat})}</div>
     <div class="ck-cp">${prev?`<s>${eur(prev)}</s> `:''}<b class="${prev?'red':''}">${eur(p.price)}</b><small>/${p.d==='ud'&&p.size>1?'pack':'ud'}</small></div>
     <div class="ck-cn">${esc(p.name)}</div><small class="ck-cs">${esc(p.pack)} ${prodSize(p)}${p.ref?' · '+eur(p.ref)+'/'+esc(p.refFmt):''}</small>
+    ${p.far?'<small class="ck-far">Puede no estar en tu tienda</small>':''}
     ${x&&homeTabOn()?`<small class="ck-home">🏠 En casa: ${x.n>0?fmtAmt(x.n,x.u):'agotado'}</small>`:''}
     <div class="ck-ca">${u?`<button class="ck-st" data-act="cartStep" data-id="${p.id}" data-v="-1" aria-label="Quitar uno">${u>1?'−':'🗑'}</button><b class="ck-u">${u}</b><button class="ck-st plus" data-act="cartStep" data-id="${p.id}" data-v="1" aria-label="Añadir otro">+</button>`
       :`<button class="ck-add" data-act="cartStep" data-id="${p.id}" data-v="1">🛒 Cesta</button>`}${homeTabOn()?`<button class="ck-home-b" data-act="homeAdd" data-id="${p.id}" aria-label="Lo tengo en casa" title="Lo tengo en casa">🏠+</button>`:''}</div></div>`;
 }
-const CK_HIDECAT=/Mascotas|Maquillaje|Bebé/;
 // Novedades: lo que Mercadona marca como nuevo en el almacén de nuestro código postal
 const isNew=id=>{const p=MC&&MC.byId.get(id);return!!(p&&p[13])};
 const novIds=()=>MC?MC.p.filter(p=>p[13]).sort((a,b)=>String(MC.newSince?.[b[0]]||'').localeCompare(String(MC.newSince?.[a[0]]||''))||a[1].localeCompare(b[1],'es')||String(a[0]).localeCompare(String(b[0]))).map(p=>p[0]):[];
@@ -550,7 +577,7 @@ function productSearchHTML(){
   if(q.trim()){
     const sug=suggestTerms(q);
     if(sug.length)h+=`<div class="chips ck-sug">${sug.map(x=>`<button class="chip" data-act="prodQ" data-v="${esc(x)}">🔍 ${esc(x)}</button>`).join('')}</div>`;
-    a=searchProducts(q,120);title=a.length+' resultado'+(a.length===1?'':'s');
+    a=searchCatalog(q,120);title=a.length+' resultado'+(a.length===1?'':'s');
     if(!a.length){
       const dy=didYouMean(q),alt=searchProducts(q,24,1);
       h+=`<div class="empty" style="margin-top:12px">No hay productos con «${esc(q)}».${dy?`<br><br>¿Querías decir <button class="link" data-act="prodQ" data-v="${esc(dy)}">${esc(dy)}</button>?`:''}</div>`;
@@ -558,7 +585,7 @@ function productSearchHTML(){
       return h;
     }
   }else{
-    const tiles=[['rec','🕘 Recientes'],['nov','🆕 Novedades'],['bajadas','🏷️ Bajadas de precio'],['higiene','🪥 Higiene'],...MC.cats.filter(c=>!CK_HIDECAT.test(c)).map(c=>[c,(CK_CATEMO[c]||'🛒')+' '+c])];
+    const secs=mcSections(),tiles=[['rec','🕘 Recientes'],['nov','🆕 Novedades'],['bajadas','🏷️ Bajadas de precio'],['higiene','🪥 Higiene'],...secs.map(s=>[s.k,s.ic+' '+s.k])];
     if(!cat||!tiles.some(([k])=>k===cat))return h+`<h2>O elige una sección</h2><div class="ck-cats">${tiles.map(([k,l])=>`<button type="button" class="ck-cat" data-act="prodCat" data-v="${esc(k)}"><span aria-hidden="true">${l.split(' ')[0]}</span><b>${esc(l.split(' ').slice(1).join(' '))}</b>${k==='nov'&&novUnseen()?`<span class="ck-n">${novUnseen()}</span>`:''}</button>`).join('')}${lidlTabOn()?'<button type="button" class="ck-cat" data-act="ckTab" data-v="lidl"><span aria-hidden="true">🟡</span><b>Lidl</b></button>':''}</div>`;
     h+=`<div class="ck-cat-head"><button type="button" class="btn sec" data-act="prodCat" data-v="">← Secciones</button><h2>${esc(tiles.find(([k])=>k===cat)[1])}</h2></div>`;
     if(cat==='nov')return h+vCkNovedades();
@@ -572,9 +599,9 @@ function productSearchHTML(){
       a=MC.p.filter(p=>p[11]).map(prod);title='';
       h+=`<p class="hint">Mercadona no tiene ofertas ni promociones: estos son los productos que su tienda online muestra con el precio anterior tachado (bajadas de precio) a fecha de ${mcDate()}.</p>`;
     }else{
-      const ci=MC.cats.indexOf(cat),subs=MC.subs.map((x,i)=>[i,x]).filter(([,x])=>x[0]===ci);
-      if(subs.length>1)h+=`<div class="chips ck-subs"><button class="chip ${sub==null?'on':''}" data-act="prodSub" data-v="">Todo</button>${subs.map(([i,x])=>`<button class="chip ${sub===i?'on':''}" data-act="prodSub" data-v="${i}">${esc(x[1])}</button>`).join('')}</div>`;
-      a=MC.p.filter(p=>sub!=null?(p[12]||[]).includes(sub):p[8]===ci||(p[12]||[]).some(s2=>MC.subs[s2]&&MC.subs[s2][0]===ci)).map(prod);
+      const sec=secs.find(x=>x.k===cat),on=sec.subs.includes(sub)?sub:null;
+      if(sec.subs.length>1)h+=`<div class="ck-wrap ck-subs"><button class="chip ${on==null?'on':''}" data-act="prodSub" data-v="">Todo</button>${sec.subs.map(i=>`<button class="chip ${on===i?'on':''}" data-act="prodSub" data-v="${i}">${esc(MC.subs[i][1])}</button>`).join('')}</div>`;
+      a=mcOrder(MC.p.filter(p=>on!=null?(p[12]||[]).includes(on):inSection(p,sec)),sec.subs).map(prod);
     }
   }
   h+=`<p class="hint ck-help">🛒 a la lista de Compras${homeTabOn()?' · 🏠+ ya lo tengo en casa':''} · ☆ guardar en Habituales</p>`;
@@ -757,7 +784,7 @@ function vCkRecetas(){
 
 function vCkAjustes(){
   const c=ck();
-  let h=`<h2>Precios de Mercadona</h2><div class="empty" style="text-align:left">${MC?`${MC.p.length.toLocaleString('es-ES')} productos con los precios de la tienda online de Mercadona para el CP <b>${esc(MC.cp||'18210')}</b> (almacén ${esc(MC.wh)}), del <b>${mcDate()}</b>. Se actualizan solos cada mañana.${mcFresh()?'':' <b>⚠️ Están desactualizados.</b>'}<br><br>Precios con «≈» = estimación. Lo gastado de verdad solo sale de lo que apuntáis o de los tiques.`:'Cargando precios…'}</div>
+  let h=`<h2>Precios de Mercadona</h2><div class="empty" style="text-align:left">${MC?`${MC.p.length.toLocaleString('es-ES')} productos con los precios de la tienda online de Mercadona para el CP <b>${esc(MC.cp||'18210')}</b> (almacén ${esc(MC.wh)}), del <b>${mcDate()}</b>. Los marcados «Puede no estar en tu tienda» (${MC.p.filter(p=>p[14]).length.toLocaleString('es-ES')}) no los vende online para vuestra zona, pero sí en otras. Se actualizan solos cada mañana.${mcFresh()?'':' <b>⚠️ Están desactualizados.</b>'}<br><br>Precios con «≈» = estimación. Lo gastado de verdad solo sale de lo que apuntáis o de los tiques.`:'Cargando precios…'}</div>
   <h2>Dónde compro</h2><p class="hint" style="margin-top:-4px">Al terminar la compra eliges dónde habéis comprado y lo que habéis pagado: se guardará en el historial de compras.</p><div class="ck-wrap">${c.stores.map((x,i)=>`<button class="chip ${x==='Mercadona'?'on':''}" data-act="ckStoreDel" data-v="${i}">${esc(x)}${x==='Mercadona'?'':' ✕'}</button>`).join('')}<button class="chip add" data-act="ckStoreNew">+ Supermercado</button></div>
   <h2>Lidl</h2><label class="row ck-lidl-toggle"><div class="row-main">Mostrar Lidl en Compras<br><small class="hint">La casilla 🟡 Lidl, al final de Productos (lo que compráis y las ofertas), y la lista Lidl. Ocultas no se borra nada.</small></div><input type="checkbox" data-act="ckLidlTab" ${lidlTabOn()?'checked':''} aria-label="Mostrar la pestaña de ofertas de Lidl"></label>
   <h2>En casa</h2><label class="row ck-lidl-toggle"><div class="row-main">Mostrar «En casa» en Compras<br><small class="hint">Lo que tenéis en la despensa, la nevera y el congelador. Oculta no se borra nada.</small></div><input type="checkbox" data-act="ckHomeTab" ${homeTabOn()?'checked':''} aria-label="Mostrar la pestaña En casa"></label>
@@ -1260,7 +1287,7 @@ function quickItem(){
 function drawQSug(){
   const el=$('#qItem'),box=$('#qSug');if(!el||!box)return;const q=el.value.trim();
   if(q.length<2||!MC){box.innerHTML='';return}
-  const a=searchProducts(q,5);
+  let a=searchProducts(q,5);if(!a.length)a=sectionProducts(q).slice(0,5);
   box.innerHTML=a.map(p=>`<button type="button" class="ck-qs" data-act="sugAdd" data-id="${p.id}"><img src="${imgUrl(p.img,72)}" alt="" loading="eager"><span><b>${esc(p.name)}</b><small>${prodSize(p)} · ${eur(p.price)}</small></span><span class="ck-qs-b">+</span></button>`).join('')+
     `<button type="button" class="ck-qs" data-act="quickItem"><span class="ck-ith0">✏️</span><span><b>Añadir «${esc(q)}» tal cual</b></span></button>`;
 }

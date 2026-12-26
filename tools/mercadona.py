@@ -8,13 +8,18 @@ Uso: python3 tools/mercadona.py [código postal]
 Sin código postal usa el de tools/mercadona-cp.txt.
 """
 import json, os, sys, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(__file__)
 API = 'https://tienda.mercadona.es/api/'
 OUT = os.path.join(HERE, '..', 'casa', 'mercadona.json')
 CP_FILE = os.path.join(HERE, 'mercadona-cp.txt')
-# Secciones que no se compran en casa: no se descargan
-SKIP = ('Mascotas', 'Maquillaje', 'Bebé')
+# La tienda online de cada zona no enseña todo lo que hay en las tiendas. Lo que falta en la nuestra
+# se completa con otras zonas y se marca (columna «fuera») porque puede no estar en todas las tiendas:
+# de los códigos postales cercanos, todas las secciones; de las ciudades grandes, solo los platos preparados.
+NEAR = ('18100', '18690')
+FAR = ('28001', '46001', '08001', '03001', '41001')
+FAR_TOPS = ('Pizzas y platos preparados',)
 HEADERS = {'User-Agent': 'casa-app (uso personal)', 'Accept': 'application/json'}
 
 
@@ -104,6 +109,54 @@ def retired_products(previous, products):
     return retired
 
 
+def add_missing(out, nodes):
+    """Añade lo que no está en nuestra zona, marcado como «fuera» y sin novedad ni bajada de precio."""
+    found = {}
+    for node, top, sub in nodes:
+        walk(node, top, sub, found)
+    for key, row in found.items():
+        if key not in out:
+            out[key] = row[:11] + [0, row[12], 0, 1]
+
+
+def keep_missing(out, previous, tops, subs):
+    """Si otra zona no responde, se conserva lo que ya se tenía de ella (con las secciones de hoy)."""
+    names = [[tops[t], s] for t, s in subs]
+    for p in previous.get('p', []):
+        if len(p) < 15 or not p[14] or p[0] in out:
+            continue
+        here = [names.index(n) for n in ([previous['cats'][previous['subs'][i][0]], previous['subs'][i][1]] for i in p[12]) if n in names]
+        if here:
+            out[p[0]] = p[:8] + [subs[here[0]][0]] + p[9:12] + [here] + p[13:]
+
+
+def other_zones(own, sections):
+    """Secciones de otras zonas y si han respondido todas."""
+    jobs, seen, ok = [], {own}, True
+    for cp in NEAR + FAR:
+        try:
+            wh = warehouse(cp)
+        except Exception as e:
+            print('Zona', cp, 'no disponible:', e)
+            ok = False
+            continue
+        if wh in seen:
+            continue
+        seen.add(wh)
+        jobs += [(wh, s) for s in sections if cp in NEAR or s[1] in FAR_TOPS]
+
+    def read(job):
+        wh, (cid, _, top, sub) = job
+        try:
+            return get(f"{API}categories/{cid}/?lang=es&wh={wh}"), top, sub
+        except Exception as e:
+            print(e)
+            return None
+    with ThreadPoolExecutor(4) as pool:
+        nodes = list(pool.map(read, jobs))
+    return [n for n in nodes if n], ok and all(nodes)
+
+
 def main():
     cp = (sys.argv[1] if len(sys.argv) > 1 else open(CP_FILE).read()).strip()
     if not (cp.isdigit() and len(cp) == 5):
@@ -115,19 +168,25 @@ def main():
         previous = {}
     wh = warehouse(cp)
     root = get(API + 'categories/?lang=es&wh=' + wh)
-    out, tops, subs = {}, [], []
+    out, tops, subs, sections = {}, [], [], []
     for t in root['results']:
-        if t['name'] in SKIP:
-            continue
         tops.append(t['name'])
         for c in t['categories']:
             subs.append([len(tops) - 1, c['name']])
-            walk(get(f"{API}categories/{c['id']}/?lang=es&wh={wh}"), len(tops) - 1, len(subs) - 1, out)
-            time.sleep(0.3)
+            sections.append((c['id'], t['name'], len(tops) - 1, len(subs) - 1))
+    with ThreadPoolExecutor(3) as pool:
+        nodes = pool.map(lambda s: get(f"{API}categories/{s[0]}/?lang=es&wh={wh}"), sections)
+        for node, (_, _, top, sub) in zip(nodes, sections):
+            walk(node, top, sub, out)
     if len(out) < 1000:
         raise SystemExit('Muy pocos productos (%d): no se sobrescribe el catálogo' % len(out))
+    own = len(out)
+    nodes, complete = other_zones(wh, sections)
+    add_missing(out, nodes)
+    if not complete:
+        keep_missing(out, previous, tops, subs)
     data = {'cp': cp, 'wh': wh, 'at': time.strftime('%Y-%m-%dT%H:%M', time.gmtime()), 'cats': tops, 'subs': subs,
-            'cols': ['id', 'nombre', 'envase', 'precio', 'tamano', 'unidad', 'precio_ref', 'unidad_ref', 'cat', 'img', 'aprox', 'antes', 'subcats', 'nuevo'],
+            'cols': ['id', 'nombre', 'envase', 'precio', 'tamano', 'unidad', 'precio_ref', 'unidad_ref', 'cat', 'img', 'aprox', 'antes', 'subcats', 'nuevo', 'fuera'],
             'p': sorted(out.values(), key=lambda x: (x[8], x[12][0], x[1]))}
     data['newSince'] = novelty_since(previous, data['p'], cp, wh, data['at'])
     data['retired'] = retired_products(previous, data['p'])
@@ -135,7 +194,7 @@ def main():
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
     with open(CP_FILE, 'w') as f:
         f.write(cp + '\n')
-    print(len(out), 'productos, CP', cp, 'almacén', wh)
+    print(own, 'productos y', len(out) - own, 'de otras zonas, CP', cp, 'almacén', wh)
 
 
 if __name__ == '__main__':

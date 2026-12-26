@@ -729,6 +729,10 @@ Cada cosa está en un solo sitio:
 - **Compras** (versión 229): Lista, Habituales (con «Te puede faltar») y Productos por secciones; Lidl es la última casilla
   de Productos. En la Lista: gasto del mes, listas, cesta (Comprar, Subir tique y Terminar), añadir (escribir, foto o
   escanear) y los productos; lo ya cogido, al final.
+  Productos (versión 231) enseña todas las secciones de Mercadona; «Pizzas y platos preparados» son dos casillas, y buscar el
+  nombre de una sección («platos preparados», «congelados») enseña lo que hay en ella. `tools/mercadona.py` completa lo que la
+  tienda online no sirve en el 18210 con otras zonas (columna `fuera`), marcado «Puede no estar en tu tienda».
+  Prueba: `tests/platos-preparados-flow.cjs`.
 - **Agenda**: Calendario (con las fechas importantes) y Archivo (documentos, teléfonos y notas).
 - **Ringo**: su propio apartado.
 - **⚙️ en Hoy**: avisos, supermercados y precios, copias de seguridad, actualizar y cerrar sesión.
