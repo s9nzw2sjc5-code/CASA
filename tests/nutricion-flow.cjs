@@ -37,7 +37,14 @@ const LIGHT='8720182382696',KANIA='20013561',cors={'access-control-allow-origin'
   for(const width of [320,390]){await p.setViewportSize({width,height:844});assert(await sheet.locator('.sheet').evaluate(e=>e.scrollWidth<=e.clientWidth+1));assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}
   await close();assert.equal(await card.locator('.nutri-mini').innerText(),'C');if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-lidl.png'});
   await card.locator('[data-act=nutri]').click();await sheet.locator('.scan-facts').waitFor();assert.equal(searched.length,2,'no se vuelve a buscar');
-  await sheet.locator('[data-nutri-change]').click();await picks.first().waitFor();await close();
+  // En una ficha larga, «Volver» y «Cerrar» se ven siempre, arriba y abajo del todo
+  const back=sheet.locator('[data-nutri-back]'),seen=()=>sheet.evaluate(o=>['[data-nutri-back]','[data-s=cancel]'].every(q=>{const e=o.querySelector(q),b=e.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&e.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))}));
+  await p.setViewportSize({width:390,height:480});assert(await sheet.locator('.sheet').evaluate(e=>e.scrollHeight>e.clientHeight+60),'la ficha de prueba es larga');
+  for(const end of [false,true]){await sheet.locator('.sheet').evaluate((e,end)=>{e.scrollTop=end?e.scrollHeight:0},end);await p.waitForTimeout(300);assert(await seen(),'botones a la vista '+(end?'abajo':'arriba'));assert(await sheet.evaluate(o=>{const r=q=>o.querySelector(q).getBoundingClientRect(),s=r('.sheet');return Math.abs(r('.nutri-top').top-s.top)<1.5&&Math.abs(r('.actions').bottom-s.bottom)<1.5}),'no asoma texto por encima ni por debajo')}
+  await p.setViewportSize({width:390,height:844});
+  // Del buscador se vuelve a la ficha, y de la ficha a Compras
+  await sheet.locator('[data-nutri-change]').click();await picks.first().waitFor();await back.click();await sheet.locator('.scan-facts').waitFor();await back.click();assert.equal(await sheet.count(),0);assert(await card.isVisible());
+  await card.locator('[data-act=nutri]').click();await sheet.locator('[data-nutri-change]').click();await picks.first().waitFor();await close();
   // Mercadona: directo, sin escanear ni elegir; también desde la ficha de la lista y desde un tique
   await p.evaluate(()=>itemSheet(S.items[0]));await p.locator('.overlay [data-act=nutri]').click();await sheet.locator('.scan-facts').waitFor();assert.equal(asked.at(-1),own);assert.equal(await p.evaluate(id=>S.cook['nutri:m'+id].g,ids.own),'b');
   await close();await p.locator('.overlay [data-s=cancel]').click();

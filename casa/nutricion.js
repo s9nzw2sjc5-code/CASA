@@ -52,15 +52,19 @@ function nutriSheet(x){
  const name=nutriName(x),store=x.mid?'Mercadona':x.store||'';
  const ov=sheet(name||'Información nutricional','<p class="hint" role="status" aria-live="polite" data-nutri-status></p><div data-nutri-body></div>',{autoFocus:false}),box=ov.querySelector('[data-nutri-body]'),say=t=>ov.querySelector('[data-nutri-status]').textContent=t;
  ov.classList.add('nutri-sheet');ov.querySelector('[data-s="cancel"]').textContent='Cerrar';
+ // «Volver» siempre a la vista: del buscador abierto con «No es este producto» vuelve a la ficha, y de la ficha, a donde estabas
+ let before=null;
+ ov.querySelector('h3').insertAdjacentHTML('beforebegin','<div class="nutri-top"><button type="button" class="btn sec" data-nutri-back>‹ Volver</button></div>');
+ ov.querySelector('[data-nutri-back]').onclick=()=>{if(before)before();else ov.remove()};
  async function show(code,keep,sure){
-  const mine=++run;say('Buscando su ficha…');box.replaceChildren();let p;
+  before=null;const mine=++run;say('Buscando su ficha…');box.replaceChildren();let p;
   try{p=await scanProduct(code)}catch(e){if(mine===run&&ov.isConnected){say(e.message);box.innerHTML='<button type="button" class="btn sec" data-nutri-retry>Reintentar</button>';box.firstChild.onclick=()=>show(code,keep,sure)}return}
   if(mine!==run||!ov.isConnected)return;
   if(!p){find(sure?'':'Open Food Facts no tiene ese código. Prueba a buscarlo por su nombre.');return}
   if(keep)nutriSave(x,code,p);
   const img=scanImage(p);say('');
   box.innerHTML=`<div class="scan-product">${img?`<img src="${esc(img)}" alt="">`:'<span aria-hidden="true">🛒</span>'}<div><b>${esc(scanName(p)||'Producto sin nombre')}</b><small>${esc(scanText(p.quantity))}</small></div></div>${scanNutrition(p,code)}<button type="button" class="btn sec nutri-btn" data-nutri-change>No es este producto</button>`;
-  box.querySelector('[data-nutri-change]').onclick=()=>find('');
+  box.querySelector('[data-nutri-change]').onclick=()=>{find('');before=()=>show(code,keep,sure)};
  }
  async function find(note){
   ++run;say(note||'Elige cuál es y Casa lo recordará.');
