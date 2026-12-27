@@ -57,14 +57,17 @@ const CK_ALIAS={espagueti:'spaghetti',espaguetis:'spaghetti',quesitos:'queso por
 // Productos ya elaborados: solo si la receta los pide
 const CK_PROC=['rebozada','rebozado','empanada','empanadas','empanado','croquetas','papilla','asado','adobado','adobada','fingers','figuritas','elaborado','rellenas','relleno','sabor','snack','crema','salsa','mortadela','limonada','refresco','listo','preparado','cocinado','precocinado','sopa','patatas','polvo','frita','caramelizada','crujiente','deshidratada','encurtidos'];
 const CK_PROC2=['granulado','ultracongelado','ultracongelada','ultracongelados','ultracongeladas','troceado','troceada','laminados','laminado'];
+// Mascotas y bebé: detrás de lo demás, salvo que se busquen («ternera» no es comida de perro)
+const CK_ASIDE=[[/Mascotas/,/\b(mascotas?|perr|gat[oa]|cachorr|pienso|arena)/],[/Bebé/,/\b(bebe|panal|papilla|potito|biber|chupete|infantil)/]];
+const ckAside=(q,cat)=>CK_ASIDE.some(([c,asked])=>c.test(cat)&&!asked.test(norm(q)));
 function scoreMC(qw){
-  const out=[];
+  const out=[],q=qw.join(' ');
   for(let i=0;i<MC.p.length;i++){
     const pw=MC.w[i];if(!qw.every(w=>pw.some(x=>same(x,w)||(w.length>3&&x.startsWith(w)&&x.length-w.length<=2))))continue;
     const at=pw.findIndex(x=>same(x,qw[0])||(qw[0].length>3&&x.startsWith(qw[0])&&x.length-qw[0].length<=2));
     let s=at===0?4:at===1?1.5:-2;
     qw.forEach(w=>{if(hasWord(pw,w))s+=1});
-    s-=pw.length*.35;if(CK_BADCAT.test(MC.cats[MC.p[i][8]]))s-=6;
+    s-=pw.length*.35;if(CK_BADCAT.test(MC.cats[MC.p[i][8]]))s-=6;if(ckAside(q,MC.cats[MC.p[i][8]]))s-=3;
     if(MC.p[i][14])s-=2;
     pw.forEach(x=>{if(CK_PROC.includes(x)&&!hasWord(qw,x))s-=5});
     pw.forEach(x=>{if(CK_PROC2.includes(x)&&!hasWord(qw,x))s-=1.5});
@@ -143,6 +146,7 @@ function searchProducts(q,limit,minHits){
     const name=norm(MC.p[i][1]);
     if(name.startsWith(nq))sc+=3;else if(name.includes(nq))sc+=1.5;
     if(fav.has(MC.p[i][0]))sc+=2.5;else if(usual.has(MC.p[i][0]))sc+=1.2;
+    else if(ckAside(q,MC.cats[MC.p[i][8]]))sc-=6;
     sc-=pw.length*.12;if(MC.p[i][14])sc-=.5;
     out.push([sc,i]);
   }
@@ -1287,7 +1291,7 @@ function quickItem(){
 function drawQSug(){
   const el=$('#qItem'),box=$('#qSug');if(!el||!box)return;const q=el.value.trim();
   if(q.length<2||!MC){box.innerHTML='';return}
-  let a=searchProducts(q,5);if(!a.length)a=sectionProducts(q).slice(0,5);
+  let a=searchProducts(q,30);const own=a.filter(p=>!(/Mascotas/.test(p.cat)&&ckAside(q,p.cat)));a=(own.length?own:a).slice(0,5);if(!a.length)a=sectionProducts(q).slice(0,5);
   box.innerHTML=a.map(p=>`<button type="button" class="ck-qs" data-act="sugAdd" data-id="${p.id}"><img src="${imgUrl(p.img,72)}" alt="" loading="eager"><span><b>${esc(p.name)}</b><small>${prodSize(p)} · ${eur(p.price)}</small></span><span class="ck-qs-b">+</span></button>`).join('')+
     `<button type="button" class="ck-qs" data-act="quickItem"><span class="ck-ith0">✏️</span><span><b>Añadir «${esc(q)}» tal cual</b></span></button>`;
 }

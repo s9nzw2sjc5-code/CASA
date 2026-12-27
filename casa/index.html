@@ -2118,7 +2118,7 @@ function taskSheet(t,date,extra){
     const rep=val(ov,'f_r');let d=val(ov,'f_d');if(rep!=='none'&&!d)d=today();
     const cus=customOf(ov,rep);if(cus===false)return false;
     // Tarea nueva escrita en pasado («he limpiado…»): se guarda como hecha, no como pendiente
-    if(n&&rep==='none'){const r=taskAddPast(title,{day:d&&d<today()?d:'',fields:{notes:val(ov,'f_n'),tzZone:val(ov,'f_zone'),assigned:val(ov,'f_who')}});if(r===false)tzSuggestFor(ov.querySelector('#f_t'));if(r!==null)return r}
+    if(n&&rep==='none'&&!taskSheetAhead(ov)){const r=taskAddPast(title,{day:d&&d<today()?d:'',fields:taskSheetExtra(ov)});if(r===false)tzSuggestFor(ov.querySelector('#f_t'));if(r!==null)return r}
     const urgent=ov.querySelector('#f_u').checked;
     // Si sigue siendo urgente, no se puede posponer (quitar la fecha también sería posponerla)
     if(!n&&urgent&&t.urgent&&t.date&&(!d||CasaHousePlan.blocksPostpone(t,d,today()))){toast('Es urgente ❗: no se puede posponer. Desmarca «Urgente» si de verdad hay que cambiarla.');return false}

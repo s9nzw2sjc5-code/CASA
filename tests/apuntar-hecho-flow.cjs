@@ -102,6 +102,49 @@ const { chromium } = require("playwright"),
     t = await tasks(); assert.equal(t.length, 1); assert.equal(t[0].lastDone, hoy);
     assert.equal(await p.locator(".overlay").count(), 0);
 
+    // Poner la lavadora no es limpiarla
+    for (const [q, title] of [["He puesto la lavadora", "Limpiar la lavadora"], ["He puesto el lavavajillas", "Limpiar el lavavajillas"], ["He hecho la lavadora", "Lavadora: repaso"], ["He limpiado la lavadora", "Poner la lavadora"]]) {
+      await reset([{ id: "m", title, in: 3 }]);
+      await write(q); await add();
+      t = await tasks(); assert.equal(t.length, 2, q); assert.equal(t[0].lastDone, undefined, q); assert.equal(t[1].done, true, q);
+    }
+    await reset([{ id: "m", title: "Poner la lavadora", in: 3 }]);
+    await write("He puesto la lavadora"); await add();
+    t = await tasks(); assert.equal(t.length, 1); assert.equal(t[0].lastDone, hoy);
+
+    // En la ficha, con fecha por venir es algo pendiente: no pierde fecha, hora ni marcas
+    const sheet = async (title, fields) => {
+      await p.evaluate(() => taskSheet(null, today()));
+      await write(title, "f_t");
+      await p.evaluate((o) => Object.entries(o).forEach(([k, v]) => {
+        const e = document.getElementById(k);
+        if (typeof v === "boolean") e.checked = v; else e.value = v;
+        e.dispatchEvent(new Event("change", { bubbles: true }));
+      }), fields);
+    };
+    const full = () => p.evaluate(() => S.tasks);
+    const cinco = await p.evaluate(() => addDays(today(), 5));
+    await reset([]);
+    await sheet("Hemos quedado con la gestora", { f_d: cinco, f_h: "10:30", f_u: true, f_imp: true, f_n: "llevar papeles" });
+    await p.locator(".overlay [data-s=ok]").click();
+    t = await full(); assert.equal(t.length, 1);
+    assert.deepEqual([t[0].title, t[0].date, t[0].time, t[0].done, t[0].urgent, t[0].important, t[0].notes], ["Hemos quedado con la gestora", cinco, "10:30", false, true, true, "llevar papeles"]);
+
+    // «Ya está hecha: apuntarla» guarda también las notas y la repetición
+    await reset([]);
+    await sheet("Pintar la valla", { f_n: "pintura verde", f_r: "monthly" });
+    await p.locator('.overlay [data-sug="log"]').click();
+    t = await full(); assert.equal(t.length, 1);
+    assert.deepEqual([t[0].notes, t[0].repeat, t[0].lastDone, t[0].done], ["pintura verde", "monthly", hoy, false]); assert.ok(t[0].date > hoy);
+    await reset([]);
+    await sheet("Pintar la valla", { f_n: "pintura verde" });
+    await p.locator('.overlay [data-sug="log"]').click();
+    t = await full(); assert.deepEqual([t[0].notes, t[0].done, t[0].doneAt], ["pintura verde", true, hoy]);
+
+    // Anteayer, y verbos en -ir
+    const past = await p.evaluate(() => ["Antes de ayer he limpiado el baño", "Anteayer he limpiado el baño", "He limpiado el baño antes de ayer", "He limpiado el baño anteayer", "He batido los huevos", "He dado de comer al perro"].map((q) => { const r = tzPast(q); return r && [r.title, diff(today(), r.day)]; }));
+    assert.deepEqual(past, [...Array(4).fill(["Limpiar el baño", -2]), ["Batir los huevos", 0], ["Dar de comer al perro", 0]]);
+
     // Frases que no son algo hecho no se tocan
     const no = await p.evaluate(() => ["Helado", "Hemodiálisis", "Comprar pescado", "Hacer la cama", "He de llamar al banco", "Limpiar el aseo", "Lavado del coche"].filter((q) => tzPast(q)));
     assert.deepEqual(no, []);

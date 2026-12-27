@@ -33,6 +33,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   assert.equal(await p.evaluate(()=>searchCatalog('xyzzyq',120).length),0);
   // Y al escribirlo en la lista
   await p.evaluate(()=>{ui.prodQ='';CK_ACT.ckTab({v:'lista'})});await p.locator('#qItem').fill('platos preparados');await p.locator('#qSug [data-act=sugAdd]').first().waitFor();assert.equal(await p.locator('#qSug [data-act=sugAdd]').count(),5);
+  // Lo de mascotas y bebé no se mezcla con lo demás, pero sale si se busca
+  await p.locator('#qItem').fill('ternera');await p.waitForFunction(()=>/ternera/i.test(document.querySelector('#qSug [data-act=sugAdd]')?.innerText||''));assert(!(await p.locator('#qSug').innerText()).match(/perro|gato/i));
+  const cats=q=>p.evaluate(q=>({first:searchProducts(q,5).map(x=>x.cat),price:matchProduct(q)?.cat}),q);
+  for(const q of ['toallitas','bastoncillos'])assert(!/Bebé|Mascotas/.test((await cats(q)).price),q);
+  assert.equal((await cats('comida perro')).first[0],'Mascotas');assert.equal((await cats('toallitas bebé')).first[0],'Bebé');
   assert.deepEqual(errors,[]);console.log('PASS: platos preparados con su sección, su búsqueda y el aviso de los que pueden no estar.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 })().catch(e=>{console.error(e);process.exitCode=1});

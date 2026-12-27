@@ -269,13 +269,13 @@ function tzRoutinesFor(q){
 }
 const tzRoutineOf=t=>(S.routines||[]).find(r=>r.linkedTasks&&!r.archived&&(r.taskIds||[]).includes(t.id));
 /* Lo que ya está hecho, escrito tal cual: «he limpiado el aseo de la entrada» se apunta como HECHO, no como pendiente. */
-const TZ_PART={hecho:'hacer',puesto:'poner',visto:'ver',escrito:'escribir',abierto:'abrir',vuelto:'volver',devuelto:'devolver',resuelto:'resolver',cubierto:'cubrir',descubierto:'descubrir',frito:'freír',roto:'romper',repuesto:'reponer',deshecho:'deshacer',ido:'ir',traído:'traer',traido:'traer',subido:'subir',pedido:'pedir',salido:'salir',repartido:'repartir',servido:'servir',medido:'medir',reñido:'reñir',vestido:'vestir',cosido:'coser',sacudido:'sacudir',pulido:'pulir',despedido:'despedir',dividido:'dividir',añadido:'añadir',decidido:'decidir',cumplido:'cumplir',conseguido:'conseguir',seguido:'seguir',recibido:'recibir',asistido:'asistir',corregido:'corregir',elegido:'elegir',imprimido:'imprimir',impreso:'imprimir',freído:'freír',reunido:'reunir',discutido:'discutir'};
+const TZ_PART={hecho:'hacer',puesto:'poner',visto:'ver',escrito:'escribir',abierto:'abrir',vuelto:'volver',devuelto:'devolver',resuelto:'resolver',cubierto:'cubrir',descubierto:'descubrir',frito:'freír',roto:'romper',repuesto:'reponer',deshecho:'deshacer',ido:'ir',traído:'traer',traido:'traer',subido:'subir',pedido:'pedir',salido:'salir',repartido:'repartir',servido:'servir',medido:'medir',reñido:'reñir',vestido:'vestir',cosido:'coser',sacudido:'sacudir',pulido:'pulir',despedido:'despedir',dividido:'dividir',añadido:'añadir',decidido:'decidir',cumplido:'cumplir',conseguido:'conseguir',seguido:'seguir',recibido:'recibir',asistido:'asistir',corregido:'corregir',elegido:'elegir',imprimido:'imprimir',impreso:'imprimir',freído:'freír',reunido:'reunir',discutido:'discutir',batido:'batir',dado:'dar',oído:'oír',oido:'oír',exprimido:'exprimir',escurrido:'escurrir',hervido:'hervir',sustituido:'sustituir',construido:'construir',teñido:'teñir',dormido:'dormir',unido:'unir'};
 const TZ_PRET={'limpié':'limpiar','limpie':'limpiar','fregué':'fregar','fregue':'fregar','barrí':'barrer','barri':'barrer','hice':'hacer','puse':'poner','saqué':'sacar','saque':'sacar','lavé':'lavar','recogí':'recoger','recogi':'recoger','tendí':'tender','tendi':'tender','planché':'planchar','aspiré':'aspirar','cambié':'cambiar','ordené':'ordenar','compré':'comprar','llamé':'llamar','pagué':'pagar','llevé':'llevar'};
 // «Ayer he fregado la cocina» → {title:'Fregar la cocina',day:ayer}; null si no está escrito en pasado
 function tzPast(q){
  let s=String(q||'').normalize('NFC').trim().replace(/\s+/g,' ').replace(/[.!]+$/,''),day=today();
- const take=(re,d)=>{if(re.test(s)){s=s.replace(re,'').trim();if(d)day=addDays(today(),-1)}};
- take(/^ayer[ ,]+/i,true);take(/^(hoy|ya)[ ,]+/i);take(/^(hoy|ya|yo)[ ,]+/i);take(/[ ,]+ayer$/i,true);take(/[ ,]+hoy$/i);
+ const take=(re,d)=>{if(re.test(s)){s=s.replace(re,'').trim();if(d)day=addDays(today(),-d)}};
+ take(/^(?:antes de ayer|anteayer)[ ,]+/i,2);take(/[ ,]+(?:antes de ayer|anteayer)$/i,2);take(/^ayer[ ,]+/i,1);take(/^(hoy|ya)[ ,]+/i);take(/^(hoy|ya|yo)[ ,]+/i);take(/[ ,]+ayer$/i,1);take(/[ ,]+hoy$/i);
  const m=s.match(/^(?:he|hemos)\s+(?:ya\s+)?(\S+)(.*)$/i);let verb='',rest='';
  if(m){const w=m[1].toLowerCase();rest=m[2];
   verb=TZ_PART[w]||(/..ado$/.test(w)?w.slice(0,-3)+'ar':/..[ií]do$/.test(w)?w.slice(0,-3)+'er':'');
@@ -286,14 +286,18 @@ function tzPast(q){
 // La misma cosa dicha de otra manera: «Limpiar el aseo de la entrada» = «Aseo de la entrada: repaso rápido»
 const TZ_GENERIC=new Set(['limpi','repas','rapid','cuart']);
 const tzCore=s=>[...new Set(tzWords(s).filter(w=>!TZ_GENERIC.has(w)))].sort().join(' ');
+// Limpiar la lavadora no es ponerla: si las dos dicen qué se hace y no coincide, son tareas distintas
+const tzVerb=s=>{const w=taskNorm(s).split(/[^a-z0-9ñ]+/);if(w.some(x=>/^(limpi|repas)/.test(x)))return'limpiar';
+ return w.includes('poner')||w.includes('hacer')&&w.some(x=>/^(lavador|lavavaj|colada)/.test(x))?'poner':''};
 function tzSameTasks(title){
+ const verb=tzVerb(title),clash=t=>{const v=tzVerb(t.title);return!!(verb&&v&&v!==verb)};
  const k=CasaCleaningPace.dupKey({title}),core=tzCore(title),rows=new Map();
- for(const t of S.tasks||[]){if(!t||t.done||!t.title)continue;const tk=CasaCleaningPace.dupKey(t);if(tk!==k&&!(core&&tzCore(t.title)===core))continue;if(rows.has(tk))rows.get(tk).ids.push(t.id);else rows.set(tk,{t,ids:[t.id]})}
+ for(const t of S.tasks||[]){if(!t||t.done||!t.title)continue;const tk=CasaCleaningPace.dupKey(t);if(tk!==k&&!(core&&tzCore(t.title)===core&&!clash(t)))continue;if(rows.has(tk))rows.get(tk).ids.push(t.id);else rows.set(tk,{t,ids:[t.id]})}
  return rows.has(k)?[rows.get(k)]:[...rows.values()];
 }
 // Apunta como hecho algo que no estaba en la lista
 function taskLogDone(title,day=today(),extra={}){
- const x={...extra,id:uid(),title,date:day,who:'ambos',repeat:'none',notes:extra.notes||'',done:false,own:true};
+ const repeat=extra.repeat||'none',x={...extra,id:uid(),title,date:day,who:'ambos',repeat,notes:extra.notes||'',done:false,...(repeat==='none'?{own:true}:{})};
  S.tasks.push(CasaCleaningLinks.advanceTask(x,day,Date.now(),meName(),nextOcc));
  save();toastUndo(`«${title}» apuntada como hecha ${tzDoneDay(day)}`,6000);return true;
 }
@@ -364,6 +368,16 @@ function tzSuggestHtml(q,list,routines,past){
   ${list.length||routines.length?`<button type="button" class="tz-sug-apart" data-sug="apart">No es ninguna: añadir «${esc(q)}» como tarea nueva</button>`:''}
   <button type="button" class="btn sec tz-sug-log" data-sug="log">✓ ${list.length?'No es ninguna y ya':'Ya'} está hecha: apuntarla</button></div>`;
 }
+// Lo demás que se ha rellenado en la ficha, para no perderlo al apuntarla como hecha; null si la repetición está a medias
+function taskSheetExtra(ov){
+ const v=id=>ov.querySelector('#'+id)?.value||'',on=id=>!!ov.querySelector('#'+id)?.checked,repeat=v('f_r')||'none',cus=customOf(ov,repeat);if(cus===false)return null;
+ return{notes:v('f_n').trim(),tzZone:v('f_zone'),assigned:v('f_who'),repeat,...(v('f_h')?{time:v('f_h')}:{}),...(on('f_u')?{urgent:true}:{}),...(on('f_imp')?{important:true}:{}),...cus};
+}
+// Con fecha u hora por venir, o con aviso, es algo pendiente aunque esté escrito en pasado («Hemos quedado con la gestora»)
+function taskSheetAhead(ov){
+ const d=ov.querySelector('#f_d')?.value||'',h=ov.querySelector('#f_h')?.value||'',n=new Date(),now=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+ return d>today()||(!d||d===today())&&h>now||!!ov.querySelector('[data-alerts] input:checked');
+}
 // Cuadros donde se escribe una tarea nueva: Hoy (para hoy), Sin fecha y la ficha de tarea nueva
 const TZ_ADD_INPUTS={qTask:{add:()=>quickTask()},qNoDate:{add:()=>quickNoDate()},f_t:{sheet:true}};
 function tzSuggestFor(input){
@@ -380,7 +394,7 @@ function tzSuggestFor(input){
    const ids=String(b.dataset.ids||b.dataset.id||'').split(',').filter(Boolean);
    // Se vacía antes de guardar: al volver a pintar, la app conserva lo escrito en el cuadro
    if(['done','hoy','manana'].includes(b.dataset.sug)){input.value='';ok=b.dataset.sug==='done'?taskDoneToday(ids[0],ids.slice(1),day):taskSugDay(ids,b.dataset.sug);if(!ok)input.value=title}
-   else if(b.dataset.sug==='log'){if(!title)return;input.value='';ok=taskLogDone(past?past.title:title,day)}
+   else if(b.dataset.sug==='log'){if(!title)return;const extra=cfg.sheet?taskSheetExtra(ov):{};if(!extra)return;input.value='';ok=taskLogDone(past?past.title:title,day,extra)}
    else if(b.dataset.sug==='routine')ok=title&&taskAddToRoutine(title,b.dataset.id);
    else if(b.dataset.sug==='toRoutine')ok=title&&taskAddToRoutineId(title,b.dataset.id);
    else{box.remove();if(cfg.add)cfg.add();return}
