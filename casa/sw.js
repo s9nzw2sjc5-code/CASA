@@ -36,7 +36,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(CACHE).then(async cache=>{
       const saved=await cache.match(req);if(saved)return saved;
       const res=await fetch(req);
-      if(res.ok||res.type==='opaque')await cache.put(req,res.clone());
+      // Si el móvil no deja guardar más, la foto se enseña igual
+      if(res.ok||res.type==='opaque')e.waitUntil(cache.put(req,res.clone()).catch(()=>{}));
       return res;
     }));
     return;
