@@ -1,9 +1,9 @@
-// Escáner: código por cámara, foto o número; ficha de Open Food Facts y añadir a la lista. Respuestas inventadas, sin Firebase ni red.
+// Escáner: código por cámara, foto o número; nombre de Open Food Facts y añadir a la lista. Respuestas inventadas, sin Firebase ni red.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const COOKIE='8400000000017',OWN='8480000000019',NONE='8410000000014',DOWN='8420000000011',WEIGHT='2000000000015';
 const check=c=>{const d=[...c.slice(0,12)].map(Number),n=d.reduce((n,x,i)=>n+x*(i%2?3:1),0);return c.slice(0,12)+(10-n%10)%10};
 const [cookie,own,none,down,weight]=[COOKIE,OWN,NONE,DOWN,WEIGHT].map(check);
-const products={[cookie]:{product_name:'Galletas <b>prueba</b>',brands:'Marca Uno, Otra',quantity:'200 g',nutriscore_grade:'d',nova_group:4,additives_tags:['en:e322','en:e500ii'],allergens_tags:['en:gluten','en:milk'],traces_tags:['en:nuts'],nutrient_levels:{sugars:'high',salt:'low'},nutriments:{'energy-kcal_100g':480.4,sugars_100g:31.25,salt_100g:0,fat_100g:''},ingredients_text_es:'Harina, <img src=x onerror=alert(1)>',image_front_small_url:'https://images.openfoodfacts.org/images/products/a.jpg'},
+const products={[cookie]:{product_name:'Galletas <b>prueba</b>',brands:'Marca Uno, Otra',quantity:'200 g',nutriscore_grade:'d',image_front_small_url:'https://images.openfoodfacts.org/images/products/a.jpg'},
  [own]:{product_name_es:'Leche semidesnatada',brands:'Hacendado',nutriscore_grade:'unknown',image_front_small_url:'https://otro.example/a.jpg'}};
 (async()=>{
  const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{
@@ -28,9 +28,8 @@ const products={[cookie]:{product_name:'Galletas <b>prueba</b>',brands:'Marca Un
   await p.evaluate(code=>{Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{const c=drawCode(code),s=c.captureStream(15),x=c.getContext('2d'),t=setInterval(()=>x.fillRect(0,0,1,1),50);window.fakeCamera={stream:s,timer:t};return s}}})},cookie);
   await p.locator('[data-act=scanProduct]').click();
   const code=async c=>{await p.locator('[data-scan-code]').fill(c);await p.locator('[data-scan-form] button').click()};
-  const facts=p.locator('.scan-facts');await facts.waitFor({timeout:15000});assert.deepEqual(await p.evaluate(()=>[fakeCamera.stream.getTracks().map(t=>t.readyState),document.querySelector('[data-scan-camera]').hidden]),[['ended'],true],'la cámara se apaga al leer');await p.evaluate(()=>clearInterval(fakeCamera.timer));
-  const text=await facts.innerText();assert.match(text,/Ultraprocesado \(NOVA 4 de 4\)[\s\S]*Aditivos: 2 · E322, E500ii[\s\S]*Alérgenos: gluten, leche\. Trazas: frutos de cáscara[\s\S]*Energía\s+480 kcal[\s\S]*azúcares\s+31,25 g\s+🔴 alto[\s\S]*Sal\s+0 g\s+🟢 bajo[\s\S]*Open Food Facts/);
-  assert.doesNotMatch(text,/^Grasas/m,'un dato vacío no se enseña como 0');assert.equal(await p.locator('.scan-ns .on').innerText(),'D');assert.equal(await p.locator('.scan-sheet .sheet b b,.scan-facts img').count(),0,'el texto de fuera no es HTML');
+  const facts=p.locator('.scan-product');await facts.waitFor({timeout:15000});assert.deepEqual(await p.evaluate(()=>[fakeCamera.stream.getTracks().map(t=>t.readyState),document.querySelector('[data-scan-camera]').hidden]),[['ended'],true],'la cámara se apaga al leer');await p.evaluate(()=>clearInterval(fakeCamera.timer));
+  assert.match(await p.locator('[data-scan-result]').innerText(),/Galletas <b>prueba<\/b> Marca Uno[\s\S]*200 g[\s\S]*Open Food Facts/);assert.equal(await p.locator('.scan-sheet .sheet b b').count(),0,'el texto de fuera no es HTML');
   assert.deepEqual(asked,[[cookie,'']],'solo sale el número del código');
   if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-ficha.png'});
   for(const width of [320,390]){await p.setViewportSize({width,height:844});assert(await p.locator('.scan-sheet .sheet').evaluate(e=>e.scrollWidth<=e.clientWidth+1))}
@@ -40,7 +39,7 @@ const products={[cookie]:{product_name:'Galletas <b>prueba</b>',brands:'Marca Un
   await p.evaluate(()=>navigator.mediaDevices.getUserMedia=async()=>{throw Object.assign(Error('no'),{name:'NotAllowedError'})});
   await p.locator('[data-scan-again]').click();await p.waitForFunction(()=>/no tiene permiso/.test(document.querySelector('[data-scan-status]').textContent));
   await code('123');assert.match(await p.locator('[data-scan-status]').innerText(),/no es un código/);
-  await code(own);await p.locator('[data-scan-mid]').first().waitFor();assert.equal(await p.locator('.scan-product>img').count(),0);assert.match(await facts.innerText(),/Sin Nutri-Score[\s\S]*sin datos/);
+  await code(own);await p.locator('[data-scan-mid]').first().waitFor();assert.equal(await p.locator('.scan-product>img').count(),0);
   await p.locator('[data-scan-mid]').first().click();await p.locator('[data-scan-add]').click();
   assert.deepEqual(await p.evaluate(c=>{const i=S.items.at(-1);return[!!MC.byId.get(i.mid),i.price>0,i.ean===c,S.cook['ean:'+c].mid===i.mid]},own),[true,true,true,true]);
   await again(own);assert.equal(await p.locator('[data-scan-mid]').count(),0,'ya lo recuerda');assert.match(await p.locator('.scan-product').innerText(),/en Mercadona/);
@@ -54,8 +53,9 @@ const products={[cookie]:{product_name:'Galletas <b>prueba</b>',brands:'Marca Un
   await p.locator('[data-scan-again]').click();await p.locator('[data-scan-camera]').waitFor();const photo=await p.evaluate(c=>drawCode(c).toDataURL('image/png').split(',')[1],cookie);
   await p.locator('[data-scan-file]').setInputFiles({name:'codigo.png',mimeType:'image/png',buffer:Buffer.from(photo,'base64')});await facts.waitFor();assert.equal(asked.filter(x=>x[0]===cookie).length,1,'no se vuelve a pedir');
   await p.locator('.scan-sheet [data-s=cancel]').click();
-  // Desde la lista se vuelve a ver la ficha, y el modo compra también escanea
-  await p.evaluate(()=>itemSheet(S.items[0]));await p.locator('.overlay [data-act=nutri]').click();await p.locator('.nutri-sheet .scan-facts').waitFor();assert.equal(asked.filter(x=>x[0]===cookie).length,1);await p.locator('.nutri-sheet [data-s=cancel]').click();await p.locator('.overlay [data-s=cancel]').click();
+  // La información nutricional se quitó (María no la usa): ni en la ficha ni en el escáner
+  await p.evaluate(()=>itemSheet(S.items[0]));assert.doesNotMatch(await p.locator('body').innerText(),/nutri/i);await p.locator('.overlay [data-s=cancel]').click();
+  // El modo compra también escanea
   await p.locator('[data-act=shopMode]').click();await p.locator('.shop-scan').click();await p.locator('.scan-sheet').waitFor();if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-camara.png'});await p.locator('.scan-sheet [data-s=cancel]').click();
   for(const width of [320,390]){await p.setViewportSize({width,height:740});assert(await p.locator('.shop-mode footer').evaluate(e=>e.scrollWidth<=e.clientWidth+1))}
   if(process.env.SHOT){await p.locator('[data-act=shopModeClose]').click();await p.screenshot({path:process.env.SHOT+'-lista.png'})}
