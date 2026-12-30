@@ -168,13 +168,16 @@ function zoneStats(){
  return [...by.values()].filter(s=>s.pending.length||s.done.length||s.later.length);
 }
 // 1 · Por zonas: toda la casa de un vistazo
+const ZONE_SHORT={ventanas:'Ventanas',estancias:'Escaleras y garaje'};
 function vTasksZones(){
  const stats=zoneStats(),t=today(),{end}=taskWeek();
- let h=personNote()+`<p class="tz-count">Toda la casa, de un vistazo</p>`;
+ let h=personNote();
  if(!stats.length)h+=`<div class="empty tz-empty">Todavía no hay tareas. Crea el plan de limpieza desde «Plan y rutinas».</div>`;
- h+=`<div class="tz-zones la-zones">${stats.map(s=>{const p=s.pending.length,d=s.done.length,status=p?`${plural(p,'pendiente','pendientes')}${d?' · '+plural(d,'hecha','hechas'):''}`:d?'Al día':'Nada esta semana';
-  const hint=p?s.pending.slice().sort(byDateTime).slice(0,2).map(x=>x.title).join(', '):status;
-  return`<button class="tz-zone la-zone" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[s.zone.id])||'#6B7489'}" data-act="taskZone" data-v="${s.zone.id}" aria-label="${esc(s.zone.name)}: ${status}"><span class="la-em" aria-hidden="true">${s.zone.icon}</span>${p?`<span class="la-n ${s.pending.some(x=>x.date&&x.date<t)?'hot':''}">${p}</span>`:'<span class="la-n ok">✓</span>'}<b>${esc(s.zone.name)}</b><small>${esc(hint)}</small>${p||d?progressBar(d,p+d,s.zone.name):''}</button>`}).join('')}</div>`;
+ // Todas las zonas sin bajar: arriba las que tienen algo esta semana, abajo y en pequeño las que están al día
+ const tile=s=>{const p=s.pending.length,d=s.done.length,name=ZONE_SHORT[s.zone.id]||s.zone.name,status=p?`${plural(p,'pendiente','pendientes')}${d?' · '+plural(d,'hecha','hechas'):''}`:d?'Al día':'Nada esta semana';
+  return`<button class="tz-zone ${p?'zt':'zt-ok'}" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[s.zone.id])||'#6B7489'}" data-act="taskZone" data-v="${s.zone.id}" aria-label="${esc(name)}: ${status}"><span class="zt-em" aria-hidden="true">${s.zone.icon}</span><b>${esc(name)}</b>${p?`<span class="zt-n ${s.pending.some(x=>x.date&&x.date<t)?'hot':''}">${p}</span>`:''}</button>`};
+ const todo=stats.filter(s=>s.pending.length),ok=stats.filter(s=>!s.pending.length);
+ if(stats.length)h+=`<div class="tz-zones zt-all">${todo.length?`<h2>Por hacer esta semana</h2><div class="zt-grid">${todo.map(tile).join('')}</div>`:''}${ok.length?`<h2>Al día ✓</h2><div class="zt-grid ok">${ok.map(tile).join('')}</div>`:''}</div>`;
  const soon=taskMine().filter(x=>!x.done&&x.date>t&&x.date<=addDays(end,7)).sort(byDateTime).slice(0,4);
  h+=similarNote();
  if(soon.length)h+=foldSec('t-soon','📆','Próximos días',`<div class="tz-soon la-chips">${soon.map(x=>{const z=taskZone(x);return`<button class="tz-soon-row la-chip" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[z.id])||'#6B7489'}" data-act="editTask" data-id="${esc(x.id)}"><span aria-hidden="true">${typeof laIcon==='function'?laIcon(x,z):z.icon}</span><b>${esc(x.title)}</b><span class="la-chip-d">${esc(tzDay(x.date).toLowerCase())}</span></button>`}).join('')}</div>`,{n:soon.length,pv:soon[0].title,color:'var(--c-evento)',def:false});
