@@ -84,6 +84,16 @@ const { chromium } = require("playwright"),
     assert.equal(zones["Cocina"], "Al día");
     assert.equal(zones["Ringo"], "1 pendiente");
     assert.equal(zones["Otras tareas"], "1 pendiente");
+    // Arriba, lo que tiene algo pendiente; abajo y en pequeño, lo que está al día
+    assert(await p.locator('.zt-grid:not(.ok) .tz-zone[data-v="banos"]').count() === 1 && await p.locator('.zt-grid.ok .tz-zone[data-v="cocina"]').count() === 1);
+    // Con las 11 zonas pendientes caben todas sin bajar en un móvil normal, y en uno estrecho no se parte ninguna palabra
+    const size = p.viewportSize(), fit = await p.evaluate(() => { window.keepZ = S.tasks; S.tasks = TASK_ZONES.map((z) => ({ id: "z" + z.id, title: "Algo", tzZone: z.id, date: today(), repeat: "weekly", notes: "", done: false })); render(); return document.querySelectorAll(".zt").length; });
+    assert.equal(fit, 11);
+    await p.setViewportSize({ width: 390, height: 844 });
+    assert(await p.evaluate(() => document.querySelector(".zt-grid").getBoundingClientRect().bottom < document.querySelector("#tabs").getBoundingClientRect().top), "las 11 a la vista");
+    await p.setViewportSize({ width: 320, height: 640 });
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".zt b")].filter((b) => { const s = document.createElement("span"); s.style.cssText = "position:absolute;white-space:nowrap;font:" + getComputedStyle(b).font; document.body.append(s); const w = b.clientWidth, bad = b.textContent.split(" ").some((x) => { s.textContent = x; return s.offsetWidth > w + 1; }); s.remove(); return bad; }).map((b) => b.textContent)), []);
+    await p.setViewportSize(size); await p.evaluate(() => { S.tasks = keepZ; render(); });
     assert.match(await p.locator(".tz-soon").innerText(), /Nevera/);
 
     // 3) Ficha de una zona: progreso, lista, el mismo «Reorganizar» de siempre (sin «Continuar otro día») y volver

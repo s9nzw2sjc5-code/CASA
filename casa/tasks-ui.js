@@ -168,13 +168,16 @@ function zoneStats(){
  return [...by.values()].filter(s=>s.pending.length||s.done.length||s.later.length);
 }
 // 1 · Por zonas: toda la casa de un vistazo
+const ZONE_SHORT={ventanas:'Ventanas',estancias:'Escaleras y garaje'};
 function vTasksZones(){
  const stats=zoneStats(),t=today(),{end}=taskWeek();
- let h=personNote()+`<p class="tz-count">Toda la casa, de un vistazo</p>`;
+ let h=personNote();
  if(!stats.length)h+=`<div class="empty tz-empty">Todavía no hay tareas. Crea el plan de limpieza desde «Plan y rutinas».</div>`;
- h+=`<div class="tz-zones la-zones">${stats.map(s=>{const p=s.pending.length,d=s.done.length,status=p?`${plural(p,'pendiente','pendientes')}${d?' · '+plural(d,'hecha','hechas'):''}`:d?'Al día':'Nada esta semana';
-  const hint=p?s.pending.slice().sort(byDateTime).slice(0,2).map(x=>x.title).join(', '):status;
-  return`<button class="tz-zone la-zone" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[s.zone.id])||'#6B7489'}" data-act="taskZone" data-v="${s.zone.id}" aria-label="${esc(s.zone.name)}: ${status}"><span class="la-em" aria-hidden="true">${s.zone.icon}</span>${p?`<span class="la-n ${s.pending.some(x=>x.date&&x.date<t)?'hot':''}">${p}</span>`:'<span class="la-n ok">✓</span>'}<b>${esc(s.zone.name)}</b><small>${esc(hint)}</small>${p||d?progressBar(d,p+d,s.zone.name):''}</button>`}).join('')}</div>`;
+ // Todas las zonas sin bajar: arriba las que tienen algo esta semana, abajo y en pequeño las que están al día
+ const tile=s=>{const p=s.pending.length,d=s.done.length,name=ZONE_SHORT[s.zone.id]||s.zone.name,status=p?`${plural(p,'pendiente','pendientes')}${d?' · '+plural(d,'hecha','hechas'):''}`:d?'Al día':'Nada esta semana';
+  return`<button class="tz-zone ${p?'zt':'zt-ok'}" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[s.zone.id])||'#6B7489'}" data-act="taskZone" data-v="${s.zone.id}" aria-label="${esc(name)}: ${status}"><span class="zt-em" aria-hidden="true">${s.zone.icon}</span><b>${esc(name)}</b>${p?`<span class="zt-n ${s.pending.some(x=>x.date&&x.date<t)?'hot':''}">${p}</span>`:''}</button>`};
+ const todo=stats.filter(s=>s.pending.length),ok=stats.filter(s=>!s.pending.length);
+ if(stats.length)h+=`<div class="tz-zones zt-all">${todo.length?`<h2>Por hacer esta semana</h2><div class="zt-grid">${todo.map(tile).join('')}</div>`:''}${ok.length?`<h2>Al día ✓</h2><div class="zt-grid ok">${ok.map(tile).join('')}</div>`:''}</div>`;
  const soon=taskMine().filter(x=>!x.done&&x.date>t&&x.date<=addDays(end,7)).sort(byDateTime).slice(0,4);
  h+=similarNote();
  if(soon.length)h+=foldSec('t-soon','📆','Próximos días',`<div class="tz-soon la-chips">${soon.map(x=>{const z=taskZone(x);return`<button class="tz-soon-row la-chip" style="--zc:${(typeof LA_ZC!=='undefined'&&LA_ZC[z.id])||'#6B7489'}" data-act="editTask" data-id="${esc(x.id)}"><span aria-hidden="true">${typeof laIcon==='function'?laIcon(x,z):z.icon}</span><b>${esc(x.title)}</b><span class="la-chip-d">${esc(tzDay(x.date).toLowerCase())}</span></button>`}).join('')}</div>`,{n:soon.length,pv:soon[0].title,color:'var(--c-evento)',def:false});
@@ -695,6 +698,15 @@ function taskRemindHtml(t,alerts){
   <p class="hint" style="margin-top:2px">Avisos antes de la fecha y hora de la tarea. Con «Otro día y hora» eliges cuándo y para quién.</p>
   <div class="ts-remind"><div class="ts-rm-f" ${r?'':'hidden'}><div class="grid2"><div><label for="f_rm_d">Día</label><input class="field" type="date" id="f_rm_d" value="${day}"></div><div><label for="f_rm_h">Hora</label><input class="field" type="time" id="f_rm_h" value="${hour}"></div></div>
   <label for="f_rm_to">Para</label><select class="field" id="f_rm_to">${isAvisosAdmin()?whoOptions(sel):`<option value="${esc(ui.me||'')}">Para mí</option>`}</select></div></div>`;
+}
+// «Para» en la ficha: dice a quién avisará y si a alguien le faltan los avisos (solo si el servicio contesta)
+function taskWhoWire(ov){
+ const s=ov.querySelector('#f_who'),box=ov.querySelector('[data-who-av]');if(!s||!box)return;let n=0;
+ const draw=()=>{const v=s.value,k=++n;box.hidden=v!=='ambos';box.textContent=v==='ambos'?'🔔 Los avisos de esta tarea son para los dos.':'';
+  if(!v||typeof CasaAvisos==='undefined')return;const ids=v==='ambos'?S.people.map(p=>p.id):[v];
+  CasaAvisos.status(avisosCtx()).then(r=>{if(k!==n||!r||!r.ok)return;const off=ids.filter(id=>!(r.people||{})[id]).map(personName),m=off.length>1;if(!off.length)return;
+   box.hidden=false;box.textContent=`⚠️ ${off.join(' y ')} no ${m?'tienen':'tiene'} los avisos activados: no le${m?'s':''} llegarán. Se activan en su móvil, en Hoy › ⚙️ › Avisos.`}).catch(()=>{})};
+ s.addEventListener('change',draw);if(s.value)draw();
 }
 function taskRemindWire(ov){const c=ov.querySelector('#f_rm'),f=ov.querySelector('.ts-rm-f');if(c&&f)c.onchange=()=>{f.hidden=!c.checked}}
 // Lee el recordatorio de la ficha: {at,to} o null si está quitado; false si la hora no vale

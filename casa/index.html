@@ -904,12 +904,11 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 .la-next-h{margin-left:auto;font-weight:800;font-size:1.15rem;color:#FFB86B}
 .hsec.la-plain{background:none;padding:0 2px}.hsec.la-plain .hsec-ic{display:none}.hsec.la-plain h2{font-size:1.1rem}
 .la-seg{display:flex;background:color-mix(in srgb,var(--muted) 14%,var(--bg));border-radius:18px;padding:5px;margin:0 0 14px}.la-seg button{flex:1;padding:10px 0;border-radius:14px;font-weight:700;font-size:.92rem;color:var(--muted);background:none;min-height:0}.la-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
-.la-zones{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}
-.tz-zone.la-zone{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;border-radius:22px;padding:13px;min-height:118px;background:color-mix(in srgb,var(--zc) 17%,var(--surface));border:0;box-shadow:none;color:var(--ink)}
-.la-zone b{font-size:1rem;margin-top:auto}.la-zone small{font-size:.75rem;color:var(--muted);font-weight:600;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
-.la-zone .tz-bar{width:100%;margin-top:7px;background:color-mix(in srgb,var(--surface) 70%,transparent)}.la-zone .tz-bar span{background:var(--zc)}
-.la-n{position:absolute;top:10px;right:10px;min-width:28px;height:28px;padding:0 8px;border-radius:14px;background:var(--surface);display:grid;place-items:center;font-weight:800;font-size:.82rem}
-.la-n.hot{background:#E2501F;color:#fff}.la-n.ok{background:#1FAF7A;color:#fff}
+.zt-all{display:block}.zt-all h2{margin:6px 2px 8px!important}.zt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}.zt-grid.ok{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tz-zone.zt{gap:9px;min-height:64px;padding:8px 11px;border:0;border-radius:18px;box-shadow:none;background:color-mix(in srgb,var(--zc) 17%,var(--surface))}.zt-em{font-size:1.45rem;line-height:1;flex:none}.zt b{flex:1;min-width:0;font-size:.88rem;line-height:1.15;overflow-wrap:anywhere}
+.zt-n{flex:none;min-width:26px;height:26px;padding:0 7px;border-radius:13px;display:grid;place-items:center;font-size:.82rem;font-weight:800;background:var(--surface);color:var(--ink)}.zt-n.hot{background:#C2410C;color:#fff}
+@media(max-width:360px){.tz-zone.zt{position:relative;gap:6px;padding:12px 8px 8px}.zt .zt-em{font-size:1.15rem}.zt b{font-size:.8rem}.zt-n{position:absolute;top:5px;right:5px;min-width:20px;height:20px;padding:0 5px;font-size:.72rem}.zt-ok b{font-size:.66rem!important}}
+.tz-zone.zt-ok{flex-direction:column;justify-content:center;gap:4px;min-height:70px;padding:6px 3px;border:0;border-radius:16px;box-shadow:none;background:var(--surface);text-align:center}.zt-ok .zt-em{font-size:1.2rem}.zt-ok b{font-size:.74rem;line-height:1.1;font-weight:600;color:var(--muted);max-width:100%;overflow-wrap:break-word}
 .la-chips{display:flex!important;flex-wrap:wrap;gap:8px}
 .tz-soon-row.la-chip{display:inline-flex;width:auto;align-items:center;gap:6px;border-radius:99px;padding:8px 13px;background:color-mix(in srgb,var(--zc) 17%,var(--surface));border:0;box-shadow:none;font-size:.88rem;color:var(--ink)}
 .la-chip-d{color:var(--muted);font-weight:600}
@@ -1209,8 +1208,10 @@ function updSync(){document.querySelectorAll('[data-sync-status],#sync').forEach
 const BOTH={id:'ambos',name:'Conjunto'};
 const person=id=>id==='ambos'?BOTH:S.people.find(p=>p.id===id);
 // Persona a la que se ha asignado una tarea a mano ('' = sin asignar). «who» es un dato antiguo que la app rellenaba sola: no cuenta.
-const taskOwner=x=>x&&x.assigned&&S.people.some(p=>p.id===x.assigned)?x.assigned:'';
-const forTask=x=>ui.personFilter==='all'||taskOwner(x)===ui.personFilter;
+// 'ambos' = elegido «Los dos» en la ficha: avisa en los dos móviles.
+const taskOwner=x=>x&&x.assigned&&(x.assigned==='ambos'?S.people.length>1:S.people.some(p=>p.id===x.assigned))?x.assigned:'';
+const taskFor=x=>{const id=taskOwner(x);return id==='ambos'?'los dos':id?person(id).name:''};
+const forTask=x=>ui.personFilter==='all'||taskOwner(x)===ui.personFilter||taskOwner(x)==='ambos';
 const forPerson=x=>ui.personFilter==='all'||(x.who||'yo')===ui.personFilter||(x.who==='ambos'&&ui.personFilter!=='ambos'?true:false);
 function migratePeople(){
   let ch=false;const yo=S.people.find(p=>p.id==='yo');
@@ -1248,7 +1249,7 @@ function autoStaples(){
 /* ---------- filas ---------- */
 function taskRow(t,occ,{dayBtns=false}={}){
   if(typeof occ!=='string')occ=undefined;
-  const owner=person(taskOwner(t));
+  const owner=taskFor(t);
   const preview=occ&&occ!==t.date; // repetición futura
   const chosen=!dayBtns&&!occ&&!t.done&&typeof dayPicks==='function'&&softClean(t)&&dayPicks().includes(t.id)&&t.lastDone!==today();
   const late=t.date&&t.date<today()&&!t.done&&!chosen;
@@ -1259,7 +1260,7 @@ function taskRow(t,occ,{dayBtns=false}={}){
     t.repeat&&t.repeat!=='none'?`<span>${repLabel(t)}</span>`:'',
     !preview&&lastDoneLabel(t)?`<span class="last-done">🕒 ${lastDoneLabel(t)}</span>`:'',
     typeof remindLabel==='function'&&remindLabel(t)?`<span class="tz-remind">${esc(remindLabel(t))}</span>`:'',
-    owner?`<span class="who">Para ${esc(owner.name)}</span>`:'',
+    owner?`<span class="who">Para ${esc(owner)}</span>`:'',
     CasaHousePlan.minutesFor(t)?`<span title="Tiempo aproximado">⏱ ${CasaHousePlan.minutesFor(t)} min</span>`:''
   ].join('');
   return`<li class="row task-row ${t.done?'is-done':''} ${preview?'ghost':''} ${urgent?'is-urgent':''}">
@@ -1317,7 +1318,9 @@ const laPersonColor=(id,i)=>{const k=(S.people||[]).findIndex(p=>p.id===id);retu
 const LA_ZC={banos:'#8A5CFF',cocina:'#FF6B3D',salon:'#1FAF7A',dormitorios:'#E0A800',colada:'#2B9BFF',ventanas:'#3FB8C9',exterior:'#5DAA2F',estancias:'#9A7B5B',ringo:'#F08A24',casa:'#E64A8A',otras:'#6B7489'};
 function laEventIcon(e){const n=taskNorm(e.title+' '+(e.place||''));return /dentist/.test(n)?'🦷':/medic|doctor|centro de salud|hospital|analisis|quiron/.test(n)?'🩺':/cumple/.test(n)?'🎂':/veterin|ringo/.test(n)?'🐶':/pelu/.test(n)?'💇':/cena|comida|restaurante/.test(n)?'🍽️':/viaje|vuelo|tren|aeropuerto/.test(n)?'✈️':/reunion|trabajo/.test(n)?'💼':'📅'}
 // Solo lleva inicial lo que se ha asignado a mano en la ficha («Para»)
-function laWho(t){const id=taskOwner(t),p=id&&person(id);return p?`<span class="la-who" style="--pc:${laPersonColor(id)}" title="Para ${esc(p.name)}">${esc((p.name||'?').charAt(0).toUpperCase())}</span>`:''}
+function laWho(t){const id=taskOwner(t),p=id&&person(id),ini=x=>esc((x.name||'?').charAt(0).toUpperCase());
+  if(id==='ambos')return`<span class="la-who both" style="--pc:${laPersonColor(S.people[0].id)};--pc2:${laPersonColor(S.people[1].id)}" title="Para los dos">${ini(S.people[0])}+${ini(S.people[1])}</span>`;
+  return p?`<span class="la-who" style="--pc:${laPersonColor(id)}" title="Para ${esc(p.name)}">${esc((p.name||'?').charAt(0).toUpperCase())}</span>`:''}
 function laIcon(x,z){if(z.id!=='otras'&&z.id!=='casa')return z.icon;const n=taskNorm(x.title);const k=[[/basura|reciclaje|contenedor/,'🗑️'],[/llamar|telefono/,'📞'],[/pagar|factura|banco|recibo|ibi|seguro/,'💶'],[/regalo|cumple/,'🎁'],[/coche|itv|taller|gasolina/,'🚗'],[/medic|dentist|farmacia|cita/,'🩺'],[/compra|comprar|mercadona|super/,'🛒'],[/correos|paquete|pedido|devolver/,'📦'],[/plantas|regar/,'🪴'],[/aspirar/,'🧹'],[/fregar|barrer/,'🧽'],[/polvo/,'🪶'],[/email|correo|papeles|documento/,'📄']].find(([r])=>r.test(n));return k?k[1]:z.icon}
 function laTile(x,t){
   const z=taskZone(x),done=x.done||x.lastDone===t,min=CasaHousePlan.minutesFor(x),canToggle=done?canUndoDone(x):true;
@@ -2108,8 +2111,9 @@ function taskSheet(t,date,extra){
     <div class="grid2 ts-grid"><div><label for="f_d">Fecha ${clr('f_d')}</label><input class="field" type="date" id="f_d" value="${t.date}"></div>
     <div><label for="f_h">Hora ${clr('f_h')}</label><input class="field" type="time" id="f_h" value="${t.time||''}"></div>
     <div><label for="f_r">Repetir</label><select class="field" id="f_r">${opt(Object.entries(REP),t.repeat||'none')}</select></div>
-    <div><label for="f_who">Para</label><select class="field" id="f_who">${opt([['','Sin asignar'],...S.people.map(p=>[p.id,p.name])],taskOwner(t))}</select></div>
+    <div><label for="f_who">Para</label><select class="field" id="f_who">${opt([['','Sin asignar'],...S.people.map(p=>[p.id,p.name]),...(S.people.length>1?[['ambos','Los dos']]:[])],taskOwner(t))}</select></div>
     ${tzZoneSelectHtml(t)}</div>
+    <p class="hint" data-who-av role="status" hidden></p>
     <div id="f_cw" style="display:none;gap:6px;margin-top:8px;align-items:center"><span>Cada</span><input class="field" type="number" min="1" inputmode="numeric" id="f_ce" value="${t.every||''}" style="width:72px;flex:none"><select class="field" id="f_cu">${opt(Object.entries(UNITS),t.unit||'m')}</select></div>
     <div id="calcRep" class="summary" style="display:none"></div>
     <div class="ts-flags"><label class="urgent-check" title="Urgente" data-cap="Urgente"><input type="checkbox" id="f_u" aria-label="Urgente" ${t.urgent?'checked':''}><span aria-hidden="true">❗</span></label>
@@ -2137,7 +2141,7 @@ function taskSheet(t,date,extra){
     const zn=o.tzZone&&o.tzZone!==prevZone?TASK_ZONES.find(z=>z.id===o.tzZone):null;
     save();toast(zn?`${n?'Tarea creada':'Tarea guardada'} · vinculada a ${zn.name}`:n?'Tarea creada':'Tarea guardada');
   },onDelete:n?null:()=>{if(t.remind&&t.remind.at>Date.now()&&!canControlRemind(t.remind)){toast('Esta tarea tiene un recordatorio de '+personName(t.remind.by||avisosAdmin())+': solo ella puede borrarla');return false}if(t.remind)CasaAvisos.cancel(avisosCtx(),'tr-'+t.id);S.tasks=S.tasks.filter(x=>x.id!==t.id);save();toastUndo('Tarea eliminada')},autoFocus:n});
-  taskRemindWire(ov0);alertsWire(ov0);
+  taskRemindWire(ov0);alertsWire(ov0);taskWhoWire(ov0);
   ov0.classList.add('task-sheet');if(n)ov0.dataset.newTask='1';repeatPreview(ov0);
   // 💡 abre el consejo en su propia ventana, sin alargar la ficha
   const tipBtn=ov0.querySelector('[data-ts-tip]');if(tipBtn)tipBtn.addEventListener('click',()=>houseTipSheet(t));

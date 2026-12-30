@@ -26,7 +26,7 @@
   const push=(d,title,body,tag,kind)=>{if(on(kind)&&d.getTime()>now+60e3)out.push({at:d.toISOString(),title,body:body||'',tag})};
   // «Solo lo mío»: las tareas de esta persona y las de los dos
   const owner=t=>ctx.owner?ctx.owner(t):t.who&&t.who!=='ambos'?t.who:'';
-  const mine=t=>!P.mine||!ctx.me||!owner(t)||owner(t)===ctx.me;
+  const mine=t=>!P.mine||!ctx.me||!owner(t)||owner(t)==='ambos'||owner(t)===ctx.me;
   const pending=(ctx.tasks||[]).filter(t=>t&&!t.done&&typeof t.date==='string'&&mine(t));
   // Como en Hoy: la limpieza que no es básica solo cuenta si se ha elegido para ese día (las elecciones son de hoy)
   const soft=t=>!!(ctx.soft&&ctx.soft(t)),picks=new Set(ctx.picks||[]),fixed=pending.filter(t=>!soft(t));

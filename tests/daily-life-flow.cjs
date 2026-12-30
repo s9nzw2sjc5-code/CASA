@@ -197,6 +197,9 @@ const { chromium } = require("playwright"),
     const event = await p.evaluate(() =>
       S.events.find((e) => e.title === "Evento de auditoría"),
     );
+    // A fin de mes, dentro de 3 días ya es el mes siguiente: el calendario se pasa a ese mes
+    if (await p.evaluate((d) => d.slice(0, 7) !== today().slice(0, 7), eventDate))
+      await p.evaluate(() => ACT.month({ v: 1 }));
     await p.locator('[data-act=calDay][data-v="' + eventDate + '"]').click();
     await p
       .locator('[data-act=editEvent][data-id="' + event.id + '"]')

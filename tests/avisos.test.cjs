@@ -131,6 +131,12 @@ test('ajustes guardados con la versión anterior: los resúmenes de más se apag
   A.setPrefs({ types: { manana: true } }); assert.equal(A.prefs().types.manana, true); assert.equal(A.prefs().types.urgente, false);
   delete globalThis.localStorage;
 });
+test('«Los dos» avisa en los dos móviles; lo de uno, solo en el suyo', () => {
+  const tasks = [{ id: 'd', title: 'Reunión', date: D, time: '23:58' }, { id: 'j', title: 'Taller', date: D, time: '23:58' }];
+  const c = (me) => ({ today: D, addDays: add, me, tasks, events: [], pets: [], owner: (t) => (t.id === 'd' ? 'ambos' : 'juanma') });
+  const got = (me) => A.build(c(me)).filter((x) => x.tag.startsWith('casa-t-')).map((x) => x.title).sort();
+  assert.deepEqual(got('yo'), ['⏰ Reunión']); assert.deepEqual(got('juanma'), ['⏰ Reunión', '⏰ Taller']);
+});
 test('el turno decide a quién avisa, y las caducidades van en el resumen', () => {
   const tasks = [{ id: 'a', title: 'Barrer', date: D, who: 'ambos' }, { id: 'b', title: 'Fregar', date: D, who: 'ambos' }];
   const c = (me) => ({ today: D, addDays: add, me, tasks, events: [], pets: [], owner: (t) => (t.id === 'a' ? 'yo' : 'juanma'), expiring: (d) => (d === D ? ['Yogures'] : []) });
