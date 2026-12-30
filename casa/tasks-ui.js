@@ -696,6 +696,15 @@ function taskRemindHtml(t,alerts){
   <div class="ts-remind"><div class="ts-rm-f" ${r?'':'hidden'}><div class="grid2"><div><label for="f_rm_d">Día</label><input class="field" type="date" id="f_rm_d" value="${day}"></div><div><label for="f_rm_h">Hora</label><input class="field" type="time" id="f_rm_h" value="${hour}"></div></div>
   <label for="f_rm_to">Para</label><select class="field" id="f_rm_to">${isAvisosAdmin()?whoOptions(sel):`<option value="${esc(ui.me||'')}">Para mí</option>`}</select></div></div>`;
 }
+// «Para» en la ficha: dice a quién avisará y si a alguien le faltan los avisos (solo si el servicio contesta)
+function taskWhoWire(ov){
+ const s=ov.querySelector('#f_who'),box=ov.querySelector('[data-who-av]');if(!s||!box)return;let n=0;
+ const draw=()=>{const v=s.value,k=++n;box.hidden=v!=='ambos';box.textContent=v==='ambos'?'🔔 Los avisos de esta tarea son para los dos.':'';
+  if(!v||typeof CasaAvisos==='undefined')return;const ids=v==='ambos'?S.people.map(p=>p.id):[v];
+  CasaAvisos.status(avisosCtx()).then(r=>{if(k!==n||!r||!r.ok)return;const off=ids.filter(id=>!(r.people||{})[id]).map(personName),m=off.length>1;if(!off.length)return;
+   box.hidden=false;box.textContent=`⚠️ ${off.join(' y ')} no ${m?'tienen':'tiene'} los avisos activados: no le${m?'s':''} llegarán. Se activan en su móvil, en Hoy › ⚙️ › Avisos.`}).catch(()=>{})};
+ s.addEventListener('change',draw);if(s.value)draw();
+}
 function taskRemindWire(ov){const c=ov.querySelector('#f_rm'),f=ov.querySelector('.ts-rm-f');if(c&&f)c.onchange=()=>{f.hidden=!c.checked}}
 // Lee el recordatorio de la ficha: {at,to} o null si está quitado; false si la hora no vale
 function taskRemindRead(ov){

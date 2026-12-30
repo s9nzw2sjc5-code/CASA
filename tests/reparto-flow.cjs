@@ -75,6 +75,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
   assert.equal(await p.locator('#app .la-who').count(),1);assert.equal(await p.locator('#app .la-who').getAttribute('title'),'Para Juanma');assert.equal(await p.evaluate(()=>avisosCtx().owner(find(S.tasks,'j'))),'juanma');
   await p.evaluate(()=>{ui.view='tareas';ui.taskView='todas';render()});assert.deepEqual(await p.locator('#app .task-row .who').allInnerTexts(),['Para Juanma']);
   await p.evaluate(()=>taskFilters());await p.locator('#taskPerson').selectOption('juanma');await p.locator('.overlay [data-s=ok]').click();assert.equal(await p.locator('#app .task-row').count(),1);await p.evaluate(()=>{ui.personFilter='all';taskSheet(find(S.tasks,'j'))});
+  // «Los dos»: sale con las dos iniciales, avisa a ambos y aparece al filtrar por cualquiera; si a alguien le faltan los avisos, se dice
+  await p.evaluate(()=>{window.stKeep=CasaAvisos.status;CasaAvisos.status=()=>Promise.resolve({ok:true,people:{yo:1}})});
+  await p.locator('#f_who').selectOption('ambos');await p.waitForFunction(()=>/Juanma no tiene los avisos/.test(document.querySelector('[data-who-av]').textContent));
+  await p.evaluate(()=>{CasaAvisos.status=()=>Promise.resolve({people:{}})});await p.locator('#f_who').selectOption('');assert.equal(await p.locator('[data-who-av]').isHidden(),true);
+  await p.locator('#f_who').selectOption('ambos');assert.match(await p.locator('[data-who-av]').innerText(),/son para los dos/,'sin respuesta del servicio no se acusa a nadie');await p.evaluate(()=>{CasaAvisos.status=stKeep});await p.locator('.overlay [data-s=ok]').click();
+  assert.deepEqual(await p.locator('#app .task-row .who').allInnerTexts(),['Para los dos']);assert.equal(await p.evaluate(()=>avisosCtx().owner(find(S.tasks,'j'))),'ambos');
+  assert.deepEqual(await p.evaluate(()=>['yo','juanma'].map(id=>{ui.personFilter=id;const r=forTask(find(S.tasks,'j'));ui.personFilter='all';return r})),[true,true]);
+  await p.evaluate(()=>{ui.view='hoy';render()});assert.equal(await p.locator('#app .la-who.both').innerText(),'M+J');await p.evaluate(()=>{ui.view='tareas';render();taskSheet(find(S.tasks,'j'))});assert.equal(await p.locator('#f_who').inputValue(),'ambos');
   await p.locator('#f_who').selectOption('');await p.locator('.overlay [data-s=ok]').click();assert.equal(await p.locator('#app .who').count(),0,'se puede quitar');
   // Añadir deprisa no asigna
   await p.evaluate(()=>{ui.view='hoy';render()});await p.locator('#qTask').fill('Regar');await p.locator('[data-act=quickTask]').click();assert.deepEqual(await p.evaluate(()=>{const t=S.tasks.find(t=>t.title==='Regar');return[t.who,taskOwner(t)]}),['ambos','']);
