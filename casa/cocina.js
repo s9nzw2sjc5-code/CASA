@@ -431,9 +431,9 @@ function cartSet(p,units,lid){
 }
 // Cambia las unidades de una línea y recalcula su precio estimado
 function setUnits(i,units){
-  const p=i.mid&&MC&&MC.byId.get(i.mid);i.units=units;
+  const p=i.mid&&MC&&MC.byId.get(i.mid),priorUnits=Number(i.units)>0?Number(i.units):1;i.units=units;
   if(p){const q=prod(p);Object.assign(i,{qty:units+' × '+prodSize(q),price:Math.round(q.price*units*100)/100,pq:{n:q.size*units,d:q.d}})}
-  else if(i.uprice||i.price){if(!i.uprice)i.uprice=i.price;i.price=Math.round(i.uprice*units*100)/100}
+  else if(i.uprice||i.price){if(!i.uprice)i.uprice=Number(i.price)/priorUnits;i.price=Math.round(i.uprice*units*100)/100}
 }
 // Los favoritos existentes pertenecen a Súper. Cada otra lista guarda su propio
 // campo en cook, que se sincroniza por claves sin sustituir las demás listas.
@@ -1106,6 +1106,26 @@ function ckBasketPreview(items,purchases,mc,lidl,date){
   }return {known,missing,pairs,unmatched,cents:known.reduce((n,r)=>n+r.cents,0),excluded:items.length-pending.length};
 }
 function ckPreview(items){const freshLidl=LIDL&&LIDL.at&&Date.now()-Date.parse(LIDL.at)>=0&&Date.now()-Date.parse(LIDL.at)<36*36e5?LIDL:null;return ckBasketPreview(items,CasaInsights.purchases(S,today()),mcFresh()&&mcAgeH()>=0?MC:null,freshLidl,today());}
+// Estimaciones visibles de la lista/carro: precio vigente si está verificado,
+// último precio apuntado si no, y nunca un 0 inventado para productos sin precio.
+// Los importes ya registrados no se vuelven a sumar al carro.
+function shoppingPrices(items,preview){
+  const purchases=CasaInsights.purchases(S,today()),paid=new Set(purchases.filter(b=>Number(b.total)>0).flatMap(b=>b.cartItemIds||[]));
+  const live=new Map((preview||ckPreview(items)).known.map(x=>[x.item.id,x.cents])),byId=new Map();
+  for(const item of items){
+    const value=Number(item.price),old=Number.isFinite(value)&&value>0?Math.round(value*100):null;
+    byId.set(item.id,paid.has(item.id)?{paid:true,cents:null}:live.has(item.id)?{cents:live.get(item.id),current:true}:{cents:old,current:false});
+  }
+  return byId;
+}
+function shoppingPriceSummary(items,prices){
+  let cents=0,known=0,missing=0,paid=0,old=0;
+  for(const item of items){const p=prices.get(item.id);if(p?.paid){paid++;continue}if(p?.cents==null){missing++;continue}cents+=p.cents;known++;if(!p.current)old++}
+  return {cents,known,missing,paid,old};
+}
+function shoppingEstimateText(p){return p.known?'≈ '+eur(p.cents/100):p.missing?'Sin estimar':eur(0)}
+function shoppingEstimateNote(p){return [p.missing?p.missing+' sin precio':'',p.old?'incluye precios anteriores':'',p.paid?p.paid+' ya registrados':''].filter(Boolean).join(' · ')}
+function shoppingPriceLabel(p){return p?.paid?'Registrado':p?.cents!=null?'≈ '+eur(p.cents/100):'Sin precio'}
 function ckForecastHTML(p,spent,budget){if(!p.known.length&&!p.missing.length)return '';const total=Math.round(spent*100)+p.cents;return '<small class="ck-mwarn" style="grid-column:1/-1;color:var(--ink);font-weight:600">'+(p.known.length?(p.missing.length?'Al menos ':'')+'con cesta de esta lista: ≈ '+eur(total/100)+(budget?' / '+eur(budget):''):'Sin precios actuales verificables')+(p.missing.length?' · '+p.missing.length+' sin estimar':'')+(budget&&total>Math.round(budget*100)?' · supera el presupuesto':'')+'</small>';}
 function ckCompareHTML(p){const n=p.pairs.length,m=p.unmatched.length;if(!n&&!m)return '';return '<details class="basket-compare" data-ck-compare '+($('#app [data-ck-compare]')?.open?'open':'')+'><summary>Comparar la cesta · '+n+' de '+(n+m)+' equivalentes</summary><div class="ck-box">'+(n?'<p><b>Mercadona: '+eur(p.pairs.reduce((s,x)=>s+x.merc,0)/100)+' · Lidl: '+eur(p.pairs.reduce((s,x)=>s+x.lidl,0)/100)+'</b></p>':'<p class="hint">No hay equivalencias inequívocas con precio vigente.</p>')+p.pairs.map(x=>'<p class="hint">'+esc(x.item.name)+' · '+eur(x.merc/100)+' / '+eur(x.lidl/100)+'</p>').join('')+(m?'<p class="hint">'+m+' sin comparación: '+p.unmatched.map(x=>esc(x.name)).join(', ')+'</p>':'')+'<p class="hint">Solo nombres y envases equivalentes, cantidades iguales y precios actuales. Sin Lidl Plus. No es el total de la compra.</p></div></details>';}
 function weekRow(preview){
@@ -1136,14 +1156,14 @@ function itemPhoto(i){
   if(!by.has(key))by.set(key,pantryPhoto({name:i.name}));
   return by.get(key);
 }
-function itemRow(i){
+function itemRow(i,price){
   const ph=itemPhoto(i),u=i.units||1;
   const meta=[!i.mid&&i.qty?esc(i.qty):'',i.mid&&i.qty?esc(i.qty.replace(/^\d+ × /,'')):'',i.store?'🏪 '+esc(i.store):'',i.by&&!/^(Menú|Despensa)$/.test(i.by)?'pidió '+esc(i.by):'',i.done&&i.doneAt?'✓ '+(i.doneBy?esc(i.doneBy)+' ':'')+hhmm(i.doneAt):''].filter(Boolean);
   return`<li class="row ck-it ${i.done?'is-done':''}">
-    <button class="check sq ${i.done?'on':''}" data-act="toggleItem" data-id="${i.id}" aria-label="${i.done?'Desmarcar':'Tachar'} ${esc(i.name)}"></button>
+    <button class="check sq ${i.done?'on':''}" data-act="toggleItem" data-id="${esc(i.id)}" aria-label="${i.done?'Desmarcar':'Tachar'} ${esc(i.name)}" aria-pressed="${!!i.done}"></button>
     ${ph?`<img class="ck-ith" data-habit-img src="${esc(imgUrl(ph.path,96))}" alt="" title="${esc(ph.label)}" loading="eager">`:''}<span class="ck-ith ck-ith0" ${ph?'hidden':''} aria-hidden="true">${i.auto?'🔁':'🛒'}</span>
-    <div class="row-main" data-act="editItem" data-id="${i.id}"><div class="row-title">${esc(i.name)}${isFav(i.mid||'n:'+i.name,i.listId)?' <span class="ck-star">★</span>':''}</div>${meta.length?`<div class="row-meta">${meta.map(m=>`<span>${m}</span>`).join('')}</div>`:''}
-      <div class="ck-irow">${i.done?`<span class="ck-u2">${u} ud</span>`:`<button class="ck-st sm" data-act="itemStep" data-id="${i.id}" data-v="-1" aria-label="${u>1?'Uno menos':'Quitar'}">${u>1?'−':'🗑'}</button><b class="ck-u2">${u}</b><button class="ck-st sm plus" data-act="itemStep" data-id="${i.id}" data-v="1" aria-label="Uno más">+</button>`}<span class="ck-ipr">${i.price?'≈ '+eur(i.price):''}</span></div></div></li>`;
+    <div class="row-main" data-act="editItem" data-id="${esc(i.id)}"><div class="ck-item-copy"><div class="row-title">${esc(i.name)}${isFav(i.mid||'n:'+i.name,i.listId)?' <span class="ck-star">★</span>':''}</div>${meta.length?`<div class="row-meta">${meta.map(m=>`<span>${m}</span>`).join('')}</div>`:''}</div>
+      <div class="ck-irow"><span class="ck-ipr" title="${price?.cents!=null&&!price.current?'Estimación de precio anterior':''}">${shoppingPriceLabel(price)}</span><div class="ck-qty">${i.done?`<span class="ck-u2">${u} ud</span>`:`<button class="ck-st sm" data-act="itemStep" data-id="${esc(i.id)}" data-v="-1" aria-label="${u>1?'Uno menos':'Quitar'}">${u>1?'−':'🗑'}</button><b class="ck-u2">${u}</b><button class="ck-st sm plus" data-act="itemStep" data-id="${esc(i.id)}" data-v="1" aria-label="Uno más">+</button>`}</div></div></div></li>`;
 }
 // Habituales: los marcados con ☆ (con foto) y los de «cada X días»
 function habitSchedule(key,lid=curList().id,item){
@@ -1267,20 +1287,22 @@ function shoppingLearningSheet(){
 
 function vCompras(){
   loadMC();if(!LIDL&&!lidlError)lidlLoad();
-  const L=curList(),items=S.items.filter(i=>i.listId===L.id),pend=items.filter(i=>!i.done),dn=items.filter(i=>i.done),total=items.reduce((n,i)=>n+(Number(i.price)||0),0);
-  const preview=ckPreview(items);
+  const L=curList(),items=S.items.filter(i=>i.listId===L.id),pend=items.filter(i=>!i.done),dn=items.filter(i=>i.done);
+  const preview=ckPreview(items),prices=shoppingPrices(items,preview),estimate=shoppingPriceSummary(items,prices),inCart=shoppingPriceSummary(dn,prices);
   let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs()+monthCard();
   h+=`<div class="chips shop-lists">${listChips(L)}<button class="chip add" data-act="newList">+ Lista</button><button class="chip add" data-act="editList" data-id="${L.id}" aria-label="Editar la lista ${esc(listName(L))}">✏️ Editar</button></div>`;
   const budget=budgetW(),projected=Math.round(spentWeek()*100)+preview.cents,warning=budget&&preview.known.length?(projected>Math.round(budget*100)?' · supera presupuesto':projected>=Math.round(budget*85)?' · cerca del límite':''):'';
-  h+=`<div class="shop-current"><div><small>Cesta (aprox.)${warning}</small><strong>≈ ${eur(total)}</strong></div><div class="shop-go-row">${items.length?`<button type="button" class="btn ${dn.length?'sec':''}" data-act="shopMode">🛒 Comprar</button>`:''}<button type="button" class="btn sec" data-act="ckTicket">🧾 Subir tique</button>${dn.length?`<button type="button" class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div></div>`;
+  h+=`<div class="shop-current"><div class="shop-estimate"><small>Cesta (aprox.)${warning}</small><strong>${shoppingEstimateText(estimate)}</strong>${shoppingEstimateNote(estimate)?`<small class="shop-estimate-note">${shoppingEstimateNote(estimate)}</small>`:''}</div><div class="shop-go-row">${items.length?`<button type="button" class="btn" data-act="shopMode">🛒 Comprar</button>`:''}<button type="button" class="btn sec" data-act="ckTicket">🧾 Subir tique</button>${dn.length?`<button type="button" class="btn sec" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div></div>`;
   // Escribir un producto a mano y añadirlo con foto, arriba: siempre a mano aunque la lista sea larga
   h+=`<div class="ck-add2"><div class="quick"><input class="field" id="qItem" placeholder="Añadir producto…" enterkeyhint="done" autocomplete="off" style="flex:2"><button class="btn sec ck-photo" data-act="shopPhoto" aria-label="Añadir con una foto" title="Añadir con una foto">📷</button><button type="button" class="btn sec ck-photo" data-act="scanProduct" aria-label="Escanear código de barras" title="Escanear código de barras">🔎</button><button class="btn" data-act="quickItem" aria-label="Añadir producto">+</button></div>
     <div id="qSug" class="ck-qsug"></div></div>`;
   const secs=[...S.sections,...new Set(items.map(i=>i.section).filter(s=>s&&!S.sections.includes(s)))],rows=[];
-  secs.forEach(sec=>{const group=pend.filter(i=>(i.section||'Otros')===sec);if(group.length){rows.push(`<li class="sec-head">${esc(sec)} · ${group.length}</li>`);rows.push(...group.map(itemRow))}});
-  // Lo ya cogido, al final y lo último primero, como en el modo compra
-  if(dn.length)rows.push(`<li class="sec-head">En el carro · ${dn.length}</li>`,...[...dn].sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).map(itemRow));
-  h+=rows.length?`<div class="shop-product-list">${ul(rows)}</div>`:'<div class="empty">Lista vacía. Escribe un producto arriba o elige entre tus <button type="button" class="link" data-act="ckTab" data-v="hab">⭐ Habituales</button>.</div>';
+  secs.forEach(sec=>{const group=pend.filter(i=>(i.section||'Otros')===sec);if(group.length){rows.push(`<li class="sec-head">${esc(sec)} · ${group.length}</li>`);rows.push(...group.map(i=>itemRow(i,prices.get(i.id))))}});
+  // Los ya cogidos siguen disponibles, plegados por defecto (y conservan el estado
+  // de apertura durante los cambios/sincronización en la misma lista).
+  const folded=$('#app .shop-cart-fold'),open=folded?.dataset.lid===L.id&&folded.open;
+  const got=dn.length?`<details class="shop-cart-fold" data-lid="${esc(L.id)}" ${open?'open':''}><summary><span>En el carro · ${dn.length}</span><b>${shoppingEstimateText(inCart)}</b></summary>${shoppingEstimateNote(inCart)?`<p class="hint">${shoppingEstimateNote(inCart)}</p>`:''}${ul([...dn].sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).map(i=>itemRow(i,prices.get(i.id))))}</details>`:'';
+  h+=items.length?`<div class="shop-product-list">${rows.length?ul(rows):'<p class="empty">¡Todo en el carro!</p>'}${got}</div>`:'<div class="empty">Lista vacía. Escribe un producto arriba o elige entre tus <button type="button" class="link" data-act="ckTab" data-v="hab">⭐ Habituales</button>.</div>';
   if(dn.length)h+='<p class="hint">Al terminar, puedes subir el ticket para comprobar la compra y apuntar el gasto.</p>';
 
   const expanded=$('#app [data-shop-money]')?.open;
@@ -1391,34 +1413,62 @@ const buyLines=items=>items.slice(0,80).map(i=>({name:i.name,mid:i.mid||'',units
 
 // Al quitar lo comprado: dónde y cuánto se ha pagado
 function buySheet(items,done){
-  const cartItemIds=items.map(i=>i.id),draft=(S.buys||[]).find(b=>b.receiptPending&&b.cartItemIds?.length===cartItemIds.length&&cartItemIds.every(id=>b.cartItemIds.includes(id)));
-  const c=ck();let store=ui.store&&c.stores.includes(ui.store)?ui.store:'Mercadona';
-  const est=()=>'';const hint=i=>{const up=(S.prices||{})[norm(i.name)];return up&&up.store===store&&up.price?'pagaste '+eur(up.price):i.price?'≈ '+eur(i.price):''};
-  const ov=sheet('Terminar la compra',`<p>Haz una foto del ticket para comprobar todos los productos, también los que añadiste al carro sin apuntarlos.</p><p class="hint">Si lo dejas para después, quedará un aviso pendiente en Casa.</p><button type="button" class="btn" data-k="tk" style="width:100%;margin-bottom:12px">📷 Subir foto o PDF del tique</button><div class="chips ck-wrap" id="f_sto">${c.stores.map(x=>`<button type="button" class="chip ${x===store?'on':''}" data-sto="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <p class="hint">Apunta lo que habéis pagado (opcional): el total del tique abajo o cada cosa. Lo que no apuntes no cuenta como gastado; las cifras «≈» son solo estimaciones.</p>
-    <div class="ck-box" id="f_its">${items.map((i,n)=>`<div class="ck-buy"><span><b>${esc(i.name)}</b><br><small>${esc([i.qty,hint(i)].filter(Boolean).join(' · '))}</small></span><input class="field" data-pr="${n}" type="number" inputmode="decimal" step="0.01" min="0" placeholder="€"></div>`).join('')}</div>
-    <div class="ck-total"><span>Total</span><b id="f_tot"></b></div>
-    <label for="f_tk">Total pagado (si no apuntas cada cosa)</label><input class="field" id="f_tk" type="number" inputmode="decimal" step="0.01" min="0" placeholder="€">`,
-  {saveLabel:'Guardar y recordar el ticket',onSave:ov=>{
+  const cartItemIds=items.map(i=>i.id);
+  const existing=()=> (S.buys||[]).find(b=>!b.voided&&b.receiptPending&&b.cartItemIds?.length===cartItemIds.length&&cartItemIds.every(id=>b.cartItemIds.includes(id)));
+  const fingerprint=i=>JSON.stringify([i.id,i.listId,i.name,i.mid||'',i.units||1,i.qty||'']);
+  const expected=items.map(fingerprint);
+  const current=()=>cartItemIds.map(id=>find(S.items,id));
+  const guard=()=>{
+    if(!current().every((i,n)=>i?.done&&fingerprint(i)===expected[n])){toast('El carro cambió. Cierra y vuelve a terminar la compra.');return false}
+    const draft=existing();
+    if((S.buys||[]).some(b=>!b.voided&&b!==draft&&b.cartItemIds?.some(id=>cartItemIds.includes(id)))){toast('Hay una compra previa de estos artículos. Revisa el historial antes de guardar.');return false}
+    return true;
+  };
+  const draft=existing(),c=ck();let store=draft?.store|| (ui.store&&c.stores.includes(ui.store)?ui.store:'Mercadona');
+  const prices=shoppingPrices(items),estimate=shoppingPriceSummary(items,prices);
+  const hint=i=>{const up=(S.prices||{})[norm(i.name)];return up&&up.store===store&&up.price?'pagaste '+eur(up.price):shoppingPriceLabel(prices.get(i.id))};
+  const ov=sheet('Terminar la compra',`<section class="buy-close-summary"><small>${items.length} producto${items.length===1?'':'s'} en el carro · importe estimado</small><b>${shoppingEstimateText(estimate)}</b><small>${shoppingEstimateNote(estimate)?shoppingEstimateNote(estimate)+' · ':''}Aún no es gasto real</small></section>
+    <p><b>¿Dónde habéis comprado?</b></p><div class="chips ck-wrap" id="f_sto">${[...new Set([...c.stores,store])].map(x=>`<button type="button" class="chip ${x===store?'on':''}" data-sto="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <section class="buy-ticket-card"><b>Subir tique</b><p class="hint">Foto o PDF. Revisa los productos antes de confirmar; puedes dejarlo pendiente.</p><button type="button" class="btn" data-k="tk">📷 Subir foto o PDF del tique</button></section>
+    <label for="f_tk"><b>O anotar solo el total pagado</b></label><input class="field" id="f_tk" type="number" inputmode="decimal" step="0.01" min="0" placeholder="€" value="${draft?.total>0?esc(draft.total):''}">
+    <details class="buy-detail-fold"><summary>Detalle por producto (opcional)</summary><div class="ck-box" id="f_its">${items.map((i,n)=>{const ph=itemPhoto(i);return`<div class="ck-buy">${ph?`<img class="receipt-row-photo" data-habit-img src="${esc(imgUrl(ph.path,96))}" alt="" title="${esc(ph.label)}" loading="eager">`:''}<span><b>${esc(i.name)}</b><br><small data-buy-hint="${n}">${esc([i.qty,hint(i)].filter(Boolean).join(' · '))}</small></span><input class="field" data-pr="${n}" aria-label="Importe pagado de ${esc(i.name)}" type="number" inputmode="decimal" step="0.01" min="0" placeholder="€"></div>`}).join('')}</div><div class="ck-total"><span>Total por artículos</span><b id="f_tot"></b></div></details>
+    <p class="hint">Solo se registra lo que confirmes como pagado. Si no pones importe, quedará pendiente de tique.</p>`,
+  {saveLabel:'Guardar y recordar el ticket',autoFocus:false,onSave:ov=>finish(ov,false)});
+  const fields=()=>[ov.querySelector('#f_tk'),...ov.querySelectorAll('[data-pr]')];
+  function finish(ov,pendingOnly){
+    if(!guard())return false;
+    if(fields().some(f=>!f.validity.valid)){toast('Comprueba los importes: deben ser números positivos o cero, con hasta dos decimales.');return false}
+    if(pendingOnly&&fields().some(f=>f.value.trim()!=='')){toast('Ya hay importes escritos. Guarda la compra o borra los importes para dejarla pendiente.');return false}
     let tot=0,priced=0;
-    ov.querySelectorAll('[data-pr]').forEach(inp=>{const i=items[+inp.dataset.pr],pr=parseFloat(inp.value);if(!(pr>0))return;tot+=pr;priced++;
+    for(const inp of ov.querySelectorAll('[data-pr]')){
+      const i=items[+inp.dataset.pr],pr=Number(inp.value);if(!(inp.value.trim()&&pr>0))continue;tot+=Math.round(pr*100);priced++;
       const q=parseQty(i.qty);let n=i.pq&&i.pq.n||0,d=i.pq&&i.pq.d||'m';
       if(q&&!(i.pq&&i.qty&&/×/.test(i.qty))){n=q.n;d=q.d}
-      if(store!=='Mercadona'||(S.prices||{})[norm(i.name)])savePrice(i.name,{store,price:pr,n,d,qtxt:i.qty})});
-    const tk=parseFloat(val(ov,'f_tk'));if(tk>0)tot=tk;
-    // Solo cuenta como gasto lo que se apunta como pagado (nunca la estimación)
-    const record=Object.assign(draft||{id:uid(),date:today(),at:Date.now()},{store,total:Math.round(tot*100)/100,n:items.length,items:buyLines(items),by:meName(),receiptPending:true,pendingInventory:[],cartItemIds});if(!draft)S.buys=[...(S.buys||[]),record];
-    ui.store=store;mcCache.clear();done(store,false,record);toast('Compra guardada. Ticket pendiente de comprobar.');
-  }});
-  const sum=()=>{let t=0;ov.querySelectorAll('[data-pr]').forEach(i=>{t+=parseFloat(i.value)||0});ov.querySelector('#f_tot').textContent=eur(t)};
+      if(store!=='Mercadona'||(S.prices||{})[norm(i.name)])savePrice(i.name,{store,price:pr,n,d,qtxt:i.qty});
+    }
+    const tk=ov.querySelector('#f_tk'),hasTotal=tk.value.trim()!=='';
+    // El total confirmado manda sobre el detalle; nunca trasladamos la estimación al gasto.
+    if(hasTotal)tot=Math.round(Number(tk.value)*100);
+    const prior=existing(),record=Object.assign(prior||{id:uid(),date:today(),at:Date.now()},{store,total:hasTotal||priced?tot/100:prior?.total||0,n:items.length,items:buyLines(items),by:meName(),receiptPending:true,pendingInventory:prior?.pendingInventory||[],cartItemIds});
+    if(!prior)S.buys=[...(S.buys||[]),record];
+    ui.store=store;mcCache.clear();done(store,false,record);toast('Compra guardada. Ticket pendiente de comprobar.');return true;
+  }
+  const sum=()=>{const t=[...ov.querySelectorAll('[data-pr]')].reduce((n,i)=>n+(i.validity.valid&&i.value.trim()?Math.round(Number(i.value)*100):0),0);ov.querySelector('#f_tot').textContent=eur(t/100)};
   sum();ov.querySelector('#f_its').addEventListener('input',sum);
-  ov.querySelector('[data-k="tk"]').addEventListener('click',()=>{const record=draft||{id:uid(),date:today(),at:Date.now(),store,total:0,n:items.length,items:buyLines(items),by:meName(),receiptPending:true,pendingInventory:[],cartItemIds};if(!draft)S.buys=[...(S.buys||[]),record];save();ov.remove();ticketFlow({pendingId:record.id})});
+  ov.querySelector('[data-k="tk"]').addEventListener('click',()=>{
+    if(!guard())return;
+    const prior=existing(),record=prior||{id:uid(),date:today(),at:Date.now(),store,total:0,n:items.length,items:buyLines(items),by:meName(),receiptPending:true,pendingInventory:[],cartItemIds};
+    if(!prior)S.buys=[...(S.buys||[]),record];
+    save();ov.remove();ticketFlow({pendingId:record.id});
+  });
   ov.querySelector('#f_sto').addEventListener('click',ev=>{const b=ev.target.closest('[data-sto]');if(!b)return;store=b.dataset.sto;
     ov.querySelectorAll('[data-sto]').forEach(x=>x.classList.toggle('on',x===b));
-    ov.querySelectorAll('[data-pr]').forEach(inp=>{inp.value=est(items[+inp.dataset.pr])});sum()});
-  const skip=document.createElement('button');skip.type='button';
-  skip.className='link';skip.textContent='Terminar sin apuntar lo pagado';skip.style.cssText='display:block;margin:14px auto 0';
-  skip.onclick=()=>{ov.remove();done('')};ov.querySelector('.actions').after(skip);
+    // Cambiar de tienda no borra los importes que se han escrito.
+    ov.querySelectorAll('[data-buy-hint]').forEach(x=>{const i=items[+x.dataset.buyHint];x.textContent=[i.qty,hint(i)].filter(Boolean).join(' · ')})});
+  const pending=document.createElement('button');pending.type='button';pending.className='btn sec buy-close-pending';pending.textContent='Guardar pendiente de tique';
+  pending.onclick=()=>{if(finish(ov,true)!==false)ov.remove()};ov.querySelector('.actions').after(pending);
+  const skip=document.createElement('button');skip.type='button';skip.className='link';skip.textContent='Terminar sin apuntar lo pagado';skip.style.cssText='display:block;margin:14px auto 0';
+  skip.onclick=()=>{if(!guard())return;if(fields().some(f=>f.value.trim()!=='')){toast('Hay importes escritos. Guárdalos o bórralos primero.');return}if(existing()){toast('Hay un tique pendiente: guárdalo para mantener el historial.');return}ov.remove();done('')};pending.after(skip);
 }
 
 /* ---------- tique: foto o PDF → precios, despensa y gasto ---------- */
@@ -1900,13 +1950,13 @@ prodCat:d=>{if(d.v==='nov')ui.novCat=null;ui.ckTab='productos';ui.prodCat=d.v||n
     if(i.done){i.doneBy=meName();i.doneAt=Date.now();noteStaplePurchase(i)}
     else{delete i.doneBy;delete i.doneAt}
     save();toastUndo(i.done?'✓ '+i.name+' al carro':i.name+' vuelve a pendientes')},
-  itemStep:d=>{const i=find(S.items,d.id);if(!i)return;const u=(i.units||1)+(+d.v);
+  itemStep:d=>{const i=find(S.items,d.id);if(!i||i.done||![-1,1].includes(+d.v))return;const u=(i.units||1)+(+d.v);
     if(u<=0){S.items=S.items.filter(x=>x.id!==i.id);save();toastUndo(i.name+' quitado de la lista');return}
     setUnits(i,u);save()},
   habAdd:d=>habitAdd(d.v,d.lid||curList().id),
   sugAdd:d=>{if(!MC)return;const p=MC.byId.get(d.id);if(!p)return;if(addToList({mid:d.id,name:p[1],units:1})){const el=$('#qItem');if(el){el.value='';drawQSug()}toast(p[1]+' a la lista')}},
   clearDone:()=>{const L=curList();const dn=S.items.filter(i=>i.listId===L.id&&i.done);const n=dn.length;if(!n)return;
-    buySheet(dn,(store,fromTicket,record)=>{let p=0;if(!fromTicket)for(const item of dn){const before=new Map(S.pantry.map(x=>[x.id,Number(x.n||0)]));if(addToPantry(item)){p++;for(const x of S.pantry){const amount=Number(x.n||0)-(before.get(x.id)||0);if(amount>0&&record){const prior=record.pendingInventory.find(p=>p.pantryId===x.id&&p.unit===x.u);if(prior)prior.amount+=amount;else record.pendingInventory.push({id:uid(),name:item.name,mid:item.mid||'',pantryId:x.id,amount,unit:x.u})}}}}dn.forEach(i=>noteStaplePurchase(i));S.items=S.items.filter(i=>!(i.listId===L.id&&i.done));save();toastUndo('Compra terminada: '+n+' producto'+(n>1?'s':'')+(store?' · '+store:'')+(p?' · '+p+' a casa':''))})},
+    buySheet(dn,(store,fromTicket,record)=>{let p=0;if(!fromTicket)for(const item of dn){const before=new Map(S.pantry.map(x=>[x.id,Number(x.n||0)]));if(addToPantry(item)){p++;for(const x of S.pantry){const amount=Number(x.n||0)-(before.get(x.id)||0);if(amount>0&&record){const prior=record.pendingInventory.find(p=>p.pantryId===x.id&&p.unit===x.u);if(prior)prior.amount+=amount;else record.pendingInventory.push({id:uid(),name:item.name,mid:item.mid||'',pantryId:x.id,amount,unit:x.u})}}}}dn.forEach(i=>noteStaplePurchase(i));const chosen=new Set(dn.map(x=>x.id));S.items=S.items.filter(i=>!(i.listId===L.id&&i.done&&chosen.has(i.id)));save();toastUndo('Compra terminada: '+n+' producto'+(n>1?'s':'')+(store?' · '+store:'')+(p?' · '+p+' a casa':''))})},
   shopPhoto:()=>shoppingProductPhoto(),
   scanProduct:()=>scannerSheet(),
   ckTicket:()=>ticketFlow(),

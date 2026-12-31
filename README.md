@@ -18,6 +18,13 @@ la app sin conexión a partir de los archivos reales de `casa/` (un `.js` nuevo 
 Las «versión 70», «versión 102»… que aparecen más abajo son el historial de cuándo llegó
 cada función, no la versión actual.
 
+## Compras más cómoda (versión 237, propuesta)
+
+- Lista compacta con precio estimado y cantidad a la derecha, fotos originales de catálogo/propias y alternativa visual si no hay imagen. «En el carro» se pliega, pero se puede desplegar para desmarcar cualquier artículo. Mantiene listas, secciones, fotos, escáner, habituales, productos y acceso a los gastos.
+- Comprar a pantalla completa muestra productos cogidos y pendientes, progreso, estimación del carro y cesta. Añadir a mano desde el propio modo, cambiar cantidades, tachar una fila y deshacer usa las mismas acciones de la lista compartida. Se conservan las fotos, la posición y el campo activo aunque se actualice la otra persona.
+- El precio vigente verificado se distingue del anterior apuntado y los productos sin importe. Los importes registrados no se suman de nuevo como estimación. No se contabiliza nada hasta confirmar el gasto.
+- Al terminar se puede elegir tienda, leer un tique con el mismo flujo de revisión, anotar solo el total pagado o dejar la compra pendiente; el detalle por artículo es opcional, con fotos. Se conservan la despensa y el historial de compra, y no se cierra una selección que cambió en paralelo ni se elimina lo que otra persona acaba de marcar.
+
 ## Mejoras de uso diario (versión 236, propuesta)
 
 - **Hoy** conserva el calendario, tareas, urgencias y avisos. «Para hoy» pasa a una lista compacta de una columna, con los mismos colores/iconos, orden, casillas, botón Mañana y tareas hechas al final. No cambia Tareas por zonas. En «¿Te sobra un rato?» se puede filtrar el mismo grupo de sugerencias por 5, 15 o 30 minutos, o verlas todas. Los minutos se estiman con el plan existente; elegir el filtro no cambia fechas.
