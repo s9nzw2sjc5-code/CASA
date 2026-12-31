@@ -987,6 +987,8 @@ body[data-view="hoy"] .la-tile-main small:empty{display:none}
 body[data-view="hoy"] .la-tile-foot{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:3px;min-width:0;margin:0;min-height:0}
 body[data-view="hoy"] .la-tile-foot:empty{display:none}
 body[data-view="hoy"] .la-tile-foot .tomorrow-ic{min-width:60px;width:auto;min-height:44px;margin:0;padding:0 7px;white-space:nowrap;font-size:.76rem;color:var(--ink);background:color-mix(in srgb,var(--zc) 16%,var(--surface));border-radius:12px}
+:root[data-theme="dark"] body[data-view="hoy"] .la-tile-foot .tomorrow-ic{background:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-view="hoy"] .la-tile-foot .tomorrow-ic{background:none}}
 body[data-view="hoy"] .la-tile.is-done{opacity:.75}
 body[data-view="hoy"] .la-who-g{border-top:1px solid var(--line);padding:4px 0 0}
 body[data-view="hoy"] .la-who-g>details>.la-tgrid{box-shadow:none;padding:0;margin:0}
