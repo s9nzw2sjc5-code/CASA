@@ -64,5 +64,13 @@
   // El orden de la lista se conserva: cada grupo va donde va su tarea más urgente
   return [...out.values()].map(items=>({lead:items[0],others:items.slice(1),items,same:items.filter(s=>dupKey(s.task)===dupKey(items[0].task)).map(s=>s.task.id)})).sort((a,b)=>list.indexOf(a.lead)-list.indexOf(b.lead));
  }
- const api={group,overlapKey,dupKey,suggest,cleaning,basic,protectedTask,earliest,repairs,plan,nextOn,capFor};root.CasaCleaningPace=api;if(typeof module!=='undefined')module.exports=api;
+ // Coge sugerencias por orden de prioridad sin superar el tiempo disponible.
+ // Cada grupo representa una sola tarea (las duplicadas exactas se hacen juntas).
+ function fit(groups,minutes,budget){
+  const selected=[];let total=0;const limit=Number(budget);
+  if(!Number.isFinite(limit)||limit<0)return {groups:selected,total};
+  for(const g of groups){const m=Number(minutes(g.lead.task));if(!Number.isFinite(m)||m<=0||total+m>limit)continue;selected.push(g);total+=m}
+  return {groups:selected,total};
+ }
+ const api={group,overlapKey,dupKey,suggest,cleaning,basic,protectedTask,earliest,repairs,plan,nextOn,capFor,fit};root.CasaCleaningPace=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

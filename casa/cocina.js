@@ -1087,9 +1087,30 @@ const sameItem=(i,o)=>o.mid?i.mid===o.mid:!i.mid&&norm(i.name)===norm(o.name);
 // Semana de lunes a domingo: lo gastado y el presupuesto semanal (opcional)
 const budgetW=()=>{const c=S.cook||{};return c.budgetW!=null?+c.budgetW||0:c.budget!=null?+c.budget||0:0};
 function spentWeek(){const a=weekStart(0),z=addDays(a,6);return CasaInsights.purchases(S,today()).filter(b=>b.date>=a&&b.date<=z).reduce((sum,b)=>{const amount=CasaReceipts.cents(b.total);return sum+(amount!==null&&amount>=0?amount:0)},0)/100}
-function weekRow(){
+// Previsión sin tocar gastos. Solo precios de envases explícitos y vigentes.
+function ckPackSize(text){const m=String(text||'').trim().match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml|ud|uds|unidad(?:es)?)\.?$/i);if(!m)return null;const n=Number(m[1].replace(',','.')),u=m[2].toLowerCase();if(!(n>0))return null;return {n:n*(u==='kg'||u==='l'?1000:1),u:u==='kg'||u==='g'?'g':u==='l'||u==='ml'?'ml':'ud'};}
+function ckComparableName(name){return norm(name).replace(/\s+\d+(?:[.,]\d+)?\s*(?:kg|g|l|ml|ud|uds|unidades?)\.?$/i,'').trim();}
+function ckMercPack(raw){if(!raw||raw[10]||raw[14]||!Number.isFinite(raw[3])||raw[3]<=0||!Number.isFinite(raw[4])||raw[4]<=0)return null;if(!['kg','l','ud'].includes(raw[5]))return null;return {n:raw[4]*(raw[5]==='ud'?1:1000),u:raw[5]==='ud'?'ud':raw[5]==='l'?'ml':'g'};}
+function ckLidlOfferValid(x,date){return !!x&&Number.isFinite(x.p)&&x.p>0&&/^\d{4}-\d{2}-\d{2}$/.test(x.f||'')&&/^\d{4}-\d{2}-\d{2}$/.test(x.e||'')&&x.f<=date&&date<=x.e&&!!ckPackSize(x.k);}
+function ckBasketPreview(items,purchases,mc,lidl,date){
+  const excluded=new Set(purchases.filter(b=>Number(b.total)>0).flatMap(b=>b.cartItemIds||[]));
+  const pending=items.filter(i=>!excluded.has(i.id)),known=[],missing=[],pairs=[],unmatched=[];const rawList=mc?.p||[],offers=(lidl?.items||[]).filter(o=>ckLidlOfferValid(o,date));
+  for(const item of pending){const units=Number(item.units),validUnits=Number.isSafeInteger(units)&&units>0,raw=validUnits&&item.mid&&item.listId!=='lidl'&&norm(item.store||'mercadona')==='mercadona'&&mc?.byId.get(String(item.mid)),offer=validUnits&&item.lidlCode&&!item.mid&&offers.find(o=>String(o.c)===String(item.lidlCode));
+    const mp=ckMercPack(raw),lp=offer&&ckPackSize(offer.k);let price=mp?raw[3]:lp?offer.p:null;
+    if(price===null||!Number.isSafeInteger(Math.round(price*100)*units))missing.push(item);else known.push({item,cents:Math.round(price*100)*units});
+    const p=mp||lp,name=ckComparableName(mp?raw[1]:lp?offer.n:'');if(!p||!name){unmatched.push(item);continue}
+    const m=mp?[raw]:rawList.filter(r=>{const s=ckMercPack(r);return s&&s.n===p.n&&s.u===p.u&&ckComparableName(r[1])===name});
+    const l=lp?[offer]:offers.filter(o=>{const s=ckPackSize(o.k);return s&&s.n===p.n&&s.u===p.u&&ckComparableName(o.n)===name});
+    if(m.length!==1||l.length!==1||![m[0][3],l[0].p].every(n=>Number.isSafeInteger(Math.round(n*100)*units))){unmatched.push(item);continue}
+    pairs.push({item,merc:Math.round(m[0][3]*100)*units,lidl:Math.round(l[0].p*100)*units});
+  }return {known,missing,pairs,unmatched,cents:known.reduce((n,r)=>n+r.cents,0),excluded:items.length-pending.length};
+}
+function ckPreview(items){const freshLidl=LIDL&&LIDL.at&&Date.now()-Date.parse(LIDL.at)>=0&&Date.now()-Date.parse(LIDL.at)<36*36e5?LIDL:null;return ckBasketPreview(items,CasaInsights.purchases(S,today()),mcFresh()&&mcAgeH()>=0?MC:null,freshLidl,today());}
+function ckForecastHTML(p,spent,budget){if(!p.known.length&&!p.missing.length)return '';const total=Math.round(spent*100)+p.cents;return '<small class="ck-mwarn" style="grid-column:1/-1;color:var(--ink);font-weight:600">'+(p.known.length?(p.missing.length?'Al menos ':'')+'con cesta de esta lista: ≈ '+eur(total/100)+(budget?' / '+eur(budget):''):'Sin precios actuales verificables')+(p.missing.length?' · '+p.missing.length+' sin estimar':'')+(budget&&total>Math.round(budget*100)?' · supera el presupuesto':'')+'</small>';}
+function ckCompareHTML(p){const n=p.pairs.length,m=p.unmatched.length;if(!n&&!m)return '';return '<details class="shop-money" data-ck-compare '+($('#app [data-ck-compare]')?.open?'open':'')+'><summary>Comparar la cesta · '+n+' de '+(n+m)+' equivalentes</summary><div class="ck-box">'+(n?'<p><b>Mercadona: '+eur(p.pairs.reduce((s,x)=>s+x.merc,0)/100)+' · Lidl: '+eur(p.pairs.reduce((s,x)=>s+x.lidl,0)/100)+'</b></p>':'<p class="hint">No hay equivalencias inequívocas con precio vigente.</p>')+p.pairs.map(x=>'<p class="hint">'+esc(x.item.name)+' · '+eur(x.merc/100)+' / '+eur(x.lidl/100)+'</p>').join('')+(m?'<p class="hint">'+m+' sin comparación: '+p.unmatched.map(x=>esc(x.name)).join(', ')+'</p>':'')+'<p class="hint">Solo nombres y envases equivalentes, cantidades iguales y precios actuales. Sin Lidl Plus. No es el total de la compra.</p></div></details>';}
+function weekRow(preview){
   const w=spentWeek(),b=budgetW(),pct=b?w/b*100:0,st=!b?'':pct>100?'over':pct>=85?'near':'ok';
-  return`<button class="ck-week ${st}" data-act="ckBuys"><span class="ck-wk-t"><small>📅 Gastado esta semana</small><b>${eur(w)}</b></span><span class="ck-wk-r">${b?(w<=b?'Quedan '+eur(b-w)+'<br>de '+eur0(b):'Te has pasado<br>'+eur(w-b)):'Sin presupuesto<br>semanal'}</span>${b?`<span class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></span>`:''}${st==='near'?'<small class="ck-mwarn">⚠️ Cerca del presupuesto de la semana</small>':st==='over'?'<small class="ck-mwarn">⛔ Presupuesto de la semana superado</small>':''}</button>`;
+  return`<button class="ck-week ${st}" data-act="ckBuys"><span class="ck-wk-t"><small>📅 Gastado esta semana</small><b>${eur(w)}</b></span><span class="ck-wk-r">${b?(w<=b?'Quedan '+eur(b-w)+'<br>de '+eur0(b):'Te has pasado<br>'+eur(w-b)):'Sin presupuesto<br>semanal'}</span>${b?`<span class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></span>`:''}${st==='near'?'<small class="ck-mwarn">⚠️ Cerca del presupuesto de la semana</small>':st==='over'?'<small class="ck-mwarn">⛔ Presupuesto de la semana superado</small>':''}${preview?ckForecastHTML(preview,w,b):''}</button>`;
 }
 // Arriba de la Lista: lo gastado este mes y el presupuesto
 function monthCard(){
@@ -1098,7 +1119,6 @@ function monthCard(){
 }
 function moneyCard(){
   return`<div class="ck-money">
-    ${weekRow()}
     <div class="ck-mbtns"><button class="btn sec" data-act="ckSpend">+ Gasto de compra</button><button class="btn sec" data-act="ckBuys">📚 Historial de compras</button></div>
   </div>`;
 }
@@ -1245,9 +1265,10 @@ function shoppingLearningSheet(){
 }
 
 function vCompras(){
-  loadMC();
+  loadMC();if(!LIDL&&!lidlError)lidlLoad();
   const L=curList(),items=S.items.filter(i=>i.listId===L.id),pend=items.filter(i=>!i.done),dn=items.filter(i=>i.done),total=items.reduce((n,i)=>n+(Number(i.price)||0),0);
-  let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs()+monthCard();
+  const preview=ckPreview(items);
+  let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs()+monthCard()+weekRow(preview);
   h+=`<div class="chips shop-lists">${listChips(L)}<button class="chip add" data-act="newList">+ Lista</button><button class="chip add" data-act="editList" data-id="${L.id}" aria-label="Editar la lista ${esc(listName(L))}">✏️ Editar</button></div>`;
   h+=`<div class="shop-current"><div><small>Cesta (aprox.)</small><strong>≈ ${eur(total)}</strong></div><div class="shop-go-row">${items.length?`<button type="button" class="btn ${dn.length?'sec':''}" data-act="shopMode">🛒 Comprar</button>`:''}<button type="button" class="btn sec" data-act="ckTicket">🧾 Subir tique</button>${dn.length?`<button type="button" class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div></div>`;
   // Escribir un producto a mano y añadirlo con foto, arriba: siempre a mano aunque la lista sea larga
@@ -1263,7 +1284,7 @@ function vCompras(){
   const expanded=$('#app [data-shop-money]')?.open;
   h+=`<details class="shop-money" data-shop-money ${expanded?'open':''}><summary>📚 Semana e historial de gastos</summary>${moneyCard()}</details>`;
   // Los tiques a medias se ven siempre, aunque Gastos esté plegado
-  return h+pendingReceiptsHTML()+shopLaterSection(L);
+  return h+ckCompareHTML(preview)+pendingReceiptsHTML()+shopLaterSection(L);
 }
 // Añadir a la lista sin duplicar: si ya está, ofrece sumar una unidad
 function addToList(o,lid){

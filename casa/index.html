@@ -967,6 +967,10 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 :root[data-theme="light"] body,:root[data-theme="light"] body[data-view]{--accent:#4E7A1E;--g2:#8DBF45;--accent-ink:#FFFDF5}
 :root[data-theme="light"] body{background:radial-gradient(60% 26% at 108% 6%,#CDE6A2 0 60%,transparent 61%),radial-gradient(48% 20% at -12% 38%,#D6EBB0 0 60%,transparent 61%),radial-gradient(56% 22% at 112% 72%,#D6EBB0 0 60%,transparent 61%) #E4F2C6 fixed}
 :root[data-theme="light"] .la-hero{background:linear-gradient(135deg,#4E7A1E,#8DBF45);box-shadow:0 14px 30px -12px rgba(78,122,30,.55)}
+
+/* Ritmo y tiempo disponible: ampliaciones de los controles existentes de Hoy. */
+.sug-time{margin-top:8px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;overflow:visible}.sug-time .chip{min-height:44px;padding:8px 3px;font-size:.82rem;min-width:0;white-space:nowrap}
+.rhythm-modes{display:grid;gap:8px;margin:12px 0}.rhythm-mode{width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:18px;background:var(--surface);min-height:62px}.rhythm-mode.on{background:color-mix(in srgb,var(--accent) 15%,var(--surface));border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.rhythm-mode small,.rhythm-task small{display:block;color:var(--muted);font-size:.82rem;line-height:1.35}.rhythm-hero{font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:2px;text-align:left;min-height:38px;font-size:.84rem;margin-top:3px}.rhythm-preview{max-height:200px;overflow:auto}.rhythm-preview .row{padding:9px 12px}.rhythm-preview b{font-size:.9rem}.rhythm-task>span{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -990,6 +994,7 @@ body[data-view="tareas"] .cleaning-group>summary{min-height:52px;padding:8px 0;f
 <script src="shopping-recommendations.js"></script>
 <script src="household-insights.js"></script>
 <script src="document-files.js"></script>
+<script src="backup-archive.js"></script>
 <script src="document-photo.js"></script>
 <script src="cleaning-pace.js"></script>
 <script src="reparto.js"></script>
@@ -1386,7 +1391,7 @@ function vHoy(){
   let h=`<div class="la-head hoy-date"><div><h1 class="la-hi">¡Hola${me.name?', '+esc(me.name):''}! 👋</h1><p class="la-sub">${d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</p></div><div class="la-avs">${S.people.slice(0,2).map((x,i)=>`<span class="la-av" style="--pc:${laPersonColor(x.id,i)}" title="${esc(x.name)}">${esc((x.name||'?').charAt(0).toUpperCase())}</span>`).join('')}${typeof avisosBell==='function'?avisosBell():''}<button class="hoy-set" data-act="skipCleaningDay" aria-label="Hoy no puedo: pasar la limpieza a otros días" title="Hoy no puedo">🌙</button><button class="hoy-set" data-act="ajustes" aria-label="Ajustes" title="Ajustes">⚙️</button></div></div>
     <div class="la-folds">${houseWxFold()}${houseTipsFold()}</div>
     <div class="la-week">${wk}</div>
-    <div class="la-hero" aria-label="${done} de ${total} tareas de hoy hechas"><div class="la-ring" style="--p:${Math.round(pct*100)}"><span>${done}/${total}<small>hechas</small></span></div><div><h2>${heroT}</h2><p>${heroS}</p></div></div>`;
+    <div class="la-hero" aria-label="${done} de ${total} tareas de hoy hechas"><div class="la-ring" style="--p:${Math.round(pct*100)}"><span>${done}/${total}<small>hechas</small></span></div><div><h2>${heroT}</h2><p>${heroS}</p>${typeof dayRhythmLabel==='function'&&dayRhythmLabel(t)?`<button type="button" class="rhythm-hero" data-act="skipCleaningDay">Ritmo: ${esc(dayRhythmLabel(t))} · Cambiar</button>`:''}</div></div>`;
   if(typeof repartoTodayNote==='function')h+=repartoTodayNote();
   h+=boardMsgCard();
   const sec=(ic,title,color,body,extra,cls='')=>`<section class="hsec ${cls}" style="--sc:${color}"><div class="hsec-h"><span class="hsec-ic" aria-hidden="true">${ic}</span><h2>${title}</h2>${extra||''}</div>${body}</section>`;
@@ -1900,9 +1905,14 @@ async function backupsSheet(){
   const ov=sheet('Copias de seguridad',`
     <p class="hint" style="margin-top:0">Cada día se guarda una copia automática en la nube compartida (últimas 40) y en este móvil (últimas 10). Al restaurar, antes se guarda una copia del estado actual.</p><p class="hint">La copia JSON incluye las fichas y las referencias a fotos y PDF; los archivos siguen en el archivo privado de la casa. Para una copia externa del archivo, ábrelo y descárgalo desde su visor.</p>
     <div class="grid2 bk-btns" style="margin-top:12px"><button type="button" class="btn" id="bkNow">Hacer copia ahora</button><button type="button" class="btn sec" id="bkDown">Descargar archivo</button></div>
+    <section class="ck-box" style="padding:14px;margin-top:12px"><b>Estado de la casa</b><p id="bkSync" role="status" class="hint"></p><p id="bkLast" class="hint"></p></section>
+    <section class="ck-box" style="padding:14px;margin-top:12px"><b>Copia de archivos</b><p class="hint">ZIP con los datos, PDF, garantías y fotos disponibles. Los tickets de otro móvil no se pueden recuperar desde aquí. El ZIP enumera los archivos que faltan; consérvalo en un lugar privado.</p><button type="button" id="bkFull" class="btn" style="width:100%;min-height:44px;white-space:normal">Descargar copia completa</button><p class="hint" id="bkFullStatus" role="status"></p><ul id="bkMissing" style="padding-left:18px;font-size:.81rem;overflow-wrap:anywhere"></ul><button type="button" class="btn sec" id="bkFullDownload" hidden style="width:100%;white-space:normal"></button><p class="hint">Para restaurar los datos, extrae el JSON y usa la opción de restaurar existente. Los archivos se conservan aparte.</p></section>
     <button type="button" class="btn sec" style="width:100%;margin-top:10px" id="bkImp">Restaurar desde un archivo</button><input type="file" id="bkFile" accept=".json,application/json" hidden>
     <h2>Copias guardadas</h2><div id="bkList"><p class="hint">Cargando…</p></div>`);
-  let list=[];
+  let list=[],full=null,fullBusy=false;
+  const refreshSync=()=>{if(!ov.isConnected)return;ov.querySelector('#bkSync').textContent=syncText();ov.querySelector('#bkLast').textContent=lastSyncAt?'Último contacto confirmado con la nube: '+new Date(lastSyncAt).toLocaleString('es-ES'):'Aún no se ha confirmado una conexión con la nube.'};
+  refreshSync();const syncTimer=setInterval(()=>{if(!ov.isConnected){clearInterval(syncTimer);full=null}else refreshSync()},1000);
+  const deadline=(promise,ms,message)=>{let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),ms)})]).finally(()=>clearTimeout(timer))};
   const draw=async()=>{
     let cloud=[];
     if(dbRef){try{const q=await dbRef.collection('copias').get();cloud=q.docs.map(d=>({id:d.id,...clone(d.data()||{}),src:'Nube'}))}catch(e){}}
@@ -1916,6 +1926,16 @@ async function backupsSheet(){
     if(r){const b=list[+r.dataset.rest];if(!b)return;
       if(r.dataset.ok!=='1'){r.dataset.ok='1';r.textContent='¿Seguro? Pulsa otra vez';r.classList.remove('sec');setTimeout(()=>{if(r.isConnected){r.dataset.ok='';r.textContent='Restaurar';r.classList.add('sec')}},5000);return}
       ov.remove();restoreFrom(b.data,new Date(b.at).toLocaleDateString('es-ES'));return}
+    if(e.target.id==='bkFull'&&!fullBusy){
+      fullBusy=true;full=null;const button=ov.querySelector('#bkFull'),status=ov.querySelector('#bkFullStatus'),missing=ov.querySelector('#bkMissing'),download=ov.querySelector('#bkFullDownload');button.disabled=true;download.hidden=true;missing.replaceChildren();status.textContent='Preparando la copia…';
+      try{const source=clone(S),sync=syncState,confirmAt=lastSyncAt?new Date(lastSyncAt).toISOString():null,db=dbRef;
+        const result=await CasaBackupArchive.collect(source,{sync,confirmAt,readDocument:db?hash=>deadline(CasaDocumentFiles.read(db,hash),30000,'El documento no respondió; comprueba la conexión.'):null,readTicket:hash=>deadline(ReceiptArchive.get(hash),4000,'El archivo local no respondió.'),progress:(n,total)=>{if(ov.isConnected)status.textContent='Revisados '+n+' de '+total+' archivos…'}});
+        if(!ov.isConnected)return;full=result.blob;const {files,missing:absent}=result.manifest;status.textContent=(absent.length?'Copia parcial preparada. ':'Copia preparada y verificada. ')+files.length+' referencias incluidas · '+absent.length+' faltantes.';
+        for(const m of absent){const li=document.createElement('li');li.textContent=(m.label||m.kind)+': '+m.reason;missing.appendChild(li)}
+        download.hidden=false;download.textContent=absent.length?'Descargar ZIP con los archivos disponibles':'Descargar ZIP';
+      }catch(err){if(ov.isConnected)status.textContent=err?.message||'No se ha podido preparar la copia.'}finally{fullBusy=false;button.disabled=false}
+    }
+    if(e.target.id==='bkFullDownload'&&full){const dl=window.claude&&claude.use?await claude.use('downloads'):null;if(!dl){toast('La descarga no está disponible en esta vista');return}try{await dl.save({filename:'casa-archivo-'+today()+'.zip',data:full,mimeType:'application/zip'});toast('Archivo de copia descargado')}catch(err){if(err?.code!=='declined')toast('No se pudo descargar la copia')}}
     if(e.target.id==='bkNow'){const id='m-'+Date.now();saveLocalBackup(id,S,'Copia manual');const ok=await cloudBackup(id,S,'Copia manual');toast(ok?'Copia guardada en la nube y en este móvil':'⚠️ Guardada solo en este móvil: la nube no ha respondido');draw()}
     if(e.target.id==='bkDown'){
       const dl=window.claude&&claude.use?await claude.use('downloads'):null;

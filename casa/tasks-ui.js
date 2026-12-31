@@ -152,8 +152,12 @@ function daySuggestions(){
 }
 function suggestFold(){
  let sug=[];try{sug=daySuggestions()}catch(e){console.error(e)}
- const shown=ui.tzSugAll?sug:sug.slice(0,6);
- return`<section class="spare">${sug.length?`<details class="la-fold sug-fold"${ui.sugOpen?' open':''}><summary><b>🧹 ¿Te sobra un rato?</b><span class="la-fold-n">${sug.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary><p class="hint">Lo que más falta hace, primero. Elige lo que te apetezca: lo demás espera en su sitio.</p>${tzList(shown.map(tzSugRow))}${sug.length>shown.length?`<button class="btn sec tz-more" data-act="tzSugAll">Ver todas (${sug.length})</button>`:''}</details>`:''}</section>`;
+ const time=[5,15,30].includes(ui.sugMinutes)?ui.sugMinutes:0;
+ const filtered=time?CasaCleaningPace.fit(sug.filter(g=>!(g.items.some(s=>CasaHousePlan.isOutdoor(s.task))&&tzWetToday())),prioMinutes,time):{groups:sug,total:0};
+ const chosen=filtered.groups,shown=ui.tzSugAll?chosen:chosen.slice(0,6);
+ const chips=`<div class="chips sug-time" role="group" aria-label="Tiempo disponible">${[0,5,15,30].map(m=>`<button type="button" class="chip${time===m?' on':''}" data-act="sugMinutes" data-v="${m}" aria-pressed="${time===m}">${m?m+' min':'Todas'}</button>`).join('')}</div>`;
+ const msg=time?(chosen.length?`Unos ${filtered.total} min de limpieza. Elige por separado lo que quieres hacer.`:'No hay sugerencias que encajen en ese tiempo. Prueba otro tramo.'):'Lo que más falta hace, primero. Elige lo que te apetezca: lo demás espera en su sitio.';
+ return`<section class="spare">${sug.length?`<details class="la-fold sug-fold"${ui.sugOpen?' open':''}><summary><b>🧹 ¿Te sobra un rato?</b><span class="la-fold-n">${sug.length}</span><span class="tz-caret" aria-hidden="true">⌄</span></summary>${chips}<p class="hint" aria-live="polite">${msg}</p>${tzList(shown.map(tzSugRow))}${chosen.length>shown.length?`<button class="btn sec tz-more" data-act="tzSugAll">Ver todas (${chosen.length})</button>`:''}</details>`:''}</section>`;
 }
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.sug-fold'))ui.sugOpen=e.target.open},true);
 // Estado de cada zona en esta semana (de lunes a domingo; lo atrasado cuenta como pendiente)
@@ -237,6 +241,7 @@ const TASKS_ACT={
  sugDay:d=>{const ids=String(d.ids||'').split(',').filter(Boolean);setPicks(ids,d.day,true)},
  unpickToday:d=>setPicks([d.id],'manana',true),
  tzSugAll:()=>{ui.tzSugAll=!ui.tzSugAll;render()},
+ sugMinutes:d=>{const n=Number(d.v);ui.sugMinutes=[5,15,30].includes(n)?n:0;ui.sugOpen=true;ui.tzSugAll=false;render()},
 };
 // Fechas de tareas guardadas como número (versiones antiguas): se pasan a «AAAA-MM-DD», con copia antes.
 // Sin esto, ordenar por fecha fallaba y la pestaña Tareas no se abría.
@@ -755,14 +760,51 @@ function cleaningDatesRepair(){
  const fixes=CasaCleaningPace.repairs(S.tasks,today(),nextOcc).filter(p=>{const x=find(S.tasks,p.id);return !(x&&x.manualDate&&x.manualDate===x.date)});if(!fixes.length)return false;
  cleaningDatesRepair.busy=true;try{saveLocalBackup('antes-frecuencias-limpieza-'+Date.now(),clone(S),'Antes de corregir repeticiones de limpieza');for(const p of fixes)find(S.tasks,p.id).date=p.to;(S.routines||[]).filter(r=>r.linkedTasks&&!r.archived).forEach(r=>r.date=CasaCleaningLinks.effectiveDate(S,r));save();return true}finally{cleaningDatesRepair.busy=false}
 }
+// Reutiliza el día ligero y su motor de reparto: solo cambia las fechas flexibles.
+const dayRhythms={normal:{label:'Normal',desc:'Mantiene la planificación actual.'},busy:{label:'Día ocupado',desc:'Hasta 25 min estimados de limpieza flexible, además de lo básico.'},rest:{label:'Descanso',desc:'Solo lo básico y lo que decidas mantener.'}};
+function dayRhythmLabel(day=today()){const selected=S.cook?.dayRhythm;return selected?.day===day?dayRhythms[selected.mode]?.label||'':''}
 function skipCleaningDay(){
- const due=taskMine().filter(t=>!t.done&&CasaCleaningPace.cleaning(t)&&t.date&&t.date<=today());
- const ov=sheet('Hoy, un día ligero',`<p class="hint">Marca solo lo que quieres mantener hoy. Lo demás se reparte desde mañana contando el trabajo ya programado, sin marcarlo como hecho. Las citas, tareas urgentes y avisos importantes no se cambian.</p><div class="home-checklist">${due.map(t=>`<label><input type="checkbox" data-light-keep="${esc(t.id)}" ${CasaCleaningPace.basic(t)||t.manualDate===today()&&t.date===today()?'checked':''}><span>${esc(t.title)}</span></label>`).join('')}</div><p class="hint">Objetivo: unos 25 minutos extra entre semana y 60 el fin de semana, además de lo básico. Las que se repiten y vuelven a tocar en pocos días pasan directamente a su próxima vez.</p>`,{saveLabel:'Saltar hoy y repartir',autoFocus:false,onSave:()=>{
-  const listed=new Set(due.map(t=>t.id)),keep=[...ov.querySelectorAll('[data-light-keep]:checked')].map(el=>el.dataset.lightKeep).concat(taskMine().filter(x=>!x.done&&x.date===today()&&!listed.has(x.id)).map(x=>x.id));
-  let result;try{result=CasaCleaningPace.plan(taskMine(),today(),nextOcc,prioMinutes,{keep,avoid:rainOn})}catch(e){toast(e.message);return false}
-  for(const p of result.plan){const task=find(S.tasks,p.id);task.date=p.to;task.skippedCount=(Number(task.skippedCount)||0)+1;task.lastSkipped=today()}
-  tasksToDay(keep.filter(id=>{const x=find(S.tasks,id);return x&&softClean(x)&&x.date<today()}),today());S.cook={...S.cook,lightDay:today(),lightKeep:[]};
-  (S.routines||[]).filter(r=>r.linkedTasks&&!r.archived).forEach(r=>r.date=CasaCleaningLinks.effectiveDate(S,r));
-  save();toastUndo('Día ligero: '+result.plan.length+' tareas repartidas, ninguna marcada como hecha.',8000);
- }});return ov;
+ const td=today();let mode=S.cook?.dayRhythm?.day===td?S.cook.dayRhythm.mode:'rest';if(!dayRhythms[mode])mode='rest';
+ const dueNow=()=>flexMine().filter(t=>!t.done&&taskDoneDay(t)!==td&&CasaCleaningPace.cleaning(t)&&tzDate(t.date)&&t.date<=td);
+ const firm=t=>!!t.manualFirm&&t.manualDate===t.date;
+ const basics=t=>CasaCleaningPace.basic(t)||firm(t)||t.manualDate===td&&t.date===td;
+ let due=dueNow(),selected=new Set(),shownPlan=null;
+ function chooseDefaults(){
+  selected=new Set(due.filter(t=>mode==='normal'||basics(t)).map(t=>t.id));
+  if(mode==='busy'){
+   const used=due.filter(t=>selected.has(t.id)&&!CasaCleaningPace.basic(t)).reduce((n,t)=>n+prioMinutes(t),0);
+   const busy=CasaCleaningPace.group(CasaCleaningPace.suggest(due.filter(t=>!selected.has(t.id)&&!rainOn(t,td)),td,nextOcc,{ahead:0}));
+   for(const g of CasaCleaningPace.fit(busy,prioMinutes,Math.max(0,25-used)).groups)for(const id of (g.same?.length?g.same:[g.lead.task.id]))selected.add(id);
+  }
+ }
+ function result(){
+  if(mode==='normal')return {plan:[]};
+  const listed=new Set(due.map(t=>t.id));
+  const keep=[...selected,...flexMine().filter(x=>!x.done&&(!listed.has(x.id)||firm(x)||taskDoneDay(x)===td)).map(x=>x.id)];
+  return CasaCleaningPace.plan(flexMine(),td,nextOcc,prioMinutes,{keep,avoid:rainOn});
+ }
+ function stateKey(){return JSON.stringify({day:today(),tasks:taskMine().map(t=>[t.id,t.title,t.date,t.repeat,t.every,t.unit,t.done,t.lastDone,t.urgent,t.important,t.time,t.manualDate,t.manualFirm,t.manualOn,t.remind,t.assigned,t.own,t.plan,t.mamaKey,t.doneAt,prioMinutes(t)])})}
+ let shownState=stateKey();chooseDefaults();
+ const ov=sheet('Hoy, un día ligero',`<p class="hint">Elige tu ritmo para hoy. Las citas, urgentes, recordatorios, Ringo y fechas fijadas en su ficha no se cambian.</p><div class="rhythm-modes" role="group" aria-label="Ritmo de limpieza">${Object.entries(dayRhythms).map(([m,{label,desc}])=>`<button type="button" class="rhythm-mode" data-rhythm="${m}" aria-pressed="false"><b>${label}</b><small>${desc}</small></button>`).join('')}</div><h2>Qué se queda hoy</h2><div class="home-checklist" data-rhythm-keep></div><h2>Qué se reparte</h2><div data-rhythm-preview aria-live="polite"></div><p class="hint">Solo cambia la limpieza pendiente. Las tareas hechas y sus frecuencias no se modifican. Mañana vuelve el modo normal.</p>`,{saveLabel:'Saltar hoy y repartir',autoFocus:false,onSave:()=>{
+  if(!canWrite||syncState==='ro'){toast('No se puede guardar en modo solo lectura');return false}
+  if(today()!==td){toast('Ha cambiado el día. Abre de nuevo el día ligero.');return false}
+  if(stateKey()!==shownState){due=dueNow();chooseDefaults();draw();toast('Han cambiado las tareas. Revisa el reparto antes de aplicar.');return false}
+  let r;try{r=result()}catch(e){toast(e.message);return false}
+  if(JSON.stringify(r.plan)!==JSON.stringify(shownPlan)){draw();toast('El reparto ha cambiado. Revisa las nuevas fechas.');return false}
+  if(mode!=='normal'){
+   for(const row of r.plan){const task=find(S.tasks,row.id);if(!task||task.done||firm(task)||!CasaCleaningPace.cleaning(task)||oneOffTask(task))continue;task.date=row.to;task.skippedCount=(Number(task.skippedCount)||0)+1;task.lastSkipped=td}
+   tasksToDay([...selected].filter(id=>{const x=find(S.tasks,id);return x&&softClean(x)&&!firm(x)&&x.date<td}),td);
+   (S.routines||[]).filter(r=>r.linkedTasks&&!r.archived).forEach(r=>r.date=CasaCleaningLinks.effectiveDate(S,r));
+  }
+  S.cook={...S.cook,dayRhythm:{day:td,mode},lightDay:mode==='normal'?null:td,lightKeep:[]};
+  save();toastUndo(mode==='normal'?'Ritmo normal: fechas actuales conservadas':`${dayRhythms[mode].label}: ${r.plan.length} tareas repartidas, ninguna marcada como hecha.`,8000);
+ }});
+ function draw(){
+  ov.querySelectorAll('[data-rhythm]').forEach(b=>{b.classList.toggle('on',b.dataset.rhythm===mode);b.setAttribute('aria-pressed',String(b.dataset.rhythm===mode))});
+  ov.querySelector('[data-rhythm-keep]').innerHTML=due.length?due.map(t=>`<label class="rhythm-task"><input type="checkbox" data-light-keep="${esc(t.id)}" ${selected.has(t.id)?'checked':''} ${firm(t)||mode==='normal'?'disabled':''}><span>${esc(t.title)}<small>${firm(t)?'Fecha fijada':CasaCleaningPace.basic(t)?'Básica':prioMinutes(t)+' min estimados'}</small></span></label>`).join(''):'<p class="hint">No hay limpieza pendiente.</p>';
+  const box=ov.querySelector('[data-rhythm-preview]');try{shownPlan=result().plan;box.innerHTML=shownPlan.length?`<ul class="list rhythm-preview">${shownPlan.map(p=>`<li class="row"><div class="row-main"><b>${esc(p.title)}</b><div class="row-meta">${esc(tzDay(p.from))} → ${esc(tzDay(p.to))}${p.skip?' · próxima vez':''}</div></div></li>`).join('')}</ul>`:`<p class="hint">${mode==='normal'?'Se mantiene la planificación actual, sin deshacer repartos anteriores.':'No se movería ninguna tarea.'}</p>`}catch(e){shownPlan=null;box.textContent='No se ha podido calcular el reparto.'}
+  ov.querySelector('[data-s=ok]').textContent=mode==='normal'?'Mantener ritmo normal':'Saltar hoy y repartir';ov.querySelector('[data-s=ok]').disabled=!shownPlan;shownState=stateKey();
+ }
+ ov.addEventListener('click',e=>{const b=e.target.closest('[data-rhythm]');if(!b)return;mode=b.dataset.rhythm;due=dueNow();chooseDefaults();draw()});
+ ov.addEventListener('change',e=>{const b=e.target.closest('[data-light-keep]');if(!b)return;if(b.checked)selected.add(b.dataset.lightKeep);else selected.delete(b.dataset.lightKeep); const key=stateKey();if(key!==shownState){due=dueNow();chooseDefaults();toast('Han cambiado las tareas. Revisa la selección.')}draw()});draw();return ov;
 }
