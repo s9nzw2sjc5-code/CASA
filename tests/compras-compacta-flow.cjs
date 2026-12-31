@@ -20,6 +20,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
    {id:'got',name:'Producto cogido',price:3.2,units:1,section:'Otros',done:true}
   ].map(i=>({listId:'super',qty:'',...i}));S.buys=[];save()});
   assert.equal(await p.locator('.shop-cart-fold').evaluate(x=>x.open),false);
+  assert.equal(await p.locator('[data-ck-compare], .basket-compare').count(),0,'no mostrar comparador de cesta');
+  assert.equal(await p.getByText('Comparar la cesta',{exact:false}).count(),0);
+  assert.equal(await p.locator('[data-shop-money]').count(),1,'se conserva el gasto semanal');
+  assert.equal(await p.locator('[data-month-budget]').count(),1,'se conserva el presupuesto mensual');
   assert.match(await p.locator('.shop-current').innerText(),/1 sin precio/);
   assert.match(await p.locator('.ck-it:has([data-id="unknown"]) .ck-ipr').innerText(),/Sin precio/);
   assert(await p.locator('.ck-it:has([data-id="photo"]) img').isVisible());

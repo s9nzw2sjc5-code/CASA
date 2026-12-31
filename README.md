@@ -18,6 +18,10 @@ la app sin conexión a partir de los archivos reales de `casa/` (un `.js` nuevo 
 Las «versión 70», «versión 102»… que aparecen más abajo son el historial de cuándo llegó
 cada función, no la versión actual.
 
+## Compras: sin comparador de cesta (versión 238)
+
+- Se retira el bloque «Comparar la cesta» de Compras. Se conservan las fotos, la estimación de la cesta, los presupuestos, el historial y los productos y ofertas de Lidl para consultarlos cuando haga falta.
+
 ## Compras más cómoda (versión 237, propuesta)
 
 - Lista compacta con precio estimado y cantidad a la derecha, fotos originales de catálogo/propias y alternativa visual si no hay imagen. «En el carro» se pliega, pero se puede desplegar para desmarcar cualquier artículo. Mantiene listas, secciones, fotos, escáner, habituales, productos y acceso a los gastos.

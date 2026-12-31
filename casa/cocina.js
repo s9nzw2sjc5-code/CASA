@@ -1127,7 +1127,6 @@ function shoppingEstimateText(p){return p.known?'≈ '+eur(p.cents/100):p.missin
 function shoppingEstimateNote(p){return [p.missing?p.missing+' sin precio':'',p.old?'incluye precios anteriores':'',p.paid?p.paid+' ya registrados':''].filter(Boolean).join(' · ')}
 function shoppingPriceLabel(p){return p?.paid?'Registrado':p?.cents!=null?'≈ '+eur(p.cents/100):'Sin precio'}
 function ckForecastHTML(p,spent,budget){if(!p.known.length&&!p.missing.length)return '';const total=Math.round(spent*100)+p.cents;return '<small class="ck-mwarn" style="grid-column:1/-1;color:var(--ink);font-weight:600">'+(p.known.length?(p.missing.length?'Al menos ':'')+'con cesta de esta lista: ≈ '+eur(total/100)+(budget?' / '+eur(budget):''):'Sin precios actuales verificables')+(p.missing.length?' · '+p.missing.length+' sin estimar':'')+(budget&&total>Math.round(budget*100)?' · supera el presupuesto':'')+'</small>';}
-function ckCompareHTML(p){const n=p.pairs.length,m=p.unmatched.length;if(!n&&!m)return '';return '<details class="basket-compare" data-ck-compare '+($('#app [data-ck-compare]')?.open?'open':'')+'><summary>Comparar la cesta · '+n+' de '+(n+m)+' equivalentes</summary><div class="ck-box">'+(n?'<p><b>Mercadona: '+eur(p.pairs.reduce((s,x)=>s+x.merc,0)/100)+' · Lidl: '+eur(p.pairs.reduce((s,x)=>s+x.lidl,0)/100)+'</b></p>':'<p class="hint">No hay equivalencias inequívocas con precio vigente.</p>')+p.pairs.map(x=>'<p class="hint">'+esc(x.item.name)+' · '+eur(x.merc/100)+' / '+eur(x.lidl/100)+'</p>').join('')+(m?'<p class="hint">'+m+' sin comparación: '+p.unmatched.map(x=>esc(x.name)).join(', ')+'</p>':'')+'<p class="hint">Solo nombres y envases equivalentes, cantidades iguales y precios actuales. Sin Lidl Plus. No es el total de la compra.</p></div></details>';}
 function weekRow(preview){
   const w=spentWeek(),b=budgetW(),pct=b?w/b*100:0,st=!b?'':pct>100?'over':pct>=85?'near':'ok';
   return`<button class="ck-week ${st}" data-act="ckBuys"><span class="ck-wk-t"><small>📅 Gastado esta semana</small><b>${eur(w)}</b></span><span class="ck-wk-r">${b?(w<=b?'Quedan '+eur(b-w)+'<br>de '+eur0(b):'Te has pasado<br>'+eur(w-b)):'Sin presupuesto<br>semanal'}</span>${b?`<span class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></span>`:''}${st==='near'?'<small class="ck-mwarn">⚠️ Cerca del presupuesto de la semana</small>':st==='over'?'<small class="ck-mwarn">⛔ Presupuesto de la semana superado</small>':''}${preview?ckForecastHTML(preview,w,b):''}</button>`;
@@ -1308,7 +1307,7 @@ function vCompras(){
   const expanded=$('#app [data-shop-money]')?.open;
   h+=`<details class="shop-money" data-shop-money ${expanded?'open':''}><summary>📚 Semana e historial de gastos</summary>${moneyCard(preview)}</details>`;
   // Los tiques a medias se ven siempre, aunque Gastos esté plegado
-  return h+ckCompareHTML(preview)+pendingReceiptsHTML()+shopLaterSection(L);
+  return h+pendingReceiptsHTML()+shopLaterSection(L);
 }
 // Añadir a la lista sin duplicar: si ya está, ofrece sumar una unidad
 function addToList(o,lid){
