@@ -1107,7 +1107,7 @@ function ckBasketPreview(items,purchases,mc,lidl,date){
 }
 function ckPreview(items){const freshLidl=LIDL&&LIDL.at&&Date.now()-Date.parse(LIDL.at)>=0&&Date.now()-Date.parse(LIDL.at)<36*36e5?LIDL:null;return ckBasketPreview(items,CasaInsights.purchases(S,today()),mcFresh()&&mcAgeH()>=0?MC:null,freshLidl,today());}
 function ckForecastHTML(p,spent,budget){if(!p.known.length&&!p.missing.length)return '';const total=Math.round(spent*100)+p.cents;return '<small class="ck-mwarn" style="grid-column:1/-1;color:var(--ink);font-weight:600">'+(p.known.length?(p.missing.length?'Al menos ':'')+'con cesta de esta lista: ≈ '+eur(total/100)+(budget?' / '+eur(budget):''):'Sin precios actuales verificables')+(p.missing.length?' · '+p.missing.length+' sin estimar':'')+(budget&&total>Math.round(budget*100)?' · supera el presupuesto':'')+'</small>';}
-function ckCompareHTML(p){const n=p.pairs.length,m=p.unmatched.length;if(!n&&!m)return '';return '<details class="shop-money" data-ck-compare '+($('#app [data-ck-compare]')?.open?'open':'')+'><summary>Comparar la cesta · '+n+' de '+(n+m)+' equivalentes</summary><div class="ck-box">'+(n?'<p><b>Mercadona: '+eur(p.pairs.reduce((s,x)=>s+x.merc,0)/100)+' · Lidl: '+eur(p.pairs.reduce((s,x)=>s+x.lidl,0)/100)+'</b></p>':'<p class="hint">No hay equivalencias inequívocas con precio vigente.</p>')+p.pairs.map(x=>'<p class="hint">'+esc(x.item.name)+' · '+eur(x.merc/100)+' / '+eur(x.lidl/100)+'</p>').join('')+(m?'<p class="hint">'+m+' sin comparación: '+p.unmatched.map(x=>esc(x.name)).join(', ')+'</p>':'')+'<p class="hint">Solo nombres y envases equivalentes, cantidades iguales y precios actuales. Sin Lidl Plus. No es el total de la compra.</p></div></details>';}
+function ckCompareHTML(p){const n=p.pairs.length,m=p.unmatched.length;if(!n&&!m)return '';return '<details class="basket-compare" data-ck-compare '+($('#app [data-ck-compare]')?.open?'open':'')+'><summary>Comparar la cesta · '+n+' de '+(n+m)+' equivalentes</summary><div class="ck-box">'+(n?'<p><b>Mercadona: '+eur(p.pairs.reduce((s,x)=>s+x.merc,0)/100)+' · Lidl: '+eur(p.pairs.reduce((s,x)=>s+x.lidl,0)/100)+'</b></p>':'<p class="hint">No hay equivalencias inequívocas con precio vigente.</p>')+p.pairs.map(x=>'<p class="hint">'+esc(x.item.name)+' · '+eur(x.merc/100)+' / '+eur(x.lidl/100)+'</p>').join('')+(m?'<p class="hint">'+m+' sin comparación: '+p.unmatched.map(x=>esc(x.name)).join(', ')+'</p>':'')+'<p class="hint">Solo nombres y envases equivalentes, cantidades iguales y precios actuales. Sin Lidl Plus. No es el total de la compra.</p></div></details>';}
 function weekRow(preview){
   const w=spentWeek(),b=budgetW(),pct=b?w/b*100:0,st=!b?'':pct>100?'over':pct>=85?'near':'ok';
   return`<button class="ck-week ${st}" data-act="ckBuys"><span class="ck-wk-t"><small>📅 Gastado esta semana</small><b>${eur(w)}</b></span><span class="ck-wk-r">${b?(w<=b?'Quedan '+eur(b-w)+'<br>de '+eur0(b):'Te has pasado<br>'+eur(w-b)):'Sin presupuesto<br>semanal'}</span>${b?`<span class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></span>`:''}${st==='near'?'<small class="ck-mwarn">⚠️ Cerca del presupuesto de la semana</small>':st==='over'?'<small class="ck-mwarn">⛔ Presupuesto de la semana superado</small>':''}${preview?ckForecastHTML(preview,w,b):''}</button>`;
@@ -1117,8 +1117,9 @@ function monthCard(){
   const m=monthKey(),spent=spentIn(m),b=+ck().budgetM||0,pct=b?spent/b*100:0,st=!b?'':pct>100?'over':pct>=85?'near':'ok',name=monthName(m).split(' ')[0];
   return`<section class="mes-card ${st}" data-month-budget aria-label="Presupuesto de ${name}"><button type="button" class="mes-main" data-act="ckBuys"><small>💶 Gastado en ${name}</small><span><b>${eur(spent)}</b>${b?` de ${eur0(b)}`:''}</span></button><button type="button" class="mes-side" data-act="ckBudget">${b?`<b>${spent<=b?'Quedan '+eur(b-spent):'Os pasáis '+eur(spent-b)}</b><small>✏️ Presupuesto</small>`:'<b>🎯 Poner presupuesto</b>'}</button>${b?`<div class="ck-mbar ${st}"><i style="width:${Math.min(100,pct)}%"></i></div>`:''}</section>`;
 }
-function moneyCard(){
+function moneyCard(preview){
   return`<div class="ck-money">
+    ${weekRow(preview)}
     <div class="ck-mbtns"><button class="btn sec" data-act="ckSpend">+ Gasto de compra</button><button class="btn sec" data-act="ckBuys">📚 Historial de compras</button></div>
   </div>`;
 }
@@ -1268,9 +1269,10 @@ function vCompras(){
   loadMC();if(!LIDL&&!lidlError)lidlLoad();
   const L=curList(),items=S.items.filter(i=>i.listId===L.id),pend=items.filter(i=>!i.done),dn=items.filter(i=>i.done),total=items.reduce((n,i)=>n+(Number(i.price)||0),0);
   const preview=ckPreview(items);
-  let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs()+monthCard()+weekRow(preview);
+  let h=`<h1>Compras</h1><p class="sub">${esc(listName(L))}: ${pend.length} por comprar${dn.length?' · '+dn.length+' en el carro':''}</p>`+ckSubTabs()+monthCard();
   h+=`<div class="chips shop-lists">${listChips(L)}<button class="chip add" data-act="newList">+ Lista</button><button class="chip add" data-act="editList" data-id="${L.id}" aria-label="Editar la lista ${esc(listName(L))}">✏️ Editar</button></div>`;
-  h+=`<div class="shop-current"><div><small>Cesta (aprox.)</small><strong>≈ ${eur(total)}</strong></div><div class="shop-go-row">${items.length?`<button type="button" class="btn ${dn.length?'sec':''}" data-act="shopMode">🛒 Comprar</button>`:''}<button type="button" class="btn sec" data-act="ckTicket">🧾 Subir tique</button>${dn.length?`<button type="button" class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div></div>`;
+  const budget=budgetW(),projected=Math.round(spentWeek()*100)+preview.cents,warning=budget&&preview.known.length?(projected>Math.round(budget*100)?' · supera presupuesto':projected>=Math.round(budget*85)?' · cerca del límite':''):'';
+  h+=`<div class="shop-current"><div><small>Cesta (aprox.)${warning}</small><strong>≈ ${eur(total)}</strong></div><div class="shop-go-row">${items.length?`<button type="button" class="btn ${dn.length?'sec':''}" data-act="shopMode">🛒 Comprar</button>`:''}<button type="button" class="btn sec" data-act="ckTicket">🧾 Subir tique</button>${dn.length?`<button type="button" class="btn" data-act="clearDone">Terminar (${dn.length})</button>`:''}</div></div>`;
   // Escribir un producto a mano y añadirlo con foto, arriba: siempre a mano aunque la lista sea larga
   h+=`<div class="ck-add2"><div class="quick"><input class="field" id="qItem" placeholder="Añadir producto…" enterkeyhint="done" autocomplete="off" style="flex:2"><button class="btn sec ck-photo" data-act="shopPhoto" aria-label="Añadir con una foto" title="Añadir con una foto">📷</button><button type="button" class="btn sec ck-photo" data-act="scanProduct" aria-label="Escanear código de barras" title="Escanear código de barras">🔎</button><button class="btn" data-act="quickItem" aria-label="Añadir producto">+</button></div>
     <div id="qSug" class="ck-qsug"></div></div>`;
@@ -1282,7 +1284,7 @@ function vCompras(){
   if(dn.length)h+='<p class="hint">Al terminar, puedes subir el ticket para comprobar la compra y apuntar el gasto.</p>';
 
   const expanded=$('#app [data-shop-money]')?.open;
-  h+=`<details class="shop-money" data-shop-money ${expanded?'open':''}><summary>📚 Semana e historial de gastos</summary>${moneyCard()}</details>`;
+  h+=`<details class="shop-money" data-shop-money ${expanded?'open':''}><summary>📚 Semana e historial de gastos</summary>${moneyCard(preview)}</details>`;
   // Los tiques a medias se ven siempre, aunque Gastos esté plegado
   return h+ckCompareHTML(preview)+pendingReceiptsHTML()+shopLaterSection(L);
 }
