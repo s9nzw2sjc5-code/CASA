@@ -57,6 +57,13 @@ const { chromium } = require("playwright"),
     const tiles = () => p.evaluate(() => [...document.querySelectorAll("#app .la-tile:not(.is-done) .la-tile-main b")].map((x) => x.textContent));
     assert.match(await p.locator(".hsec.imp").first().innerText(), /Limpiar la fuente de Ringo/);
     assert.deepEqual(await tiles(), ["Baño principal: inodoro, lavabo, ducha y espejo", "Pagar la luz"]);
+    // La lista compacta ordena las mismas tareas en una sola columna, con áreas táctiles amplias.
+    for (const width of [390,320]) {
+      await p.setViewportSize({width,height:844});
+      const layout=await p.evaluate(()=>{const rows=[...document.querySelectorAll('#app .la-tiles > .la-tile:not(.is-done)')],rects=rows.map(r=>r.getBoundingClientRect());return {order:rows.map(r=>r.querySelector('.la-tile-main b').textContent),stacked:rects.every((r,i)=>i===0||r.top>=rects[i-1].bottom-1),fits:rows.every(r=>r.scrollWidth<=r.clientWidth+1),touch:rows.every(r=>[...r.querySelectorAll('.la-ck,.tomorrow-ic')].every(b=>b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44))}});
+      assert.deepEqual(layout.order,["Baño principal: inodoro, lavabo, ducha y espejo", "Pagar la luz"]);assert(layout.stacked&&layout.fits&&layout.touch, 'lista compacta usable a '+width);
+    }
+    await p.setViewportSize({width:390,height:844});
     assert.match(await p.locator("#app .la-ring").innerText(), /1\/4/);
     assert.match(await p.locator("#app .la-tile", { hasText: "Baño principal" }).innerText(), /Baños[\s\S]*20 min/);
     assert.equal(await p.locator("#app .hsec", { hasText: "De días anteriores" }).count(), 0, "la limpieza atrasada no se amontona: queda en las sugerencias");
