@@ -13,7 +13,7 @@ test('a numeric product name remains part of the name after a separate purchase 
 test('inventory quantities keep liquid units and do not interpret a fractional abbreviation as litres',()=>{
  const c=parser();c.MC=null;c.S={pantry:[]};c.receiptNameMatches=()=>false;
  vm.runInContext(source.slice(source.indexOf('const CK_UNITS='),source.indexOf('const unitW=')),c);
- vm.runInContext(source.slice(source.indexOf('function ticketLinePlan('),source.indexOf('function prepareTicket(')),c);
+ vm.runInContext(source.slice(source.indexOf('function receiptMatchKey('),source.indexOf('function prepareTicket(')),c);
  const line=name=>({name,units:2,unit:1,price:2});
  const water=c.ticketLinePlan(line('AGUA 8L'),'Prueba');assert.equal(water.amount,16000);assert.equal(water.unit,'ml');
  const weight=c.ticketLinePlan(line('ARROZ 500 g'),'Prueba');assert.equal(weight.amount,1000);assert.equal(weight.unit,'g');

@@ -758,3 +758,9 @@ Cada cosa está en un solo sitio:
 
 El temporizador, el aviso a una hora y «Para tener en cuenta» solo se ven si ya hay alguno guardado: no se borra nada.
 Prueba: `tests/orden-nuevo-flow.cjs`.
+
+### Tiques Mercadona (v239)
+
+- La lectura muestra los artículos y cantidades antes de guardar. Cuando no existe una coincidencia segura de nombre, variante y precio con el catálogo, el gasto puede guardarse tras confirmarlo, pero no se crean existencias dudosas ni se retiran productos por aproximación; se puede elegir el destino en «Revisar productos y destinos».
+- Corrige de forma acotada errores tipográficos de OCR, conserva la lectura original, propone cantidades si los dos importes impresos permiten una división exacta (requiere confirmación) y ordena las columnas de fotos giradas sin inventar datos.
+- Los PDF digitales conservan la lectura de texto; las páginas escaneadas se renderizan localmente para el OCR, manteniendo el PDF original. El guardado exige un total cuadrado, fecha y cantidades válidas; no se conectan datos reales durante las pruebas.

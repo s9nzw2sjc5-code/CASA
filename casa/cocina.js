@@ -1474,17 +1474,33 @@ function buySheet(items,done){
 const loadJS=src=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${src}"]`)){ok();return}const x=document.createElement('script');x.src=src;x.onload=ok;x.onerror=ko;document.head.appendChild(x)});
 function pickFile(accept){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.style.display='none';
   i.onchange=()=>{ok(i.files[0]||null);i.remove()};document.body.appendChild(i);i.click()})}
-async function pdfText(file){
+// PDF digital: usa sus columnas de texto. Un escaneo se rasteriza y se lee
+// localmente con el mismo OCR de las fotos; nunca sale del dispositivo.
+async function readReceiptPdf(file,prog=()=>{},options={}){
+  const abort=()=>{if(options.signal?.aborted)throw new DOMException('Lectura cancelada','AbortError')};
+  abort();if(file.size>35*1024*1024)throw Error('El PDF es demasiado grande. Divide el ticket en un PDF más pequeño.');
   await loadJS('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];
-  for(let n=1;n<=pdf.numPages;n++){
-    const items=(await (await pdf.getPage(n)).getTextContent()).items.filter(t=>t.str.trim());
-    const rows=[];items.forEach(t=>{const y=t.transform[5];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r){r={y,a:[]};rows.push(r)}r.a.push(t)});
-    rows.sort((a,b)=>b.y-a.y).forEach(r=>out.push(r.a.sort((a,b)=>a.transform[4]-b.transform[4]).map(t=>t.str.trim()).join('   ')));
-  }
-  return out.join('\n');
+  const bytes=await file.arrayBuffer();abort();const task=pdfjsLib.getDocument({data:bytes,isEvalSupported:false});
+  let pdf;const out=[],lines=[];let confidence=100,scanned=false;
+  try{
+    pdf=await task.promise;abort();if(pdf.numPages>16)throw Error('Este PDF tiene demasiadas páginas. Sube solo las páginas del ticket.');
+    for(let n=1;n<=pdf.numPages;n++){
+      abort();const page=await pdf.getPage(n);const items=(await page.getTextContent()).items.filter(t=>t.str?.trim());const rows=[];
+      items.forEach(t=>{const y=t.transform[5];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r){r={y,a:[]};rows.push(r)}r.a.push(t)});
+      const pageText=rows.sort((a,b)=>b.y-a.y).map(r=>r.a.sort((a,b)=>a.transform[4]-b.transform[4]).map(t=>t.str.trim()).join('   ')).join('\n');
+      if(pageText.trim()&&/\d+[.,]\s*\d{2}\b/.test(pageText)){out.push(pageText);continue}
+      abort();scanned=true;prog(0,`Leyendo página escaneada ${n}/${pdf.numPages}`);
+      const v=page.getViewport({scale:1}),scale=Math.min(3,3000/Math.max(v.width,v.height),Math.sqrt(10000000/(v.width*v.height))),viewport=page.getViewport({scale}),canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      try{const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);const render=page.render({canvasContext:ctx,viewport}),cancel=()=>render.cancel();options.signal?.addEventListener('abort',cancel,{once:true});try{await render.promise}finally{options.signal?.removeEventListener('abort',cancel)}abort();const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));if(!blob)throw Error('No se pudo abrir la página escaneada.');const result=await ocrText(blob,(p,stage)=>prog(p,`Página ${n}/${pdf.numPages} · ${stage||'Leyendo'}`),options);abort();out.push(result.text||pageText);confidence=Math.min(confidence,result.confidence??0);
+        // Las coordenadas de páginas distintas no son comparables y el original es PDF.
+        lines.push(...(result.lines||[]).map(({box,words,imageBox,...line})=>line));
+      }finally{canvas.width=canvas.height=1;page.cleanup?.()}
+    }
+    return {text:out.join('\n'),confidence,lines,engine:scanned?'pdf-ocr':'pdf-text'};
+  }finally{await task.destroy?.()}
 }
+async function pdfText(file){return (await readReceiptPdf(file)).text}
 // Recorte local: la foto no se envía a un servicio externo.
 async function cropTicketImage(file,{kind='ticket'}={}){
   const image=new Image(),url=URL.createObjectURL(file);
@@ -1568,6 +1584,9 @@ function parseTicket(txt){
     if(T_SKIP.test(n)||/^\d+[.,]\d+\s*kg\b/.test(n)){if(!inItems)pend=null;continue;}
     let m=l.match(/^(\d{1,2})\s+(.*?[A-Za-zÁÉÍÓÚÑáéíóúñ].*?)\s+(-?\d+[.,]\d{2})(?:\s+(-?\d+[.,]\d{2}))?(?:\s+[A-E])?$/);
     if(m){flush();const u=+m[1],price=tNum(m[4]||m[3]);lines.push({name:m[2],units:u,unit:m[4]?tNum(m[3]):price/u,unitObserved:!!m[4],price,quantityObserved:true,sourceText:l});inItems=true;continue}
+    // Si OCR perdió la columna de cantidad, conserva los dos importes observados y propone
+    // la cantidad únicamente cuando la división es exacta. La persona confirma la propuesta.
+    if(st==='Mercadona'&&inItems&&!pend){const pair=l.match(/^(.*[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}.*?)\s+(\d+[.,]\d{2})\s+(\d+[.,]\d{2})$/);if(pair){const unit=tNum(pair[2]),price=tNum(pair[3]),u=Math.round(price/unit);if(unit>0){const exact=u>=1&&u<=99&&Math.abs(Math.round(unit*u*100)-Math.round(price*100))===0;lines.push({name:pair[1].trim(),units:exact?u:1,unit,unitObserved:true,price,quantityObserved:exact,quantityInferred:exact,reviewRequired:true,readCorrection:'quantity',sourceText:l});continue}}}
     m=l.match(/^(.*?[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}.*?)\s+(-?\d+[.,]\d{2})(?:\s+[A-E])?$/);
     if(m){const price=tNum(m[2]),continuation=pend?.quantityObserved;
       if(pend&&!continuation)flush();
@@ -1580,7 +1599,10 @@ function parseTicket(txt){
     // La cantidad pegada al nombre («2FONT NATURA», «2. FONT», «2-FONT») es la
     // cantidad de la línea, no parte del nombre del producto.
     const lead=!line.quantityObserved&&line.name.match(/^(\d{1,2})(?:\s*[.,:;*\-]\s*|\s*[x×]\s+|\s*)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ]{3})(.+)$/),u=lead?+lead[1]:0;
-    if(u>=1&&u<=30&&!(line.unitObserved&&Number.isFinite(line.unit)&&Number.isFinite(line.price)&&Math.abs(Math.round(line.unit*u*100)-Math.round(line.price*100))>1)){line.name=lead[2].trim();line.units=u;line.quantityObserved=true;if(!line.unitObserved&&Number.isFinite(line.price)){line.unit=line.price/u;const up=line.name.match(/^(.*\S)\s+(\d+[.,]\d{2})$/);if(up&&Math.abs(Math.round(tNum(up[2])*u*100)-Math.round(line.price*100))<=1){line.name=up[1];line.unit=tNum(up[2]);line.unitObserved=true}}}line.nice=line.name.toLowerCase().replace(/^./,c=>c.toUpperCase())}
+    if(u>=1&&u<=30&&!(line.unitObserved&&Number.isFinite(line.unit)&&Number.isFinite(line.price)&&Math.abs(Math.round(line.unit*u*100)-Math.round(line.price*100))>1)){line.name=lead[2].trim();line.units=u;line.quantityObserved=true;if(!line.unitObserved&&Number.isFinite(line.price)){line.unit=line.price/u;const up=line.name.match(/^(.*\S)\s+(\d+[.,]\d{2})$/);if(up&&Math.abs(Math.round(tNum(up[2])*u*100)-Math.round(line.price*100))<=1){line.name=up[1];line.unit=tNum(up[2]);line.unitObserved=true}}}if(line.quantityInferred){const stuck=line.name.match(/^(\d{1,2})(?=[A-Za-zÁÉÍÓÚÑáéíóúñ]{3})(.+)$/);if(stuck&&+stuck[1]===line.units)line.name=stuck[2].trim()}
+    // Correcciones tipográficas muy acotadas: mantener siempre la lectura original.
+    if(st==='Mercadona'){const raw=line.name,fixed=raw.replace(/([A-Za-zÁÉÍÓÚÑáéíóúñ])0(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])/g,'$1O').replace(/([A-Za-zÁÉÍÓÚÑáéíóúñ])(?=\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|l|ud)\b)/gi,'$1 ').replace(/\bBOLSAS?PLASTICO\b/i,'BOLSA PLASTICO').replace(/\bBOLSAS?PAPEL\b/i,'BOLSA PAPEL');if(raw!==fixed){line.originalName=raw;line.name=fixed;line.reviewRequired=true;line.readCorrection=line.readCorrection||'name'}}
+    line.nice=line.name.toLowerCase().replace(/^./,c=>c.toUpperCase())}
   // Lidl solo imprime la cantidad si es más de una; si en el nombre queda un precio o una «x», no se ha leído bien y se pregunta
   if(st==='Lidl')for(const line of lines)if(Number.isFinite(line.price)&&!line.quantityObserved&&!/\d[.,]\d{2}(?!\d)|\s[x×]\s/i.test(line.name))line.quantityObserved=true;
   // Un solo importe ilegible: es lo que falta hasta el total. Queda marcado para confirmarlo
@@ -1607,22 +1629,35 @@ function receiptNameMatches(requested,actual){
   const tokens=s=>CasaReceipts.norm(s).split(' ').filter(w=>w&&!['de','del','el','la','los','las','y'].includes(w));
   const want=tokens(requested),have=tokens(actual);return want.length>0&&want.every(w=>have.some(x=>same(w,x)));
 }
+// Coincidencia estricta para los tickets importados de Mercadona. No se permite
+// que el buscador de recetas quite palabras o sustituya variantes por su precio.
+function receiptMatchKey(name){return norm(name).replace(/\b(?:hacendado|deliplus|bosque verde)\b/g,'').replace(/[^a-z0-9]/g,'')}
+function receiptStrictCandidates(a){
+  const key=receiptMatchKey(a.name);if(!key||!MC)return[];
+  const candidates=MC.p.filter(raw=>receiptMatchKey(raw[1])===key).map(prod).filter(p=>Math.abs((a.kg?p.ref:p.price)-a.unit)<.011);
+  return candidates;
+}
 function ticketShoppingMatches(a,plan){
-  const all=S.items||[],exact=all.filter(i=>(plan.mid&&i.mid===plan.mid)||norm(i.name)===norm(a.name));
+  const all=S.items||[],exact=all.filter(i=>(plan.mid&&i.mid===plan.mid)||(a.safeImport?!!receiptMatchKey(a.name)&&receiptMatchKey(i.name)===receiptMatchKey(a.name):norm(i.name)===norm(a.name)));
+  if(a.safeImport)return a.quantityInferred?[]:exact;
   return exact.length?exact:all.filter(i=>receiptNameMatches(i.name,a.name)||(plan.mid&&receiptNameMatches(i.name,plan.label)));
 }
 function ticketLinePlan(a,store,inventory){
-  const candidates=store==='Mercadona'?searchMC(a.name,40).filter(x=>Math.abs((a.kg?x.ref:x.price)-a.unit)<.011):[];
-  // Una coincidencia aproximada no autoriza inventar el peso de un envase.
+  const safe=store==='Mercadona'&&!!a.safeImport;
+  const candidates=store==='Mercadona'?(safe?receiptStrictCandidates(a):searchMC(a.name,40).filter(x=>Math.abs((a.kg?x.ref:x.price)-a.unit)<.011)):[];
   const p=candidates.length===1?candidates[0]:null;
-  const sameName=(S.pantry||[]).filter(x=>(p&&x.mid===p.id)||norm(x.name)===norm(a.name));
-  const possible=sameName.length?sameName:(S.pantry||[]).filter(x=>receiptNameMatches(x.name,a.name)||(p&&receiptNameMatches(x.name,p.name)));
+  const sameName=(S.pantry||[]).filter(x=>(p&&x.mid===p.id)||(safe?receiptMatchKey(x.name)===receiptMatchKey(a.name):norm(x.name)===norm(a.name)));
+  const possible=sameName.length||safe?sameName:(S.pantry||[]).filter(x=>receiptNameMatches(x.name,a.name)||(p&&receiptNameMatches(x.name,p.name)));
   const existing=possible.length===1?possible[0]:null;
   const q=parseQty(a.name.match(/(?:^|[\s(])(\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|l|ud))\b/i)?.[1]||'');
   const amount=a.kg?a.kg*1000:p?p.size*a.units:q?q.n*a.units:a.units;
   const unit=a.kg?'g':p?p.d==='ud'?'ud':p.fmt==='l'?'ml':'g':q?q.d==='ud'?'ud':/^(l|ml|cl)$/.test(q.raw)?'ml':'g':'ud';
-  const nonFood=/\b(bolsa(s)? plastico|bolsa(s)? papel|bolsa(s)? de compra|descuento|cupon)\b/.test(norm(a.name))||a.price<=0;
-  return {mid:p?p.id:'',amount,unit,packSize:p?p.size:1,packLabel:p?prodSize(p):'1 ud',category:p?p.cat:'',packUnit:p?(p.d==='ud'?'ud':p.fmt==='l'?'ml':'g'):'',loc:p?defLoc(p):'Despensa',weight:existing?unitW(existing.name)||0:0,inventory:nonFood?'':inventory===undefined?existing?existing.id:possible.length>1?'':'new':inventory,confident:nonFood||(!!p&&sameName.length<=1&&(!existing||sameName.length===1)),ambiguous:possible.length>1&&homeTabOn(),label:p?p.name:'Producto sin envase identificado: confirmar cantidad'};
+  const compact=receiptMatchKey(a.name),nonFood=/^bolsas?(?:plastico|papel|decompra)$/.test(compact)||/\b(bolsa(s)? plastico|bolsa(s)? papel|bolsa(s)? de compra|descuento|cupon)\b/.test(norm(a.name))||a.price<=0;
+  const knownAmount=!!(a.kg||p||q||existing?.u==='ud'),trusted=nonFood||(!a.quantityInferred&&!!(p||existing&&knownAmount&&existing.u===unit)),uncertain=safe&&!trusted;
+  // En un ticket, si falta el tamaño/identidad, el gasto sí puede guardarse;
+  // pero no se crean existencias nuevas ni se adivina un producto del catálogo.
+  const destination=nonFood?'':inventory!==undefined?inventory:possible.length>1?'':uncertain?'':existing?existing.id:'new';
+  return {mid:p?p.id:'',amount,unit,packSize:p?p.size:1,packLabel:p?prodSize(p):'1 ud',category:p?p.cat:'',packUnit:p?(p.d==='ud'?'ud':p.fmt==='l'?'ml':'g'):'',loc:p?defLoc(p):'Despensa',weight:existing?unitW(existing.name)||0:0,inventory:destination,confident:safe?trusted:nonFood||(!!p&&sameName.length<=1&&(!existing||sameName.length===1)),ambiguous:possible.length>1&&homeTabOn(),associationReview:uncertain,label:p?p.name:uncertain?'Sin vínculo seguro: revisa el producto y tamaño':'Producto sin envase identificado: confirmar cantidad'};
 }
 function prepareTicket(t){return {...t,lines:t.lines.map(l=>{const alias=S.cook?.receiptAliases?.[CasaReceipts.norm(t.store)+'|'+CasaReceipts.norm(l.originalName||l.name)],name=alias?.name||l.name;return {...l,originalName:l.originalName||l.name,name,nice:alias?name:l.nice||name,plan:ticketLinePlan({...l,name},t.store,l.plan?.inventory)}})}}
 async function receiptRemoteState(){
@@ -1662,11 +1697,12 @@ async function commitTicket(t,options={},progress=()=>{}){
 }
 function receiptMessage(result){return result.duplicate?'Este tique ya estaba guardado. No se han duplicado el gasto ni los productos.':`Tique guardado y verificado${result.enriched?' · completa el gasto anterior':''} · ${result.added||0} productos actualizados en casa · ${result.removed||0} quitados de Compras. Gastado esta semana: ${eur(result.weekly)}`}
 function receiptFromText(text,meta={}){
-  const t=parseTicket(text),clean=s=>String(s).replace(/[€|]/g,' ').replace(/(\d)\s*([.,])\s*(\d{2})(?!\d)/g,'$1$2$3').replace(/\s+/g,' ').trim();
+  const t=parseTicket(text),safeImport=t.store==='Mercadona'&&!!meta.engine,clean=s=>String(s).replace(/[€|]/g,' ').replace(/(\d)\s*([.,])\s*(\d{2})(?!\d)/g,'$1$2$3').replace(/\s+/g,' ').trim();
   for(const line of t.lines){
+    if(safeImport)line.safeImport=true;
     const parts=String(line.sourceText||'').split('\n').map(clean),sources=(meta.lines||[]).filter(row=>parts.includes(clean(row.text)));
     if(sources.some(s=>s.moneyNormalized)){line.reviewRequired=true;line.readCorrection='decimal';line.ocrRawText=sources.map(s=>s.rawText||s.text).join('\n')}
-    if(sources.length){const confidence=sources.map(s=>s.confidence).filter(Number.isFinite);if(confidence.length)line.readConfidence=Math.min(...confidence);const boxes=sources.map(s=>s.box).filter(b=>Array.isArray(b)&&b.length===4);if(boxes.length)line.readBox=[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))]}
+    if(sources.length){const confidence=sources.map(s=>s.confidence).filter(Number.isFinite);if(confidence.length)line.readConfidence=Math.min(...confidence);const boxes=sources.map(s=>s.imageBox||s.box).filter(b=>Array.isArray(b)&&b.length===4);if(boxes.length)line.readBox=[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))]}
   }
   // Si varias filas demuestran dónde están P.Unit e Importe, una cifra leída
   // solo en P.Unit no se convierte silenciosamente en el importe de la línea.
@@ -1684,21 +1720,23 @@ function receiptReadOptions(ov){
 }
 function ticketTranscription(text,meta={}){
   const originalParsed=parseTicket(text);
-  const ov=sheet('Transcripción del tique',`<p class="hint" id="tkIntro">Todavía no se ha guardado ninguna compra.</p>${meta.file&&(/image/.test(meta.file.type)||/\.(heic|jpe?g|png|webp)$/i.test(meta.file.name||''))?'<details><summary>Ver foto original</summary><img id="tkOriginalImage" style="display:block;width:100%;height:auto" alt="Foto original del ticket para comprobar la transcripción"></details>':''}<div class="tk-read-total" id="tkReadTotal" role="status" aria-live="polite" aria-atomic="true"><span>Total del ticket leído</span><strong id="tkReadAmount"></strong><small id="tkReadTotalHint"></small></div><button type="button" class="link" id="tkEditReading">Corregir lectura</button><div id="tkTextEditor"><label for="tkTranscript">Texto del ticket</label><textarea class="field" id="tkTranscript" rows="14" spellcheck="false">${esc(text)}</textarea></div><p id="tkTranscriptStatus" class="hint" role="status"></p>${meta.file&&(/image/.test(meta.file.type)||/\.(heic|jpe?g|png|webp)$/i.test(meta.file.name||''))?'<button type="button" class="btn sec" id="tkTranscriptCrop">✂️ Recortar y volver a leer</button>':''}`,{autoFocus:false,saveLabel:'Guardar compra',onSave:()=>{proceed();return false}});ov.classList.add('receipt-save-sheet');
+  const ov=sheet('Transcripción del tique',`<p class="hint" id="tkIntro">Todavía no se ha guardado ninguna compra.</p>${meta.file&&(/image/.test(meta.file.type)||/\.(heic|jpe?g|png|webp)$/i.test(meta.file.name||''))?'<details><summary>Ver foto original</summary><img id="tkOriginalImage" style="display:block;width:100%;height:auto" alt="Foto original del ticket para comprobar la transcripción"></details>':''}<div class="tk-read-total" id="tkReadTotal" role="status" aria-live="polite" aria-atomic="true"><span>Total del ticket leído</span><strong id="tkReadAmount"></strong><small id="tkReadTotalHint"></small></div><div id="tkReviewPreview" class="receipt-preview" hidden></div><button type="button" class="btn sec" id="tkReviewProducts" hidden>Revisar productos y destinos</button>${meta.file&&/pdf/i.test((meta.file.type||'')+' '+(meta.file.name||''))?'<button type="button" class="btn sec" id="tkOpenPDF">Ver PDF original</button>':''}<button type="button" class="link" id="tkEditReading">Corregir lectura</button><div id="tkTextEditor"><label for="tkTranscript">Texto del ticket</label><textarea class="field" id="tkTranscript" rows="14" spellcheck="false">${esc(text)}</textarea></div><p id="tkTranscriptStatus" class="hint" role="status"></p>${meta.file&&(/image/.test(meta.file.type)||/\.(heic|jpe?g|png|webp)$/i.test(meta.file.name||''))?'<button type="button" class="btn sec" id="tkTranscriptCrop">✂️ Recortar y volver a leer</button>':''}`,{autoFocus:false,saveLabel:'Guardar compra',onSave:()=>{proceed();return false}});ov.classList.add('receipt-save-sheet');
   const original=ov.querySelector('#tkOriginalImage');
   if(original){const url=URL.createObjectURL(meta.file);original.src=url;const observer=new MutationObserver(()=>{if(!ov.isConnected){URL.revokeObjectURL(url);observer.disconnect()}});observer.observe(document.body,{childList:true,subtree:true})}
   let busy=false;
   const status=ov.querySelector('#tkTranscriptStatus'),field=ov.querySelector('#tkTranscript');
   const summary=()=>{const t=parseTicket(field.value),check=CasaReceipts.validate(t),unknown=meta.engine?t.lines.filter(l=>!l.quantityObserved).length:0,doubtful=(meta.lines||[]).filter(l=>l.confidence<.9).length;const hasTotal=t.totalObserved&&t.total>0,totalBox=ov.querySelector('#tkReadTotal');ov.querySelector('#tkReadAmount').textContent=hasTotal?eur(t.total):'Sin identificar';totalBox.classList.toggle('needs-review',!hasTotal||check.sumCents!==CasaReceipts.cents(t.total));ov.querySelector('#tkReadTotalHint').textContent=!hasTotal?'No se ha podido leer el total. Comprueba la foto o corrige el texto.':check.sumCents===CasaReceipts.cents(t.total)?'Coincide con la suma de artículos.':'La suma de artículos no coincide con este total.';status.textContent=t.lines.length+' líneas interpretadas · suma '+eur(check.sumCents/100)+(t.total?' · total leído '+eur(t.total):' · total no identificado')+(unknown?' · '+unknown+' cantidades sin leer: tendrás que confirmarlas.':'')+(doubtful||meta.confidence<85?' · Hay texto dudoso: comprueba los nombres con la foto.':'')+(check.ok?'':' · '+check.reasons.join('. '))};
   const ready=()=>receiptQuickPlan(receiptFromText(field.value,meta));
-  const updateSummary=()=>{summary();const plan=ready();ov.querySelector('[data-s="ok"]').textContent=plan.ok?(plan.confirmationRequired?'Confirmar lectura y guardar':'Guardar compra'):'Revisar datos pendientes';ov.querySelector('#tkIntro').textContent=plan.ok?(plan.confirmationRequired?'El total coincide. Comprueba la transcripción y confirma todos los artículos de una vez al guardar.':'El total leído coincide con la suma de artículos. Puedes guardar la compra.'):'Solo necesitas corregir los datos señalados. Después podrás confirmar todos los artículos al guardar.'};
+  const updateSummary=()=>{summary();const plan=ready();const preview=ov.querySelector('#tkReviewPreview'),show=plan.ticket.lines.some(l=>l.safeImport);preview.hidden=!show;ov.querySelector('#tkReviewProducts').hidden=!show;if(show){const uncertain=plan.ticket.lines.filter(l=>l.plan.associationReview).length;preview.innerHTML=`<strong>Comprueba los ${plan.ticket.lines.length} artículos</strong>${uncertain?`<p class="hint">${uncertain} sin vínculo seguro: se guardará el gasto, pero no se crearán existencias dudosas. Puedes elegir el destino.</p>`:''}<ul>${plan.ticket.lines.map(l=>`<li><span>${esc(l.nice||l.name)}<small>${esc(l.kg?String(l.kg).replace('.',',')+' kg':l.units+' ud')}${l.quantityInferred?' · cantidad calculada':''}${l.plan.associationReview?' · sin vínculo seguro':''}${l.readCorrection==='name'?' · nombre corregido':''}</small>${l.readCorrection==='name'&&l.originalName?`<small>Leído: ${esc(l.originalName)}</small>`:''}</span><b>${Number.isFinite(l.price)?eur(l.price):'Sin leer'}</b></li>`).join('')}</ul>`}ov.querySelector('[data-s="ok"]').textContent=plan.ok?(plan.confirmationRequired?'Confirmar lectura y guardar':'Guardar compra'):'Revisar datos pendientes';ov.querySelector('#tkIntro').textContent=plan.ok?(plan.confirmationRequired?'El total coincide. Comprueba la transcripción y confirma todos los artículos de una vez al guardar.':'El total leído coincide con la suma de artículos. Puedes guardar la compra.'):'Solo necesitas corregir los datos señalados. Después podrás confirmar todos los artículos al guardar.'};
   field.addEventListener('input',updateSummary);updateSummary();ov.querySelector('#tkTextEditor').hidden=ready().ok;
   ov.querySelector('#tkEditReading').addEventListener('click',()=>{ov.querySelector('#tkTextEditor').hidden=false;field.focus({preventScroll:true})});
+  ov.querySelector('#tkReviewProducts').addEventListener('click',()=>{if(busy)return;const t=receiptFromText(field.value,meta);ov.remove();ticketReview(t,field.value,{file:meta.file,draftKey:meta.draftKey})});
+  ov.querySelector('#tkOpenPDF')?.addEventListener('click',()=>receiptShowPhoto(meta.file));
   async function proceed(){
     if(busy)return;busy=true;const button=ov.querySelector('[data-s="ok"]');button.disabled=true;
     try{
       const edited=field.value.trim();if(!edited)throw Error('No se ha leído texto. Recorta el papel o vuelve a hacer la foto.');
-      const t=receiptFromText(edited,meta);if(t.lines.length===originalParsed.lines.length)t.lines.forEach((l,i)=>{if(CasaReceipts.cents(l.price)===CasaReceipts.cents(originalParsed.lines[i].price))l.originalName=originalParsed.lines[i].name});
+      const t=receiptFromText(edited,meta);if(t.lines.length===originalParsed.lines.length)t.lines.forEach((l,i)=>{if(CasaReceipts.cents(l.price)===CasaReceipts.cents(originalParsed.lines[i].price))l.originalName=originalParsed.lines[i].originalName||originalParsed.lines[i].name});
       const prepared=receiptQuickPlan(t);
       if(!prepared.ok){ov.remove();ticketReview(t,edited,{file:meta.file,draftKey:meta.draftKey,reasons:prepared.reasons});return}
       receiptSaving(ov,true);receiptSaveStatus(ov,'Guardando compra…');const result=await saveReceiptPurchase(receiptConfirmReading(prepared.ticket),meta.file,{removePurchased:true},message=>receiptSaveStatus(ov,message),meta.draftKey);
@@ -1723,9 +1761,10 @@ async function ticketFlow(context={}){
   const ov=sheet('Leyendo el tique…',`<p class="hint" id="tkP">Preparando…</p><p class="hint">Primero verás una transcripción editable. Nada se guarda hasta que confirmes la compra. La primera lectura puede tardar mientras se descarga el lector; la foto se procesa en este dispositivo.</p>`,{}),progress=ov.querySelector('#tkP');
   let text='',confidence=0,imageHash='',reading={};const readOptions=receiptReadOptions(ov);
   try{
+    if(/pdf/i.test((file.type||'')+' '+(file.name||''))&&file.size>35*1024*1024)throw Error('El PDF es demasiado grande. Sube solo el ticket.');
     const raw=await file.arrayBuffer();imageHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw))).map(b=>b.toString(16).padStart(2,'0')).join('');
-    if(file.type==='text/plain'||/\.txt$/i.test(file.name)){progress.textContent='Leyendo el texto del tique…';text=await file.text();confidence=100}
-    else if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){progress.textContent='Leyendo el PDF…';text=await pdfText(file);confidence=100}
+    if(file.type==='text/plain'||/\.txt$/i.test(file.name)){progress.textContent='Leyendo el texto del tique…';text=await file.text();confidence=100;reading.engine='text-ticket'}
+    else if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){progress.textContent='Leyendo el PDF…';reading=await readReceiptPdf(file,(n,stage)=>{if(ov.isConnected)progress.textContent=(stage||'Leyendo PDF')+'… '+n+' %'},readOptions);text=reading.text;confidence=reading.confidence}
     else{progress.textContent='Leyendo la foto…';reading=await ocrText(file,(n,stage)=>{if(ov.isConnected)progress.textContent=(stage||'Leyendo la foto')+'… '+n+' %'},readOptions);text=reading.text;confidence=reading.confidence}
     if(!ov.isConnected)return;
     if(!MC)await loadMC();
@@ -1737,7 +1776,7 @@ async function ticketFlow(context={}){
   finally{readOptions.dispose()}
 }
 function receiptLineDefaults(a,t,pending){
-  const plan={...(a.plan||ticketLinePlan(a,t.store))},credits=pending?.pendingInventory||[],candidates=credits.filter(p=>(plan.mid&&p.mid===plan.mid)||receiptNameMatches(p.name,a.name)),prior=candidates.length===1?candidates[0]:null;if(prior&&!a.reviewForm){plan.inventory=prior.pantryId;if(!plan.mid){const originalUnits=(pending.items||[]).filter(i=>(prior.mid&&i.mid===prior.mid)||norm(i.name)===norm(prior.name)).reduce((n,i)=>n+(i.units||1),0);plan.amount=prior.amount/(originalUnits||1)*a.units;plan.unit=prior.unit}}const matches=ticketShoppingMatches(a,plan),selected=Array.isArray(a.plan?.shoppingIds)?a.plan.shoppingIds.find(id=>(S.items||[]).some(i=>i.id===id))||'':matches.length===1?matches[0].id:'',unknown=(a.quantityObserved===false&&(!!t.ocrEngine||a.editedFields?.includes('units')))||!Number.isFinite(a.units)||(a.kg!==undefined&&!Number.isFinite(a.kg));
+  const plan={...(a.plan||ticketLinePlan(a,t.store))},credits=pending?.pendingInventory||[],candidates=credits.filter(p=>(plan.mid&&p.mid===plan.mid)||(a.safeImport?receiptMatchKey(p.name)===receiptMatchKey(a.name):receiptNameMatches(p.name,a.name))),prior=candidates.length===1?candidates[0]:null;if(prior&&!a.reviewForm){plan.inventory=prior.pantryId;if(!plan.mid){const originalUnits=(pending.items||[]).filter(i=>(prior.mid&&i.mid===prior.mid)||norm(i.name)===norm(prior.name)).reduce((n,i)=>n+(i.units||1),0);plan.amount=prior.amount/(originalUnits||1)*a.units;plan.unit=prior.unit}}const matches=ticketShoppingMatches(a,plan),selected=Array.isArray(a.plan?.shoppingIds)?a.plan.shoppingIds.find(id=>(S.items||[]).some(i=>i.id===id))||'':matches.length===1?matches[0].id:'',unknown=(a.quantityObserved===false&&(!!t.ocrEngine||a.editedFields?.includes('units')))||!Number.isFinite(a.units)||(a.kg!==undefined&&!Number.isFinite(a.kg));
   plan.shoppingIds=selected?[selected]:[];plan.shoppingAmount=a.kg?0:a.units;
   const item=matches.find(x=>x.id===selected);plan.shoppingNames=item?{[item.id]:item.name}:{};
   if(pending&&!Object.hasOwn(plan,'creditedId'))plan.creditedId=prior?.id||'';
@@ -1759,7 +1798,7 @@ function ticketReview(t,text,opts={}){
       <details class="receipt-line-source"><summary>Ver esta línea del ticket</summary><blockquote class="receipt-source-line" data-read-line="${i}">${esc(a.ocrRawText||a.sourceText||'Texto original no disponible. Comprueba la foto.')}</blockquote>${a.readBox?`<canvas data-doubt-preview="${i}" aria-label="Línea ${i+1} del ticket"></canvas>`:''}</details>
       <details class="receipt-line-options"><summary>Inventario y lista de la compra</summary><label class="receipt-include"><input type="checkbox" data-on="${i}" aria-label="Incluir artículo ${i+1}" ${a.excluded?'':'checked'}> Incluir este artículo</label>
         ${pending?`<label>Ya añadido al terminar la compra</label><select class="field" data-credit="${i}">${opt([['','Todavía no se añadió'],...credits.map(p=>[p.id,p.name+' · '+fmtAmt(p.amount,p.unit)])],plan.creditedId||'')}</select>`:''}
-        <label>Destino en casa</label><select class="field" data-pn="${i}">${opt([...(plan.ambiguous&&!plan.inventory?[['__choose','Selecciona el destino…']]:[]),['','No va a la despensa'],['new','Nuevo / buscar coincidencia en casa'],...pans.map(x=>[x.id,x.name])],plan.ambiguous&&!plan.inventory?'__choose':plan.inventory)}</select>
+        <label>Destino en casa</label><select class="field" data-pn="${i}">${opt([...(plan.ambiguous&&!plan.inventory?[['__choose','Selecciona el destino…']]:[]),['','No modificar despensa'],['new','Nuevo / buscar coincidencia en casa'],...pans.map(x=>[x.id,x.name])],plan.ambiguous&&!plan.inventory?'__choose':plan.inventory)}</select>
         <div class="grid2"><div><label>Cantidad para casa</label><input class="field" data-stockqty="${i}" data-per-unit="${stockScale}" type="number" min="0.001" step="any" value="${plan.amount}"></div><div><label>Unidad en casa</label><select class="field" data-stockunit="${i}">${opt([['ud','unidades'],['g','g'],['ml','ml']],plan.unit)}</select></div></div>
         <label>Producto que quitar de Compras</label><select class="field" data-shopping="${i}">${opt([...(chooseShopping?[['__choose','Selecciona qué quitar…']]:[]),['','No quitar ninguno'],...(S.items||[]).map(x=>[x.id,x.name])],chooseShopping?'__choose':selected)}</select>
         <div ${hasKg?'':'hidden'}><label>Unidades para descontar de Compras</label><input class="field" data-purchased="${i}" type="number" min="0" step="any" value="${a.plan?.shoppingAmount??(hasKg?0:a.units)}"></div>
@@ -1771,7 +1810,7 @@ function ticketReview(t,text,opts={}){
     <div class="receipt-editor-intro"><span>🧾 Tu ticket</span><p>Corrige solo lo que falte. Tus cambios se conservan.</p></div>
     <section class="receipt-balance" id="tkBalance" aria-live="polite"><div class="receipt-balance-title"><span>Total del ticket</span><span id="tkBalanceState" class="receipt-balance-state"></span></div><strong id="tkTotalDisplay" class="receipt-total-display"></strong><div class="receipt-balance-breakdown"><div><span>Artículos leídos</span><b id="tkSumDisplay"></b></div><div><span id="tkDeltaLabel">Diferencia</span><b id="tkDeltaDisplay"></b></div></div><p id="f_sum" class="hint"></p></section>
     <details class="receipt-meta"><summary><span id="tkStoreLabel">${esc(t.store||'Añade el comercio')}</span><span id="tkDateLabel"></span><small>Editar</small></summary><div class="grid2"><div><label for="f_sto">Comercio</label><select class="field" id="f_sto"><option value="">Seleccionar…</option>${opt(stores.map(x=>[x,x]),t.store)}</select></div><div><label for="f_dt">Fecha</label><input class="field" id="f_dt" type="date" max="${today()}" value="${t.date}"></div></div><label for="f_tot">Total que aparece en la foto (€)</label><input class="field" id="f_tot" type="text" inputmode="decimal" value="${t.total?String(t.total).replace('.',','):''}"></details>
-    ${opts.file?'<div class="receipt-photo-actions"><button type="button" class="btn sec" id="tkPhoto">Ver foto del ticket</button><button type="button" class="receipt-inline-action" id="tkCrop">Recortar y releer</button></div>':''}
+    ${opts.file?`<div class="receipt-photo-actions"><button type="button" class="btn sec" id="tkPhoto">${/pdf/i.test((opts.file.type||'')+' '+(opts.file.name||''))?'Ver PDF del ticket':'Ver foto del ticket'}</button>${/pdf/i.test((opts.file.type||'')+' '+(opts.file.name||''))?'':'<button type="button" class="receipt-inline-action" id="tkCrop">Recortar y releer</button>'}</div>`:''}
     <div id="tkIssues" class="receipt-issues" aria-live="polite"></div>
     <div class="receipt-difference-help" id="tkDifferenceHelp" hidden><strong>Hay una diferencia en los importes</strong><p>Comprueba la foto: puede faltar un artículo o tener otro precio. Marcarlo como revisado no cambia la suma.</p><div><button type="button" class="receipt-inline-action" data-receipt-add>Añadir artículo</button><button type="button" class="receipt-inline-action" id="tkCheckTotal">Editar total</button></div></div>
     <div class="receipt-product-heading"><h4>Artículos <span id="tkLineCount"></span></h4><button type="button" class="receipt-inline-action" id="tkAddLine">+ Añadir</button></div>
@@ -1815,6 +1854,7 @@ function ticketReview(t,text,opts={}){
     if(e.target.dataset.stockqty!==undefined){const i=e.target.dataset.stockqty,units=receiptFieldNumber(ov.querySelector(`[data-units="${i}"]`));if(units>0&&receiptFieldNumber(e.target)>0)e.target.dataset.perUnit=String(receiptFieldNumber(e.target)/units)}
     if(e.target.dataset.measure!==undefined){const i=e.target.dataset.measure,stock=ov.querySelector(`[data-stockqty="${i}"]`),qty=receiptFieldNumber(ov.querySelector(`[data-units="${i}"]`));stock.dataset.perUnit=e.target.value===row.dataset.defaultMeasure?row.dataset.defaultStockScale:e.target.value==='kg'?'1000':'1';stock.value=qty*Number(stock.dataset.perUnit);ov.querySelector(`[data-stockunit="${i}"]`).value=e.target.value===row.dataset.defaultMeasure?row.dataset.defaultStockUnit:e.target.value==='kg'?'g':'ud'}
     if(e.target.dataset.credit!==undefined){const prior=pending?.pendingInventory.find(p=>p.id===e.target.value);if(prior)ov.querySelector(`[data-pn="${e.target.dataset.credit}"]`).value=prior.pantryId}
+    if(row&&e.target.dataset.nm!==undefined&&t.lines[Number(row.dataset.receiptRow)]?.safeImport){const i=row.dataset.receiptRow,pn=ov.querySelector(`[data-pn="${i}"]`),sh=ov.querySelector(`[data-shopping="${i}"]`),stock=ov.querySelector(`[data-stockqty="${i}"]`),line=collect(true).lines[Number(i)],plan=ticketLinePlan(line,val(ov,'f_sto'));pn.value=[...pn.options].some(o=>o.value===plan.inventory)?plan.inventory:'';sh.value='';stock.value=plan.amount;stock.dataset.perUnit=plan.amount/(line.kg||line.units||1);ov.querySelector(`[data-stockunit="${i}"]`).value=plan.unit;}
     if(row){
       const i=row.dataset.receiptRow;if(ov.querySelector(`[data-measure="${i}"]`).value===row.dataset.defaultMeasure){if(e.target.dataset.stockqty!==undefined)row.dataset.defaultStockScale=ov.querySelector(`[data-stockqty="${i}"]`).dataset.perUnit;if(e.target.dataset.stockunit!==undefined)row.dataset.defaultStockUnit=e.target.value}
       row.dataset.lineValidated=String(row.dataset.confirmedKey===receiptRowFingerprint(ov,row));

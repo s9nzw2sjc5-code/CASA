@@ -62,3 +62,10 @@ test('removes the print showing through a Lidl ticket, and only there',()=>{
  assert.equal(compose(rows('LIDL SUPERMERCADOS S.A.U.')).text,'LIDL SUPERMERCADOS S.A.U.\nEUR\nCROQUETAS 3,29B\nTOMATE PERA 1,95A\nTARTA DE QUESO 3,49 B\nARROZ 1,88 A\nDesc. -0,54\nLECHE\nTOTAL 10,07');
  assert.match(compose(rows('OTRA TIENDA')).text,/160q29[\s\S]*jnqitgts/);
 });
+
+test('sideways ticket reconstructs columns and retains preview coordinates in the original image',()=>{
+ const L=require('../casa/receipt-layout.js');const words=[],row=(y,entries)=>entries.forEach(([text,x,w])=>words.push({text,confidence:.99,box:[[x,y],[x+w,y],[x+w,y+.035],[x,y+.035]]}));
+ row(.05,[['MERCADONA',.05,.25]]);row(.13,[['01/01/2027',.05,.25]]);row(.23,[['Descripcion',.05,.27],['Importe',.75,.18]]);row(.34,[['2 LECHE',.05,.25],['1,90',.76,.14]]);row(.45,[['1 PAN',.05,.2],['1,25',.76,.14]]);row(.56,[['1 ARROZ',.05,.25],['1,50',.76,.14]]);row(.71,[['TOTAL',.05,.25],['4,65',.76,.14]]);
+ const original=L.composeTicket(words,800,600);assert(!original.rotation);assert(original.text.includes('TOTAL 4,65'));
+ const turn=([x,y])=>[y,1-x],side=words.map(w=>({...w,box:w.box.map(turn)}));const got=L.composeTicket(side,600,800);assert.equal(got.rotation,90);assert.equal(got.text,original.text);const milk=got.lines.find(l=>l.text.includes('LECHE'));assert(milk.imageBox);assert(milk.imageBox[0]>.3&&milk.imageBox[0]<.35);assert(milk.imageBox[3]>.9);assert(milk.box[0]<.1);
+});
