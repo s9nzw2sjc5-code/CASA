@@ -22,7 +22,7 @@
       let done=false;
       function finish(error,result){if(done)return;done=true;clearTimeout(timer);options.signal?.removeEventListener('abort',abort);worker.terminate();if(error)reject(error);else resolve(result)}
       options.signal?.addEventListener('abort',abort,{once:true});
-      worker.onmessage=({data})=>{if(data.type==='progress')progress(data.percent,data.stage);else if(data.type==='error')finish(Error(data.message));else if(data.type==='result')finish(null,{...CasaReceiptLayout.compose(data.words),engine:data.engine})};
+      worker.onmessage=({data})=>{if(data.type==='progress')progress(data.percent,data.stage);else if(data.type==='error')finish(Error(data.message));else if(data.type==='result')finish(null,{...CasaReceiptLayout.composeTicket(data.words,data.width,data.height),engine:data.engine})};
       worker.onerror=()=>finish(Error('No se pudo iniciar el lector. Comprueba la conexión y vuelve a intentarlo.'));
       worker.postMessage({width:frame.width,height:frame.height,buffer:frame.data.buffer},[frame.data.buffer]);
     });

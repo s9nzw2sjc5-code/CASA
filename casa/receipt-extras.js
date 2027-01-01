@@ -101,22 +101,23 @@ async function saveReceiptPurchase(ticket,file,options={},progress=()=>{},previo
 // Prepara la confirmación conjunta para comprobarla; solo se guarda después de
 // pulsar Confirmar lectura y guardar. No rellena cantidades ni importes ausentes.
 function receiptConfirmReading(t){
-  return {...t,lines:t.lines.map(a=>({...a,...(a.reviewRequired||a.readConfidence<.9?{lineValidated:true}:{})}))};
+  return {...t,lines:t.lines.map(a=>({...a,...(a.reviewRequired||a.readConfidence<.9||a.plan?.associationReview?{lineValidated:true}:{})}))};
 }
 function receiptQuickPlan(t){
   const pending=(S.buys||[]).find(b=>b.id===t.pendingBuyId&&b.receiptPending),reasons=[...CasaReceipts.validate(receiptConfirmReading(t)).reasons];
-  const confirmationRequired=t.ocrConfidence<85||t.lines.some(a=>!a.lineValidated&&(a.reviewRequired||a.readConfidence<.9));
+  let confirmationRequired=t.ocrConfidence<85||t.lines.some(a=>!a.lineValidated&&(a.reviewRequired||a.readConfidence<.9));
   const ticket={...t,lines:t.lines.map(a=>{
     const defaults=receiptLineDefaults(a,t,pending),{plan,matches,credits,prior}=defaults;
+    if(plan.associationReview&&!a.lineValidated)confirmationRequired=true;
     if(a.quantityObserved===false)reasons.push('Confirma las cantidades sin leer');
     if(plan.ambiguous||matches.length>1)reasons.push('Hay coincidencias que necesitan confirmación');
-    if(pending&&!prior&&credits.some(p=>(plan.mid&&p.mid===plan.mid)||receiptNameMatches(p.name,a.name)))reasons.push('Confirma lo ya registrado en casa');
+    if(pending&&!prior&&(a.safeImport&&credits.length&&plan.associationReview||credits.some(p=>(plan.mid&&p.mid===plan.mid)||receiptNameMatches(p.name,a.name))))reasons.push('Confirma lo ya registrado en casa');
     const existing=(S.pantry||[]).find(p=>p.id===plan.inventory);
     if(homeTabOn()&&existing&&existing.u!==plan.unit)reasons.push('Confirma la cantidad y unidad que añadir a casa');
     if(a.kg&&matches.length)reasons.push('Confirma las unidades de Compras del producto por peso');
     return {...a,plan};
   })};
-  if(pending&&(pending.items||[]).some(i=>!ticket.lines.some(l=>(i.mid&&l.plan.mid===i.mid)||receiptNameMatches(i.name,l.name))))reasons.push('Hay productos del carro que no se han detectado');
+  if(pending&&(pending.items||[]).some(i=>!ticket.lines.some(l=>(i.mid&&l.plan.mid===i.mid)||(l.safeImport?receiptMatchKey(i.name)===receiptMatchKey(l.name):receiptNameMatches(i.name,l.name)))))reasons.push('Hay productos del carro que no se han detectado');
   return {ok:reasons.length===0,confirmationRequired,reasons:[...new Set(reasons)],ticket};
 }
 function receiptSaving(ov,saving){
@@ -167,7 +168,7 @@ function receiptMergeCorrections(previous,next){
   const result={...next,store:next.store||previous.store,date:next.date||previous.date,total:next.total>0?next.total:previous.total,lines,pendingBuyId:next.pendingBuyId||previous.pendingBuyId||'',editedHeaderFields:previous.editedHeaderFields||[]};for(const field of result.editedHeaderFields)result[field]=previous[field];return result;
 }
 function receiptShowPhoto(file){
-  const url=URL.createObjectURL(file),ov=sheet('Foto del ticket',`<p class="hint">Amplía la foto para comprobar los importes.</p><img class="receipt-full-photo" alt="Foto del ticket" src="${url}">`,{autoFocus:false});ov.classList.add('receipt-photo-sheet');const observer=new MutationObserver(()=>{if(!ov.isConnected){URL.revokeObjectURL(url);observer.disconnect()}});observer.observe(document.body,{childList:true,subtree:true});return ov;
+  const url=URL.createObjectURL(file),pdf=/pdf/i.test((file.type||'')+' '+(file.name||'')),ov=sheet(pdf?'PDF del ticket':'Foto del ticket',pdf?`<p class="hint">Abre el PDF original para comprobar los artículos y el total.</p><a class="btn sec" href="${url}" target="_blank" rel="noopener">Abrir PDF original</a>`:`<p class="hint">Amplía la foto para comprobar los importes.</p><img class="receipt-full-photo" alt="Foto del ticket" src="${url}">`,{autoFocus:false});ov.classList.add('receipt-photo-sheet');const observer=new MutationObserver(()=>{if(!ov.isConnected){URL.revokeObjectURL(url);observer.disconnect()}});observer.observe(document.body,{childList:true,subtree:true});return ov;
 }
 function receiptReviewIssues(ov,t,source){
   const check=CasaReceipts.validate(receiptConfirmReading(t)),active=[...ov.querySelectorAll('[data-on]')].filter(el=>el.checked).map(el=>Number(el.dataset.on));
@@ -191,10 +192,10 @@ function receiptReviewIssues(ov,t,source){
     const index=Number(row.dataset.receiptRow),problems=check.issues.filter(x=>x.row===index),note=ov.querySelector(`[data-line-issue="${index}"]`),label=ov.querySelector(`[data-review-label="${index}"]`),selected=active.includes(index),validated=row.dataset.lineValidated==='true';
     const messages=[...new Set(problems.map(x=>x.message))],signature=messages.join(' ');row.classList.toggle('receipt-row-error',problems.length>0);row.classList.toggle('receipt-excluded',!selected);
     if(problems.length&&signature!==row.dataset.issueSignature)row.open=true;row.dataset.issueSignature=signature;note.textContent=signature;note.hidden=!problems.length;
-    const doubtful=(source.lines[index]?.readConfidence<.9||!!source.lines[index]?.readCorrection)&&!validated,needsReview=selected&&(problems.length>0||doubtful);if(needsReview)reviewCount++;
+    const line=selected?t.lines[active.indexOf(index)]:null,association=!!line?.plan?.associationReview&&!line?.plan?.inventory,correction=source.lines[index]?.readCorrection,doubtful=(source.lines[index]?.readConfidence<.9||!!correction||association)&&!validated,needsReview=selected&&(problems.length>0||doubtful);if(needsReview)reviewCount++;
     row.hidden=ov.dataset.receiptFilter==='issues'&&!needsReview;if(!row.hidden)visibleRows++;
     const labels={units:'Revisar cantidad',price:'Revisar importe',unitPrice:'Revisar precio por unidad',stock:'Revisar cantidad para casa',inventory:'Elegir destino',shopping:'Elegir producto',name:'Revisar nombre'};
-    label.textContent=!selected?'No se incluirá':problems.length?labels[problems[0].field]:validated?'✓ Revisado':doubtful?(source.lines[index]?.readCorrection?'Importe ajustado':'Texto dudoso'):JSON.parse(row.dataset.editedFields).length?'Editado':'';
+    label.textContent=!selected?'No se incluirá':problems.length?labels[problems[0].field]:validated?'✓ Revisado':doubtful?(association?'Sin vínculo seguro':correction==='quantity'?'Cantidad calculada':correction==='name'?'Nombre corregido':correction?'Importe ajustado':'Texto dudoso'):JSON.parse(row.dataset.editedFields).length?'Editado':'';
     const qty=receiptFieldNumber(ov.querySelector(`[data-units="${index}"]`)),price=receiptFieldNumber(ov.querySelector(`[data-pr="${index}"]`));
     const byKg=ov.querySelector(`[data-measure="${index}"]`).value==='kg';ov.querySelector(`[data-row-quantity="${index}"]`).textContent=qty>0?String(qty).replace('.',',')+(byKg?' kg':' ud'):'Sin cantidad';ov.querySelectorAll(`[data-qty-row="${index}"]`).forEach(b=>{b.hidden=byKg;if(b.dataset.qtyStep==='-1')b.disabled=!(qty>1)});
     ov.querySelector(`[data-quantity-label="${index}"]`).textContent=qty>0?'Cantidad':'Cantidad sin leer';

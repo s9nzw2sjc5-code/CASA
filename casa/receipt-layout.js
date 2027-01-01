@@ -66,5 +66,18 @@
     const confidence=words.length?100*words.reduce((n,w)=>n+w.confidence,0)/words.length:0;
     return {text:lines.map(l=>l.text).join('\n'),confidence,lines};
   }
-  const api={compose};root.CasaReceiptLayout=api;if(typeof module!=='undefined')module.exports=api;
+  // Localiza la orientación del papel antes de reunir las columnas. La red ya
+  // reconoce las palabras verticales; no hace falta volver a ejecutar OCR.
+  function composeTicket(words,width,height){
+    const normal=compose(words),usable=words.filter(w=>/[A-Za-zÁÉÍÓÚÑáéíóúñ]{3}/.test(w.text)&&w.box?.length===4);
+    const vertical=usable.filter(w=>{const xs=w.box.map(p=>p[0]),ys=w.box.map(p=>p[1]);return (Math.max(...ys)-Math.min(...ys))*height>1.3*(Math.max(...xs)-Math.min(...xs))*width});
+    const assess=result=>{const rows=result.lines.map(l=>l.text),total=rows.findIndex(l=>/^total\b[^0-9]{0,20}\d+[.,]\d{2}/i.test(l)),merchant=rows.findIndex(l=>/\b(?:mercadona|lidl|carrefour|aldi|eroski|coviran)\b/i.test(l)),head=rows.findIndex(l=>/^descripci/i.test(l)),articles=rows.filter(l=>/^\d{1,2}\s*[A-Za-zÁÉÍÓÚÑáéíóúñ].*\d+[.,]\d{2}$/.test(l)).length;return (total>=0?6:0)+(merchant>=0&&merchant<4?3:0)+(head>=0&&total>head?4:0)+(merchant>=0&&total>merchant?3:0)+Math.min(articles,20)};
+    if(usable.length<4||vertical.length/usable.length<.6)return normal;
+    const transform=(p,turn)=>turn===1?[1-p[1],p[0]]:[p[1],1-p[0]];
+    const order=points=>{const sorted=points.slice().sort((a,b)=>a[0]-b[0]),left=sorted.slice(0,2).sort((a,b)=>a[1]-b[1]),right=sorted.slice(2).sort((a,b)=>a[1]-b[1]);return [left[0],right[0],right[1],left[1]]};
+    let best=normal,bestScore=assess(normal);
+    for(const turn of [1,-1]){const rotated=compose(words.map(w=>({...w,box:order(w.box.map(p=>transform(p,turn)))}))),score=assess(rotated);if(score<=bestScore+2)continue;bestScore=score;best={...rotated,rotation:turn*90,lines:rotated.lines.map(l=>{const [x0,y0,x1,y1]=l.box,original=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(p=>transform(p,-turn));return {...l,imageBox:[Math.min(...original.map(p=>p[0])),Math.min(...original.map(p=>p[1])),Math.max(...original.map(p=>p[0])),Math.max(...original.map(p=>p[1]))]}})}}
+    return best;
+  }
+  const api={compose,composeTicket};root.CasaReceiptLayout=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
